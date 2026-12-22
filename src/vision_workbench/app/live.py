@@ -5,8 +5,9 @@ frames go through one session in `vision run`'s order, and the results are kept 
 that looking at them again can't change them.
 """
 
+import secrets
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from io import BytesIO
@@ -22,6 +23,7 @@ from PIL import Image
 
 from vision_workbench.app import forms
 from vision_workbench.app.folders import Folders, example_of
+from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.workspace import Workspace, used_by, worth_showing
 from vision_workbench.colors import label_colors
 from vision_workbench.contracts import Frame, Result
@@ -65,8 +67,11 @@ class Stages:
 
 
 class _Pipeline:
-    def __init__(self, name: str) -> None:
-        self.worker = Worker(name, checked=True)
+    def __init__(self, name: str, config: dict[str, Any] | None = None) -> None:
+        self.worker = Worker(name, config, checked=True)
+        self.refused = ""
+        """Why the saved settings aren't in use, when the pipeline wouldn't open with them."""
+        self._refused_config: dict[str, Any] | None = None
         self.lock = threading.Lock()
         self.run: Run | None = None
         self._ran_on: Path | None = None
@@ -92,14 +97,35 @@ class _Pipeline:
         with self.lock:
             if self.run is None or self._ran_on != folder:
                 self._forget_stages()
+                self._drop_refused_config()
                 self.run = _run(self.worker, folder)
                 self._ran_on = folder
             return self.run
+
+    def _drop_refused_config(self) -> None:
+        """Fall back to the defaults if the pipeline opens with them and not with its settings,
+        as after a change to its config model. Without this there'd be no form to put it right.
+        """
+        if self.worker.config is None:
+            return
+        try:
+            self.worker.start()
+        except WorkerError as error:
+            plain = Worker(self.worker.name, checked=True)
+            try:
+                plain.start()
+            except WorkerError:  # it doesn't load at all, so the settings aren't to blame
+                return
+            self._refused_config = dict(self.worker.config)
+            self.worker, self.refused = plain, str(error)
 
     def reload(self) -> None:
         with self.lock:
             with suppress(WorkerError):  # it is being thrown away, broken or not
                 self.worker.close()
+            if self.refused:  # the code may have changed, so try the settings again
+                self.worker = Worker(self.worker.name, self._refused_config, checked=True)
+                self.refused = ""
             self._forget_stages()
             self.run = None
 
@@ -116,14 +142,17 @@ class _Pipeline:
             with suppress(WorkerError):
                 self.worker.close()
             self.worker = new
+            self.refused = ""
             self._forget_stages()
             self.run = None
             return ""
 
 
 class Live:
-    def __init__(self, folders: Folders) -> None:
+    def __init__(self, folders: Folders, saved: SavedConfigs | None = None) -> None:
         self.folders = folders
+        self.saved = saved
+        """Where settings are kept, or None if this app writes nothing."""
         self._pipelines: dict[str, _Pipeline] = {}
         self._lock = threading.Lock()
 
@@ -132,12 +161,27 @@ class Live:
             raise HTTPException(404, f"no pipeline named {name!r}")
         with self._lock:
             if name not in self._pipelines:
-                self._pipelines[name] = _Pipeline(name)
+                config = self.saved.read(name) if self.saved else None
+                self._pipelines[name] = _Pipeline(name, config)
             return self._pipelines[name]
 
     def close(self) -> None:
         for pipeline in self._pipelines.values():
             pipeline.reload()
+
+
+def _defaults(schema: Mapping[str, Any]) -> dict[str, Any]:
+    return {each.name: each.default for each in forms.schema_fields(schema)}
+
+
+def _state(
+    schema: Mapping[str, Any], used: Mapping[str, Any] | None, saved: Mapping[str, Any] | None
+) -> str:
+    """Whether the settings in use are the "saved" ones, the "defaults", or "unsaved"."""
+    defaults = _defaults(schema)
+    if defaults | dict(used or {}) != defaults | dict(saved or {}):
+        return "unsaved"
+    return "defaults" if saved is None else "saved"
 
 
 def _run(worker: Worker, folder: Path | None) -> Run:
@@ -191,6 +235,7 @@ def add_pages(
     page: Callable[..., HTMLResponse],
     live: Live,
     workspace: Workspace | None = None,
+    secret: str = "",
 ) -> None:
     def source(name: str, info: PipelineInfo) -> dict[str, Any]:
         """The pipeline's project in the workspace, to edit beside its frames."""
@@ -205,8 +250,18 @@ def add_pages(
         return {"project": project, "sources": sources}
 
     def settings(name: str, info: PipelineInfo, **context: Any) -> dict[str, Any]:
-        config = live.pipeline(name).worker.config
+        pipeline = live.pipeline(name)
+        config = pipeline.worker.config
+        kept = None
+        if live.saved:
+            found = live.saved.read(name)
+            kept = {
+                "state": _state(info.config_schema, config, found),
+                "path": live.saved.path(name) if found is not None else None,
+                "refused": pipeline.refused,
+            }
         return {
+            "kept": kept,
             "pipeline": name,
             "about": info.config_schema.get("description"),
             "fields": forms.schema_fields(info.config_schema, config),
@@ -274,6 +329,11 @@ def add_pages(
     async def configure(request: Request, name: str) -> HTMLResponse:
         pipeline = live.pipeline(name)
         posted = {key: str(value) for key, value in (await request.form()).items()}
+        saving = posted.pop("vw-save", None) is not None
+        if saving:  # it writes a file, so it takes the key, as other saving does
+            sent = request.headers.get("x-vw-key", "")
+            if live.saved is None or not secrets.compare_digest(sent.encode(), secret.encode()):
+                raise HTTPException(403, "not saved: reload the page, then try again")
         run = await run_in_threadpool(pipeline.results, live.folders.of(name))
         if run.info is None:
             raise HTTPException(409, "the pipeline didn't run")
@@ -285,10 +345,18 @@ def add_pages(
         if not errors:
             problem = await run_in_threadpool(pipeline.configure, config)
             errors = {"": problem} if problem else {}
-        context = settings(name, run.info, errors=errors, applied=not errors)
-        if errors:  # show what was typed, not what is in use
+        applied, status = not errors, 422 if errors else 200
+        if saving and applied:
+            assert live.saved is not None and config is not None
+            defaults = _defaults(schema)
+            try:
+                live.saved.write(name, None if defaults | config == defaults else config)
+            except OSError as error:
+                errors, status = {"": f"Applied, but not saved: {error.strerror}."}, 409
+        context = settings(name, run.info, errors=errors, applied=applied)
+        if errors and not applied:  # show what was typed, not what is in use
             context["fields"] = forms.schema_fields(schema, config)
-        return page(request, "parts/live_config.html", 422 if errors else 200, **context)
+        return page(request, "parts/live_config.html", status, **context)
 
     @app.post("/pipelines/{name}/reload")
     def reload(name: str) -> RedirectResponse:
