@@ -1,11 +1,19 @@
 {% extends "base.html" %}
 {% set page_title = pipeline %}
-{% set page_subtitle = (run.info.package ~ " " ~ run.info.version ~ ", " if run.info else "") ~ (folder or "no image folder") %}
+{#- The folder is named once, here, cut from the front when long: its end tells folders apart. #}
+{% set page_subtitle %}
+{%- if run.info %}<span class="me-3">{{ run.info.package }} {{ run.info.version }}</span>{% endif %}
+{%- if folder %}{% set path = folder|string %}<span class="vw-path" title="{{ path }}"><i class="bi bi-folder2-open" aria-hidden="true"></i> <code>{{ "\u2026" ~ path[-48:] if path|length > 50 else path }}</code></span>
+{%- else %}no image folder{% endif %}
+{%- endset %}
 {% from "components/folder_picker.html" import vw_folder_picker %}
 {% from "components/frame_list.html" import vw_frame_list, vw_swap %}
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
 {% block header_actions %}
+{% if choosing and folder %}
+<button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vw-folder"><i class="bi bi-folder2" aria-hidden="true"></i> Change folder</button>
+{% endif %}
 <a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/evaluation" title="How well it does on your reviewed labels"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Evaluation</a>
 <form method="post" action="/pipelines/{{ pipeline|urlencode }}/reload">
   <button class="btn btn-outline-secondary" title="Read the code and the folder again, and run every frame">

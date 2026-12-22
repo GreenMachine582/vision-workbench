@@ -56,6 +56,7 @@
 /* The header: Back beside the breadcrumbs, and its actions in a row. */
 .vw-back { float: left; margin: -0.2rem 0.75rem 0.5rem 0; }
 .gth-page-header-row { clear: both; }
+.vw-path { white-space: nowrap; }
 .gth-page-header-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .vw-editor { display: flex; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 .vw-gutter, .vw-source { font: 0.875rem/1.5 var(--bs-font-monospace); margin: 0; padding: 0.5rem 0; }
