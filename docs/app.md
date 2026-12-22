@@ -75,7 +75,7 @@ Each pipeline has two folders, and they hold different things:
 
 ## Your frames
 
-**Each pipeline has its own folder of images.** On a pipeline's page, choose **Browse…**, or paste the folder's full
+**Each pipeline has its own folder of images.** On a pipeline's page, choose **Browse…**, which on Windows opens the normal folder window, or paste the folder's full
 path (in Explorer, **Copy as path** gives it), then **Use this folder**. A new pipeline can be given its folder as you create it. A
 pipeline without one says so and runs on nothing.
 
