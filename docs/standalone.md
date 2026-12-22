@@ -232,8 +232,8 @@ character by character. It is the same on Windows and Linux. Capitals come befor
 `frame10.png` comes before `frame2.png`, so pad numbers with zeros: `frame02.png`.
 
 **Results.** Each image gets one JSON file, named after the whole file name: `frames/a/cat.png`
-gives `out/a/cat.png.json`. The images' old results are deleted at the start of a run, so a result
-you find for one of them is always from the last run. Results for images you have since removed
+gives `out/a/cat.png.json`. The images' old results and overlays are deleted at the start of a run, so
+what you find for one of them is always from the last run. Results for images you have since removed
 stay. The results folder can't be inside the folder of images.
 
 **Colour.** Images are turned upright using their EXIF data and converted to 8-bit RGB. Transparent
@@ -250,6 +250,39 @@ there, because its session may be broken. The results already written are kept.
 | 0 | Every image was read or refused |
 | 1 | At least one image, or the pipeline, failed |
 | 2 | Nothing was run: a missing path, no images, an unknown pipeline, a bad config or a missing extra |
+
+### See the results
+
+Add `--overlays` to also get each image with its result drawn on it, as `a/cat.png.overlay.png`
+next to `a/cat.png.json`. `flat-boxes` shows it best, on a drawing.
+
+`make_drawing.py` makes one:
+
+```python
+from PIL import Image
+
+drawing = Image.new("RGB", (480, 160), "white")
+drawing.paste((255, 0, 0), (20, 20, 160, 90))
+drawing.paste((0, 0, 255), (200, 40, 300, 140))
+drawing.paste((128, 128, 128), (340, 20, 440, 80))
+drawing.paste((0, 255, 0), (30, 120, 42, 132))
+drawing.save("drawing.png")
+```
+
+```sh
+uv run python make_drawing.py
+uv run vision run flat-boxes drawing.png out-boxes --overlays
+```
+
+![The drawing with an outline round each box, and a legend underneath](images/overlay.png)
+
+- **Colours** belong to labels. They are the same for every image, as long as the pipeline's list
+  of labels doesn't change.
+- **Abstentions** have a black and white dashed outline and a `?`.
+- **Text** is left out where it would hide what is inside the outline. The panel underneath says how
+  often.
+- **The panel** also shows a refusal's code, and lists what has no outline to draw, such as a label
+  for the whole image. Past 40 of those it gives the number of the rest.
 
 ### Change the settings
 
@@ -308,7 +341,7 @@ Treat a refusal and an empty result differently: only the empty one says there w
 exception is neither. It is a bug in the pipeline.
 
 `score` and `polygon` are optional. `polygon` is in image pixels, as (x, y). `spaces` holds named
-planes, such as a game board, each with a 3x3 matrix that maps its points to image pixels.
+planes, such as a page or a board, each with a 3x3 matrix that maps its points to image pixels.
 [Architecture](architecture.md) has the full rules.
 
 ## Common errors
