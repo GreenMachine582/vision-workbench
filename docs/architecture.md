@@ -25,6 +25,8 @@ ten modules in one package.
   that import Pillow, which comes with the optional extra `images`.
 - `vision_workbench.allowlist`: what pipeline code edited in the app may use, checked without running it. A guard rail,
   not a security boundary. Standard library only.
+- `vision_workbench.checked`: makes a pipeline's package importable only through that check. The worker uses it for
+  the app.
 - `vision_workbench.colors`: the colour of each label, shared by overlays and the app. Standard library only.
 - `vision_workbench.app`: the browser app, in the `app` extra. Nothing else imports it. See [app.md](app.md).
 - `vision_workbench.cli`: the `vision` command. It may import the others, and loads `images`
@@ -56,7 +58,8 @@ still load.
 ## Running a pipeline in a worker
 
 A host that must outlive the pipeline, such as the app, runs it through a `Worker`: one process for one pipeline,
-holding one session. The `vision` commands don't use it; they load the pipeline directly.
+holding one session. The `vision` commands don't use it; they load the pipeline directly. With `checked=True`, as the
+app has it, the worker refuses code outside the allowlist.
 
 ```python
 from pathlib import Path

@@ -1,5 +1,11 @@
-"""Build the app: its pages, its static files and its guard."""
+"""Build the app: its pages, its static files and its guard.
 
+Given a folder of frames it runs the installed pipelines over them (`live.py`). Without one it shows
+its components with made-up data.
+"""
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +27,26 @@ HERE = Path(__file__).parent
 NAV: list[NavItem] = [{"label": "Pipelines", "url": "/pipelines", "icon": "diagram-3"}]
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="Vision Workbench", docs_url=None, redoc_url=None, openapi_url=None)
+def create_app(frames: Path | None = None) -> FastAPI:
+    live = None
+    if frames is not None:
+        from vision_workbench.app.live import Live, add_pages  # needs Pillow
+
+        live = Live(frames)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        if live is not None:
+            live.close()  # or the workers would outlive the app
+
+    app = FastAPI(
+        title="Vision Workbench",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+    )
     app.add_middleware(LocalOnly)
     for prefix, path in greentechhub_ui.static_dirs().items():
         app.mount(prefix, StaticFiles(directory=path), name=prefix.strip("/"))
@@ -35,10 +59,24 @@ def create_app() -> FastAPI:
     # This repo stands on its own, so the navbar names it alone.
     templates.env.globals["brand"] = brand_context() | {"name": "Vision Workbench"}
 
+    templates.env.globals["sample"] = live is None
+
     def page(request: Request, name: str, status: int = 200, **context: Any) -> HTMLResponse:
         context["current_path"] = request.url.path
         return templates.TemplateResponse(request, name, context, status_code=status)
 
+    @app.get("/")
+    def home() -> RedirectResponse:
+        return RedirectResponse("/pipelines")
+
+    if live is None:
+        _add_sample_pages(app, page)
+    else:
+        add_pages(app, page, live)
+    return app
+
+
+def _add_sample_pages(app: FastAPI, page: Callable[..., HTMLResponse]) -> None:
     def find(name: str) -> sample.SamplePipeline:
         if name not in sample.PIPELINES:
             raise HTTPException(404, f"no pipeline named {name!r}")
@@ -46,10 +84,6 @@ def create_app() -> FastAPI:
 
     def tab(request: Request, name: str, which: str, **context: Any) -> HTMLResponse:
         return page(request, f"pages/{which}.html", pipeline=find(name), tab=which, **context)
-
-    @app.get("/")
-    def home() -> RedirectResponse:
-        return RedirectResponse("/pipelines")
 
     @app.get("/pipelines")
     def pipelines(request: Request) -> HTMLResponse:
@@ -167,5 +201,3 @@ def create_app() -> FastAPI:
         return page(
             request, "parts/check_result.html", problem=problem, violations=found, file=file
         )
-
-    return app

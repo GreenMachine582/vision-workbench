@@ -6,7 +6,7 @@ offers too many routes for reading the source to close them all.
 It is for code edited in the app, on Save and again when a pipeline is loaded. It needs only the
 standard library. Hand it the same bytes that will be run, so that both read any coding comment
 the same way. It judges `.py` files only: whoever loads a project must refuse other code in it,
-such as a compiled module that would be imported in a `.py` file's place.
+such as a compiled module that would be imported in a `.py` file's place, as `checked.py` does.
 
 To allow another library, add its name to `Rules.modules` (`import name`) or `Rules.from_imports`.
 """

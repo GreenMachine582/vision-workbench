@@ -65,7 +65,7 @@ class _Session:
             Observation(
                 key=f"box-{index}",
                 kind="box",
-                label=COLOR_LABELS.get(box.color),
+                label=COLOR_LABELS[box.color] if box.color in COLOR_LABELS else None,  # noqa: SIM401
                 score=box.filled / box.area,
                 polygon=(
                     (box.left, box.top),

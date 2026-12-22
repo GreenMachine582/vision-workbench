@@ -16,6 +16,7 @@ from typing import IO, Any
 
 import numpy as np
 
+from vision_workbench.checked import guard
 from vision_workbench.contracts import Frame, Pipeline, Session
 from vision_workbench.runtime import discover, load_pipeline, validate_result
 
@@ -64,12 +65,15 @@ def _take_over_stdio() -> tuple[IO[bytes], IO[bytes]]:
 
 
 class _Running:
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, checked: bool) -> None:
         self.name = name
+        self.checked = checked
         self.pipeline: Pipeline | None = None
         self.session: Session | None = None
 
     def open(self, config: dict[str, Any] | None) -> dict[str, Any]:
+        if self.checked:
+            guard(self.name)
         pipeline = load_pipeline(self.name)
         model = None
         if config is not None:
@@ -115,7 +119,8 @@ def main() -> None:
     # Python tells a stale .pyc by the source's size and its time in whole seconds. An edit can keep
     # both, so never leave one behind for the reload to find.
     sys.dont_write_bytecode = True
-    running = _Running(sys.argv[1])
+    # `[--checked] NAME`. A worker too old to know `--checked` takes it for a name, and fails.
+    running = _Running(sys.argv[-1], checked="--checked" in sys.argv[1:-1])
     op = None
     while op != "close":
         try:

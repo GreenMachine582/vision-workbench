@@ -76,7 +76,10 @@ EXPECTED_ALLOWED: tuple[set[str], set[str]] = (
 
 
 WORKER_ALLOWED: tuple[set[str], set[str]] = (
-    {f"vision_workbench.{name}" for name in ("contracts", "runtime", "worker_child")},
+    {
+        f"vision_workbench.{name}"
+        for name in ("allowlist", "checked", "contracts", "runtime", "worker_child")
+    },
     STDLIB | {"numpy"},
 )
 
@@ -90,6 +93,7 @@ WORKER_ALLOWED: tuple[set[str], set[str]] = (
         ("expected.py", EXPECTED_ALLOWED),
         ("allowlist.py", ALLOWLIST_ALLOWED),
         ("scoring.py", SCORING_ALLOWED),
+        ("checked.py", WORKER_ALLOWED),
         ("worker.py", WORKER_ALLOWED),
         ("worker_child.py", WORKER_ALLOWED),
     ],

@@ -339,6 +339,7 @@ phase = "p4-app"
 owner = "lead"
 size = "l"
 depends_on = ["pipeline-worker", "result-overlays"]
+status = "done"
 acceptance = [
   "`vision-workbench[app]` adds FastAPI and plain JavaScript with no build step, and the base install is unchanged",
   "It shows a folder's frames with observations, abstentions and refusals drawn on them",

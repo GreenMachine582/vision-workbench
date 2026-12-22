@@ -20,6 +20,7 @@ app = [  # the browser app, `python -m vision_workbench.app`
   "fastapi>=0.115",
   "uvicorn>=0.30",
   "python-multipart>=0.0.9",
+  "pillow>=11",  # to read and serve the frames
   "greentechhub-ui @ git+https://github.com/GreenMachine582/greentechhub-ui.git@v0.21.0",
 ]
 

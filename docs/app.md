@@ -2,9 +2,9 @@
 
 # 🖥️ The app
 
-The browser app is at an early stage. It shows its components with **made-up data**, to settle how they look and
-behave. It doesn't load or run a pipeline yet. The real screens come with the app phase of the
-[roadmap](roadmap.md).
+The browser app is at an early stage. Given a folder of images, it runs the installed pipelines on them and draws
+what they see. The config, stages, evaluation and code pages have no backend yet: without a folder, the app shows them
+with **made-up data**. They come with the app phase of the [roadmap](roadmap.md).
 
 ## Run it
 
@@ -12,15 +12,34 @@ In a clone of this repo:
 
 ```sh
 uv sync
-uv run python -m vision_workbench.app
+uv run python -m vision_workbench.app --frames my-frames
 ```
 
-Then open <http://127.0.0.1:8790>. `--port` picks another port.
+Then open <http://127.0.0.1:8790>. `--port` picks another port. Leave out `--frames` for the preview with made-up data.
+Outside a clone, install `vision-workbench[app]` next to your pipelines.
 
-There is no login, so it listens on 127.0.0.1 only. It also refuses requests that name another host, and requests that
-other sites make your browser send.
+There is no login, so it listens on 127.0.0.1 unless `--host` says otherwise. It also refuses requests that name
+another host, and requests that other sites make your browser send. Neither check stops someone who can reach another
+address you listen on, so only use `--host` behind something that limits who can.
+
+## Your frames
+
+The list shows each installed pipeline. Opening one runs it over every image in the folder and its subfolders, in the
+same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's default config. Frames are
+drawn with their outlines, abstentions and refusals.
+
+- **Reload** starts a new worker and runs the folder again, so that it sees code and images you have changed. Until
+  then the results are kept.
+- Each pipeline runs in its own [worker process](architecture.md#running-a-pipeline-in-a-worker), with a limit of 10
+  seconds a frame. A frame that crashes or hangs is marked failed, and the next one runs in a new worker, with a new
+  session. After 3 failures in a row the rest of the folder isn't run.
+- The first visit waits for the whole folder, so point it at a sample of a very large one.
+- A pipeline that uses something outside [the allowlist](#what-the-code-may-use) isn't run, and the page says where.
+  `vision run` in a terminal still runs it.
 
 ## Pages
+
+With a folder there are the Pipelines and Frames pages. The preview without one has all of these.
 
 The app manages every installed pipeline. The list is the home page, and each pipeline has its own tabs, because
 config, stages, scores and source belong to one pipeline.
@@ -40,7 +59,7 @@ Escape clears the selection.
 
 ## Editing code
 
-The editor shows made-up source. **Check code** parses it and compares it with the allowlist, without running it. **Save** is off: nothing you type is
+The editor is in the preview only, and shows made-up source. **Check code** parses it and compares it with the allowlist, without running it. **Save** is off: nothing you type is
 kept, written to disk or run.
 
 ### What the code may use
@@ -56,7 +75,12 @@ Anything not listed in [`allowlist.py`](../src/vision_workbench/allowlist.py) is
   `yield` or `match`.
 
 To allow more, add the name to that file. Passing the check does **not** make code safe to run: it is a guard rail
-against mistakes and obvious misuse. It judges `.py` files only, and `vision run` in a terminal doesn't use it.
+against mistakes and obvious misuse. `vision run` in a terminal doesn't use it.
+
+The app's worker makes the same check each time it loads a pipeline, so code edited in your own editor is covered. It
+reads the package's `.py` files once and runs those bytes. A file with something refused in it can't be imported; one
+that nothing imports, such as `generate.py` in the tic-tac-toe example, doesn't stop the pipeline. Compiled modules
+(`.pyc` outside `__pycache__`, `.pyd`, `.so`) are refused.
 `cv2` is allowed here, but the workbench doesn't install it: a pipeline that imports it must depend on it.
 
 Saved code will go straight to the files of pipeline projects in a folder you point the app at, so your own editor and
@@ -74,7 +98,7 @@ keeps a crash or a hang from stopping the app, but it is **not a sandbox**. So t
 - A Content-Security-Policy stops text that came from a pipeline running as script in the page, which could then save
   code.
 - Each pipeline runs in its own [worker process](architecture.md#running-a-pipeline-in-a-worker), with a time limit.
-  The worker exists, and the app doesn't use it yet, so it runs no edited code.
+  The app already runs pipelines this way.
 
 ## Components
 
@@ -95,4 +119,4 @@ The pages are thin: they hand data to the macros in
 
 A component knows nothing about any one pipeline or page, so that it can move to a shared package later. Their styles
 and script are in [`app/static/components`](../src/vision_workbench/app/static/components). Keep made-up data in
-`app/sample.py` and in the pages.
+`app/sample.py` and in its pages. The pages for real frames are in `app/live.py`.

@@ -83,10 +83,12 @@ class Worker:
         python: Path | str = sys.executable,
         timeout: float = 10.0,
         start_timeout: float = 60.0,
+        checked: bool = False,
     ) -> None:
         """`config` is the pipeline's settings as JSON values. `python` is the interpreter of the
         environment the pipeline is installed in, which needs vision-workbench too. `timeout` is
-        the seconds allowed for a frame, and `start_timeout` for importing and opening.
+        the seconds allowed for a frame, and `start_timeout` for importing and opening. With
+        `checked`, code outside the allowlist is refused instead of imported.
         """
         self.name = name
         self.config = config
@@ -94,6 +96,7 @@ class Worker:
         self.python = str(python)
         self.timeout = timeout
         self.start_timeout = start_timeout
+        self.checked = checked
         self._process: subprocess.Popen[bytes] | None = None
         self._talking: threading.Thread | None = None
         self._info: PipelineInfo | None = None
@@ -114,7 +117,8 @@ class Worker:
                 for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
                     environment.pop(name, None)
             # -P: don't import from the folder the host happens to be in.
-            command = [self.python, "-P", "-m", "vision_workbench.worker_child", self.name]
+            command = [self.python, "-P", "-m", "vision_workbench.worker_child"]
+            command += ["--checked", self.name] if self.checked else [self.name]
             try:
                 self._process = subprocess.Popen(
                     command,

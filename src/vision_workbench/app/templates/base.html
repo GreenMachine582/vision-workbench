@@ -3,6 +3,6 @@
 {% block title %}· {{ page_title }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/components/components.css">{% endblock %}
 {% block page %}
-{{ gth_alert("These pages show the app's components with made-up data. No pipeline is loaded or run.", kind="info") }}
+{% if sample %}{{ gth_alert("These pages show the app's components with made-up data. No pipeline is loaded or run.", kind="info") }}{% endif %}
 {% block body %}{% endblock %}
 {% endblock %}
