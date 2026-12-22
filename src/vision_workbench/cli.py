@@ -3,7 +3,7 @@
 import argparse
 import math
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from io import TextIOWrapper
@@ -11,12 +11,24 @@ from itertools import groupby
 from pathlib import Path
 
 import numpy as np
+from numpy.typing import NDArray
 from pydantic import BaseModel, ValidationError
 
 from vision_workbench.contracts import Frame, Pipeline, Result
-from vision_workbench.dataset import DatasetError, Entry, load_dataset
+from vision_workbench.dataset import DatasetError, Entry, dataset_hash, load_dataset
 from vision_workbench.expected import Expected, Recorded, Tolerances, differences
 from vision_workbench.runtime import PipelineError, discover, load_pipeline, validate_result
+from vision_workbench.scoring import (
+    Labels,
+    Match,
+    Report,
+    Scored,
+    as_text,
+    missing_for,
+    score_by_box,
+    score_by_key,
+    split_report,
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -84,6 +96,33 @@ def main(argv: Sequence[str] | None = None) -> int:
             metavar="N",
             help=f"how far {what} may move (default: {default:g})",
         )
+    evaluate = commands.add_parser(
+        "evaluate",
+        help="report how accurate a pipeline is on a dataset",
+        description="Run a pipeline on a dataset, score what it saw against the reviewed labels, "
+        "and write a report for each split. Each dataset session gets its own pipeline session.",
+        epilog="Exit codes: 0, the report was written; 1, an image or the pipeline failed; 2, "
+        "nothing was run.",
+    )
+    evaluate.add_argument("name", help="the pipeline's entry point name")
+    evaluate.add_argument("index", type=Path, help="the dataset's index file")
+    evaluate.add_argument("report", type=Path, help="where to write the report, as JSON")
+    evaluate.add_argument(
+        "--match",
+        choices=("key", "box"),
+        default="key",
+        help="how to pair observations with labels (default: key)",
+    )
+    evaluate.add_argument(
+        "--threshold",
+        type=_threshold,
+        default=0.5,
+        metavar="N",
+        help="the box overlap needed with --match box, above 0 and up to 1 (default: 0.5)",
+    )
+    evaluate.add_argument(
+        "--config", type=Path, metavar="FILE", help="a JSON file with the pipeline's settings"
+    )
     args = parser.parse_args(argv)
     if args.command == "list":
         return _list()
@@ -92,6 +131,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "test":
         tolerances = Tolerances(args.score_tolerance, args.pixel_tolerance, args.data_tolerance)
         return _test(args.name, args.index, args.expected, args.record, args.config, tolerances)
+    if args.command == "evaluate":
+        return _evaluate(
+            args.name, args.index, args.report, args.match, args.threshold, args.config
+        )
     return _validate(args.name)
 
 
@@ -222,13 +265,9 @@ def _test(
         if not entries:
             return _fail(f"{index_file} lists no frames", 2)
         if record:
-            used = [index_file, *(folder / path for path in entries)]
-            used += [folder / entry.labels for entry in entries.values() if entry.labels]
-            if expected_file.resolve() in {path.resolve() for path in used}:
+            if _in_dataset(expected_file, index_file, entries.values()):
                 return _fail(f"{expected_file} is part of the dataset", 2)
-            # Sessions in the order the index first names them, and each one's frames together.
-            sessions = list(dict.fromkeys(entry.session for entry in entries.values()))
-            order = sorted(entries.values(), key=lambda entry: sessions.index(entry.session))
+            order = _by_session(entries.values())
             recorded: dict[str, Result] = {}
         else:
             recorded = {}
@@ -248,31 +287,19 @@ def _test(
 
     results: list[Recorded] = []
     changed = 0
-    step = "opening the pipeline"
     try:
-        for session_name, group in groupby(order, key=lambda entry: entry.session):
-            step = "opening the pipeline"
-            with closing(pipeline.open(config)) as session:
-                for entry in group:
-                    step = entry.path
-                    frame = Frame(entry.path, read_image(folder / entry.path))
-                    result = validate_result(pipeline, frame, session.process(frame))
-                    # Through JSON, so it is compared as it would be stored.
-                    result = Result.model_validate_json(result.model_dump_json())
-                    results.append(Recorded(session=session_name, result=result))
-                    if not record:
-                        height, width = frame.pixels.shape[:2]
-                        found = list(
-                            differences(recorded[entry.path], result, (width, height), tolerances)
-                        )
-                        changed += bool(found)
-                        for difference in found:
-                            print(f"{entry.path}: {difference}")
-                step = "closing the session"
-    except ImageError as error:
-        return _fail(f"{step}: {error}")
-    except Exception as error:  # the pipeline's own code runs here, and any exception is a failure
-        return _fail(f"{step}: stopped: {type(error).__name__}: {error}")
+        for entry, frame, result in _replay(pipeline, config, folder, order, read_image):
+            # Through JSON, so it is compared as it would be stored.
+            result = Result.model_validate_json(result.model_dump_json())
+            results.append(Recorded(session=entry.session, result=result))
+            if not record:
+                height, width = frame.pixels.shape[:2]
+                found = list(differences(recorded[entry.path], result, (width, height), tolerances))
+                changed += bool(found)
+                for difference in found:
+                    print(f"{entry.path}: {difference}")
+    except (_Stopped, ImageError) as error:
+        return _fail(str(error))
 
     if not record:
         print(f"frames: {len(results)}, same: {len(results) - changed}, different: {changed}")
@@ -284,6 +311,141 @@ def _test(
         return _fail(str(error))
     print(f"recorded {len(results)} frames in {expected_file}")
     return 0
+
+
+def _evaluate(
+    name: str,
+    index_file: Path,
+    report_file: Path,
+    match: Match,
+    threshold: float,
+    config_file: Path | None,
+) -> int:
+    _show_any_name()
+    try:
+        from vision_workbench.images import ImageError, read_image
+    except ModuleNotFoundError as error:
+        return _without_pillow(error)
+
+    folder = index_file.parent
+    try:
+        index = load_dataset(index_file)
+        if _in_dataset(report_file, index_file, index.entries):
+            return _fail(f"{report_file} is part of the dataset", 2)
+        # Every label file is read first, so a bad one stops the run before it starts.
+        truths = {
+            entry.path: _read_labels(folder, entry, match)
+            for entry in index.entries
+            if entry.review == "reviewed"
+        }
+        if not truths:
+            return _fail(f"{index_file} has no frame with reviewed labels", 2)
+        digest = dataset_hash(index_file, index)
+        pipeline = load_pipeline(name)
+        config = _read_config(pipeline, config_file)
+    except (DatasetError, PipelineError, OSError) as error:
+        return _fail(str(error), 2)
+
+    splits = dict.fromkeys(sorted(entry.split for entry in index.entries if entry.path in truths))
+    frames = {split: 0 for split in splits}
+    refused: dict[str, list[int]] = {split: [] for split in splits}
+    scored: dict[str, list[Scored]] = {split: [] for split in splits}
+    try:
+        # Frames without reviewed labels run too: a session may carry what it saw on them.
+        order = _by_session(index.entries)
+        for entry, _, result in _replay(pipeline, config, folder, order, read_image):
+            labels = truths.get(entry.path)
+            if labels is None:
+                continue
+            frames[entry.split] += 1
+            if result.refusal is not None:
+                refused[entry.split].append(len(labels.observations))
+            elif match == "key":
+                scored[entry.split] += score_by_key(labels.observations, result.observations)
+            else:
+                scored[entry.split] += score_by_box(
+                    labels.observations, result.observations, threshold
+                )
+    except (_Stopped, ImageError) as error:
+        return _fail(str(error))
+
+    entry_point = discover().get(name)
+    dist = entry_point[0].dist if entry_point else None
+    report = Report(
+        version=1,
+        pipeline=name,
+        package=dist.name if dist else None,
+        pipeline_version=dist.version if dist else None,
+        dataset_hash=digest,
+        match=match,
+        threshold=threshold if match == "box" else None,
+        left_out=len(index.entries) - len(truths),
+        splits={
+            split: split_report(frames[split], refused[split], scored[split]) for split in splits
+        },
+    )
+    try:
+        _write(report_file, (report.model_dump_json(indent=2) + "\n").encode())
+    except OSError as error:
+        return _fail(str(error))
+    print(as_text(report))
+    return 0
+
+
+def _read_labels(folder: Path, entry: Entry, match: Match) -> Labels:
+    what = f"frame {entry.path!r}: the label file {entry.labels!r}"
+    try:
+        text = (folder / str(entry.labels)).read_text(encoding="utf-8-sig")
+        labels = Labels.model_validate_json(text)
+    except (UnicodeDecodeError, ValidationError) as error:
+        raise DatasetError(f"{what} isn't valid: {error}") from error
+    missing = missing_for(match, labels)
+    if missing:
+        raise DatasetError(f"{what}: {missing}")
+    return labels
+
+
+def _by_session(entries: Iterable[Entry]) -> list[Entry]:
+    """Sessions in the order the index first names them, and each one's frames together."""
+    entries = list(entries)
+    sessions = list(dict.fromkeys(entry.session for entry in entries))
+    return sorted(entries, key=lambda entry: sessions.index(entry.session))
+
+
+def _in_dataset(target: Path, index_file: Path, entries: Iterable[Entry]) -> bool:
+    """Whether writing `target` would overwrite a file of the dataset."""
+    used = [index_file]
+    for entry in entries:
+        used.append(index_file.parent / entry.path)
+        if entry.labels:
+            used.append(index_file.parent / entry.labels)
+    return target.resolve() in {path.resolve() for path in used}
+
+
+class _Stopped(Exception):
+    """A pipeline failed partway through a dataset. The message says where."""
+
+
+def _replay(
+    pipeline: Pipeline,
+    config: BaseModel | None,
+    folder: Path,
+    entries: Iterable[Entry],
+    read: Callable[[Path], NDArray[np.uint8]],
+) -> Iterator[tuple[Entry, Frame, Result]]:
+    """Run the frames in this order, with one pipeline session for each dataset session."""
+    step = "opening the pipeline"
+    try:
+        for _, group in groupby(entries, key=lambda entry: entry.session):
+            step = "opening the pipeline"
+            with closing(pipeline.open(config)) as session:
+                for entry in group:
+                    step = entry.path
+                    frame = Frame(entry.path, read(folder / entry.path))
+                    yield entry, frame, validate_result(pipeline, frame, session.process(frame))
+                step = "closing the session"
+    except Exception as error:  # the pipeline's own code runs here, and any exception is a failure
+        raise _Stopped(f"{step}: stopped: {type(error).__name__}: {error}") from error
 
 
 def _read_expected(path: Path) -> Expected:
@@ -310,6 +472,13 @@ def _mismatches(expected: Expected, entries: dict[str, Entry]) -> list[str]:
     known = {frame.result.frame_id for frame in expected.frames}
     problems += [f"frame {path!r} has no expected result" for path in entries if path not in known]
     return problems
+
+
+def _threshold(text: str) -> float:
+    value = float(text)
+    if not 0 < value <= 1:
+        raise argparse.ArgumentTypeError(f"{text} isn't above 0 and up to 1")
+    return value
 
 
 def _tolerance(text: str) -> float:

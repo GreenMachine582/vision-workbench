@@ -5,13 +5,6 @@ Done when someone with only this repo can run a pipeline on a folder of images, 
 
 - [ ] **(you)** Release Phase 1 and make the GHCR package public
 
-## Phase 3: Evaluation
-
-Done when one command says how good a pipeline is on frames from sessions it wasn't tuned on, and another fails when a change makes it worse.
-
-- [ ] **(lead)** Score results by key and by box overlap
-- [ ] **(lead)** `vision evaluate` writes an accuracy report
-
 ## Phase 4: Export
 
 Done when one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't.
