@@ -1,14 +1,21 @@
 {% extends "base.html" %}
+{% set real_files = true %}
 {% set page_title = "New pipeline" %}
-{% set page_subtitle = "Name it, then define it. It starts as the smallest pipeline that keeps to the contract." %}
+{% set page_subtitle = "A new project in your pipeline folder, installed so the app can run it." %}
+{% from "empty_state.html" import gth_empty_state %}
 {% from "form.html" import gth_form_field %}
-{% from "components/code_editor.html" import vw_code_editor %}
 
 {% block body %}
-<div class="vw-narrow">
-  {{ gth_form_field("name", "Name", help_text="Its entry point name, such as my-pipeline.") }}
+{% if not folder %}
+{{ gth_empty_state("Creating is off. Start the app with --pipelines and a folder for your pipeline projects.", icon="lock") }}
+{% else %}
+<div class="vw-narrow" data-vw-key>
+  <p>It is made in <code>{{ folder }}</code> from a small pipeline that already works, to edit from there.</p>
+  <form hx-post="/pipelines/new" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
+    {{ gth_form_field("name", "Name", help_text="Lower-case letters, digits and hyphens, such as my-pipeline.") }}
+    <button type="submit" class="btn btn-primary" title="Write the project and install it">Create pipeline</button>
+  </form>
+  <div data-vw-key-result role="status" class="mt-3"></div>
 </div>
-{{ vw_code_editor("pipeline.py", source, "/check", blocked="Creating a pipeline isn't built yet, so nothing is kept.") }}
+{% endif %}
 {% endblock %}
-
-{% block extra_js %}<script src="/static/components/editor.js"></script>{% endblock %}

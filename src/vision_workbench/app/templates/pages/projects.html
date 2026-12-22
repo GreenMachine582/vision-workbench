@@ -4,6 +4,10 @@
 {% set page_subtitle = "Edit the source of the pipeline projects in one folder." %}
 {% from "empty_state.html" import gth_empty_state %}
 
+{% block header_actions %}
+{% if folder %}<a class="btn btn-primary" href="/pipelines/new" title="Start a pipeline from a working template"><i class="bi bi-plus-lg" aria-hidden="true"></i> New pipeline</a>{% endif %}
+{% endblock %}
+
 {% block body %}
 {% if not folder %}
 {{ gth_empty_state("Editing is off. Start the app with --pipelines and a folder of pipeline projects.", icon="lock") }}

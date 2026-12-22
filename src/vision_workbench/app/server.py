@@ -5,6 +5,7 @@ its components with made-up data.
 """
 
 import secrets
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,10 +20,11 @@ from greentechhub_ui.navigation import NavItem, build_nav_items
 from greentechhub_ui.theme import brand_context
 
 from vision_workbench import allowlist
-from vision_workbench.app import forms, sample, sample_code, syntax
+from vision_workbench.app import forms, new_pipeline, sample, syntax
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
 from vision_workbench.app.workspace import Refused, Workspace
 from vision_workbench.colors import label_colors
+from vision_workbench.runtime import discover
 
 HERE = Path(__file__).parent
 
@@ -89,6 +91,8 @@ def create_app(
     def home() -> RedirectResponse:
         return RedirectResponse("/pipelines")
 
+    ran = live.close if live else lambda: None  # so that frames are run again, with new code
+    _add_new_pipeline_pages(app, page, workspace, secret, ran)  # before /pipelines/{name}
     if live is None:
         _add_sample_pages(app, page)
     else:
@@ -98,7 +102,7 @@ def create_app(
             from vision_workbench.app.labels import LabelStore
 
             add_label_pages(app, page, live, LabelStore(live.folder), secret)
-    _add_code_pages(app, page, workspace, secret, live.close if live else lambda: None)
+    _add_code_pages(app, page, workspace, secret, ran)
     return app
 
 
@@ -114,10 +118,6 @@ def _add_sample_pages(app: FastAPI, page: Callable[..., HTMLResponse]) -> None:
     @app.get("/pipelines")
     def pipelines(request: Request) -> HTMLResponse:
         return page(request, "pages/pipelines.html", pipelines=sample.PIPELINES.values())
-
-    @app.get("/pipelines/new")
-    def new_pipeline(request: Request) -> HTMLResponse:
-        return page(request, "pages/new.html", source=sample_code.NEW_PIPELINE)
 
     @app.get("/pipelines/{name}")
     def pipeline_home(name: str) -> RedirectResponse:
@@ -229,6 +229,93 @@ def _add_sample_pages(app: FastAPI, page: Callable[..., HTMLResponse]) -> None:
         )
 
 
+def _installed(workspace: Workspace, project: str) -> bool:
+    """Whether a pipeline of this project is installed beside the app."""
+    return any(
+        entry.dist is not None and workspace.project_of(entry.dist.name) == project
+        for entries in discover().values()
+        for entry in entries
+    )
+
+
+def _add_new_pipeline_pages(
+    app: FastAPI,
+    page: Callable[..., HTMLResponse],
+    workspace: Workspace | None,
+    secret: str,
+    installed: Callable[[], None],
+) -> None:
+    """Make a pipeline project in the workspace, and install one the app made. `installed` is
+    called after each install."""
+    busy = threading.Lock()
+    no_key = "Open the address the app printed when it started, then try again."
+
+    def keyed(sent: str) -> bool:
+        return secrets.compare_digest(sent.encode(), secret.encode())
+
+    def result(request: Request, status: int, message: str, **context: Any) -> HTMLResponse:
+        context = {"project": None, "command": "", "output": ""} | context
+        return page(request, "parts/new_result.html", status, message=message, **context)
+
+    def install(request: Request, project: Path, file: str, done: str) -> HTMLResponse:
+        """Install, then open the editor. If that fails, say how to do it by hand."""
+        if problem := new_pipeline.install(project):
+            return result(
+                request,
+                200,
+                f"{done}, but installing it failed. Run this in a terminal, then reload.",
+                project=project.name,
+                command=new_pipeline.shown_command(project),
+                output=problem,
+            )
+        installed()
+        response = result(request, 200, f"{done} and installed it.", project=project.name)
+        response.headers["HX-Redirect"] = f"/code/{project.name}{file}"
+        return response
+
+    @app.get("/pipelines/new")
+    def new_page(request: Request) -> HTMLResponse:
+        return page(request, "pages/new.html", folder=workspace and workspace.root)
+
+    @app.post("/pipelines/new")
+    def create(request: Request, name: str = Form(""), x_vw_key: str = Header("")) -> HTMLResponse:
+        if workspace is None:
+            raise HTTPException(404, "the app wasn't started with --pipelines")
+        if not keyed(x_vw_key):
+            return result(request, 403, f"Not created. {no_key}")
+        with busy:
+            try:
+                if workspace.project_of(name) is not None:
+                    raise new_pipeline.BadName(f"A project here already builds {name!r}.")
+                project = new_pipeline.create(workspace.root, name)
+            except new_pipeline.BadName as error:
+                return result(request, 422, f"Not created. {error}")
+            except FileExistsError:
+                return result(request, 409, f"Not created. {name!r} is already in the folder.")
+            except OSError as error:
+                return result(request, 409, f"Not created: {error.strerror}.")
+            file = f"?file={new_pipeline.main_file(name)}"
+            return install(request, project, file, f"Created {name}")
+
+    @app.post("/code/{project}/install")
+    def install_project(request: Request, project: str, x_vw_key: str = Header("")) -> HTMLResponse:
+        if workspace is None or project not in workspace.projects():
+            raise HTTPException(404, f"no project named {project!r}")
+        if not keyed(x_vw_key):
+            return result(request, 403, f"Not installed. {no_key}")
+        path = workspace.root / project
+        if not new_pipeline.installable(path):
+            return result(
+                request,
+                409,
+                "The app only installs a project it made and whose pyproject.toml is unchanged. "
+                "Run this in a terminal instead.",
+                command=new_pipeline.shown_command(path),
+            )
+        with busy:
+            return install(request, path, "", f"Found {project}")
+
+
 def _add_code_pages(
     app: FastAPI,
     page: Callable[..., HTMLResponse],
@@ -267,6 +354,9 @@ def _add_code_pages(
             file=file,
             path=files[file],
             source=workspace.read(files[file]),
+            installed=_installed(workspace, project),
+            installable=new_pipeline.installable(workspace.root / project),
+            command=new_pipeline.shown_command(workspace.root / project),
         )
 
     @app.post("/code/{project}/check")
