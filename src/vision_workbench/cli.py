@@ -19,14 +19,15 @@ from vision_workbench.dataset import DatasetError, Entry, dataset_hash, load_dat
 from vision_workbench.expected import Expected, Recorded, Tolerances, differences
 from vision_workbench.runtime import PipelineError, discover, load_pipeline, validate_result
 from vision_workbench.scoring import (
+    FrameReport,
     Labels,
     Match,
     Report,
-    Scored,
     as_text,
     missing_for,
     score_by_box,
     score_by_key,
+    score_refused,
     split_report,
 )
 
@@ -379,9 +380,7 @@ def _evaluate(
         return _fail(str(error), 2)
 
     splits = dict.fromkeys(sorted(entry.split for entry in index.entries if entry.path in truths))
-    frames = {split: 0 for split in splits}
-    refused: dict[str, list[int]] = {split: [] for split in splits}
-    scored: dict[str, list[Scored]] = {split: [] for split in splits}
+    per_frame: dict[str, list[FrameReport]] = {split: [] for split in splits}
     try:
         # Frames without reviewed labels run too: a session may carry what it saw on them.
         order = _by_session(index.entries)
@@ -389,22 +388,22 @@ def _evaluate(
             labels = truths.get(entry.path)
             if labels is None:
                 continue
-            frames[entry.split] += 1
             if result.refusal is not None:
-                refused[entry.split].append(len(labels.observations))
+                items = score_refused(labels.observations)
             elif match == "key":
-                scored[entry.split] += score_by_key(labels.observations, result.observations)
+                items = score_by_key(labels.observations, result.observations)
             else:
-                scored[entry.split] += score_by_box(
-                    labels.observations, result.observations, threshold
-                )
+                items = score_by_box(labels.observations, result.observations, threshold)
+            per_frame[entry.split].append(
+                FrameReport(path=entry.path, refusal=result.refusal, items=tuple(items))
+            )
     except (_Stopped, ImageError) as error:
         return _fail(str(error))
 
     entry_point = discover().get(name)
     dist = entry_point[0].dist if entry_point else None
     report = Report(
-        version=1,
+        version=2,
         pipeline=name,
         package=dist.name if dist else None,
         pipeline_version=dist.version if dist else None,
@@ -412,9 +411,8 @@ def _evaluate(
         match=match,
         threshold=threshold if match == "box" else None,
         left_out=len(index.entries) - len(truths),
-        splits={
-            split: split_report(frames[split], refused[split], scored[split]) for split in splits
-        },
+        unreviewed=tuple(entry.path for entry in order if entry.path not in truths),
+        splits={split: split_report(per_frame[split]) for split in splits},
     )
     try:
         _write(report_file, (report.model_dump_json(indent=2) + "\n").encode())
