@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### Features
+
+* colour the code editor and list files only when there is a choice ([fa69cbe](https://github.com/GreenMachine582/vision-workbench/commit/fa69cbe6a26ccfb9b9469b4ee1f478c54c47ad8a))
+* give each pipeline its own folder of images ([7978603](https://github.com/GreenMachine582/vision-workbench/commit/79786030ed06cd65a89908c9bedfc6058ec9e043))
+* show a pipeline's scores on real frames, with the items behind them ([ee7c17b](https://github.com/GreenMachine582/vision-workbench/commit/ee7c17b9f4ab07ce6bb127d5cfe1b538ad75d66c))
+* show a pipeline's stages on its page ([84a30c8](https://github.com/GreenMachine582/vision-workbench/commit/84a30c8f1427a9e5d6c77677536b1b0a9c555834))
+
+
+### Bug Fixes
+
+* save from the plain local address, also after a restart ([79e7546](https://github.com/GreenMachine582/vision-workbench/commit/79e7546fef312bc04d4f787c3b38b990bec7db54))
+
 ## [0.3.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
