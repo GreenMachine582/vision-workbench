@@ -1,0 +1,52 @@
+# Architecture
+
+vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
+three modules in one package.
+
+## Modules
+
+- `vision_workbench.contracts`: the types a pipeline and its host agree on. It may import only the
+  standard library, numpy and pydantic.
+- `vision_workbench.runtime`: finds, loads and checks pipelines. It may import only the standard
+  library, pydantic and `vision_workbench.contracts`.
+- `vision_workbench.cli`: the `vision` command. It may import the other two.
+
+A pipeline depends on the package but should import only `contracts`. Importing `contracts` or
+`runtime` never loads `cli` or any future app code. `tests/test_import_boundary.py` checks this.
+
+## How a pipeline is found, loaded, run and validated
+
+1. **Found.** A pipeline's wheel declares an entry point in the `vision.pipelines` group. The entry
+   point name is the pipeline's name. `discover()` lists them without importing anything.
+2. **Loaded.** `load_pipeline(name)` imports the object the entry point names and checks it. The
+   object must be an instance, not a class. Its `contract` is checked first, so a pipeline written
+   for another contract is reported as unsupported even if it lacks the other members. Then
+   `labels`, `data_model`, `config_model` and `open` are checked.
+3. **Run.** `pipeline.open(config)` starts a `Session`. `session.process(frame)` returns a `Result`
+   for each `Frame`. `session.close()` ends the session.
+4. **Validated.** `validate_result(pipeline, frame, result)` checks that the result is a `Result`,
+   is for that frame, uses only declared labels, and that each observation's `data` fits the
+   pipeline's `data_model`. `vision validate <name>` does all of this on a blank frame.
+
+Errors are subclasses of `PipelineError`: unknown, duplicate, unsupported contract, invalid
+pipeline, invalid result. A duplicate name only fails when that name is loaded; other pipelines
+still load.
+
+## Result statuses
+
+- `ok`: the frame was read. There may be no observations. A pipeline may set an observation's
+  `label` to `None` when it sees something but won't name it.
+- `refused`: the pipeline would not read the frame. The `refusal` has a stable `code` and a
+  `detail` for people. Refusing is a normal outcome; raising is a failure.
+
+Observation keys are unique within a result, and so are space names.
+
+## Writing a pipeline
+
+Start from `examples/flat-boxes`. It needs a package with:
+
+- an entry point in `[project.entry-points."vision.pipelines"]` naming an instance;
+- an object with `contract`, `labels`, `data_model`, `config_model` and `open`;
+- a session class with `process` and `close`.
+
+Check it with `uv run vision validate <name>`.
