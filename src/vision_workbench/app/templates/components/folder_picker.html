@@ -1,13 +1,15 @@
 {#- Choosing the folder of images a pipeline runs on. The form is on the page until one is chosen,
     then in a popup that a button with data-bs-target="#vw-folder" opens.
-    A browser can't give a folder's full path, so it is typed or pasted. -#}
+    A browser can't give a folder's full path, so it is typed, pasted, or picked from the app's
+    own list of this computer's folders. -#}
 {% from "modal.html" import gth_modal %}
+{% from "folder_picker.html" import gth_folder_picker %}
 
 {#- `example` is the folder of images the pipeline ships with, offered when it isn't the one in use. -#}
 {% macro vw_folder_form(pipeline, folder, value, example=none) %}
 <div data-vw-key>
-  <form class="d-flex flex-wrap gap-2 align-items-center" hx-post="/pipelines/{{ pipeline|urlencode }}/folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
-    <input class="form-control w-auto flex-grow-1" name="folder" value="{{ value }}" aria-label="Full path of the image folder" placeholder="Paste the folder's full path" required>
+  <form hx-post="/pipelines/{{ pipeline|urlencode }}/folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
+    {{ gth_folder_picker("folder", "Image folder", "/folders", title="Choose an image folder", value=value, placeholder="Paste the folder's full path, or browse to it", field_class="mb-2") }}
     <button type="submit" class="btn btn-primary">Use this folder</button>
   </form>
   {% if example and folder != example %}

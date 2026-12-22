@@ -355,6 +355,7 @@ phase = "p4-app"
 owner = "lead"
 size = "m"
 depends_on = ["app-frame-viewer"]
+status = "done"
 acceptance = [
   "The form comes from the schema alone, and shows the pipeline's own validation errors",
   "Changing a value runs the current frame again, and the config can be saved for `vision run`",

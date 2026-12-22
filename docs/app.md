@@ -64,16 +64,15 @@ For another port, change both numbers and tell the app: `-p 127.0.0.1:9000:9000 
 `0.0.0.0` to be reached at all, so what limits who can use it is how the port is published. `-p 8790:8790` would offer
 it to your whole network. Other containers on the same Docker network can reach it however it is published.
 
-**In a container you can look, but not save.** `--label` and `--pipelines` are refused, and no image folder can be
-chosen, because each needs the app to listen on 127.0.0.1. So labelling, editing code, new pipelines, saved
-folder choices and keeping an evaluation need [the app run directly](#run-it). Evaluation reads any reviewed labels in the folder you mount, and
-settings applied on a pipeline's page last until the container stops. To use your own pipeline, install it in an image
-built `FROM vision-workbench-app`, as [the standalone guide](standalone.md#use-a-container) does for `vision`.
+**In a container, you can inspect but not save.** The `--label` and `--pipelines` options are unavailable, and you cannot choose an image folder, because these operations require the app to listen on `127.0.0.1`.
+Labelling, code editing, creating pipelines, choosing saved folders, and retaining evaluations therefore require [running the app directly](#run-it).
+Evaluation can still read reviewed labels from a mounted folder. Settings configured on a pipeline's page persist only for the lifetime of the container.
+To use a custom pipeline, install it in an image built `FROM vision-workbench-app`, as demonstrated for `vision` in the [standalone guide](standalone.md#use-a-container).
 
 ## Your frames
 
-**Each pipeline has its own folder of images.** On a pipeline's page, paste the folder's full path and choose **Use
-this folder** (in Explorer, **Copy as path** gives it). A new pipeline can be given its folder as you create it. A
+**Each pipeline has its own folder of images.** On a pipeline's page, choose **Browse…**, or paste the folder's full
+path (in Explorer, **Copy as path** gives it), then **Use this folder**. A new pipeline can be given its folder as you create it. A
 pipeline without one says so and runs on nothing.
 
 **The examples come with images**, and are marked **Example** in the
@@ -89,7 +88,7 @@ example images** goes back. Any pipeline can ship such a folder. Labels you save
   without it on its example images.
 
 The list shows each installed pipeline and its folder. Opening one runs it over every image in the folder and its
-subfolders, in the same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's default config. Frames are
+subfolders, in the same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's saved settings, or else its defaults. Frames are
 drawn with their outlines, abstentions and refusals.
 
 - **Reload** starts a new worker and runs the folder again, so that it sees code and images you have changed. Until
@@ -143,10 +142,25 @@ A pipeline has one page.
   `--pipelines` and that folder holds it. It lists the module the pipeline is loaded from and the files that imports.
   The top bar's **Code** page has every file. A save runs the frames again.
 - **Config** shows each setting of the pipeline's config model, with what its docstring says (the model needs
-  `use_attribute_docstrings=True`). **Apply** runs the frames with those values until the app stops. Nothing is written.
+  `use_attribute_docstrings=True`). **Apply** runs the frames with those values. **Save** also keeps them,
+  for this app after a restart and for the command line. The tab says whether what is in use is saved, unsaved or the
+  defaults, and **Reset to defaults** then **Save** forgets the saved ones. See [saved settings](#saved-settings).
 - **Stages** shows the [images a pipeline works from](architecture.md#stages) on the frame on show. A second session
   runs that frame on its own, so the results above don't change, and a stage that depends on earlier frames can
   differ. For a pipeline with no stages it says how to add them.
+
+## Saved settings
+
+Each pipeline's saved settings are a JSON file, `.vision-workbench/configs/<pipeline>.json` in your home folder. The
+tab shows its full path. `vision run` and `vision evaluate` use it only when you name it:
+
+```sh
+vision run tictactoe-board frames results --config ~/.vision-workbench/configs/tictactoe-board.json
+```
+
+Saving has the same guards as [saving code](#editing-code), so with `--host` set to another address there is no **Save**
+and saved settings aren't read. If a pipeline no longer opens with its saved settings, the app runs it with its defaults
+and says why, and leaves the file as it is.
 
 ## Evaluation
 

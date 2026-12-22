@@ -4,6 +4,7 @@
 {% set page_subtitle = "A new project in your pipeline folder, installed so the app can run it." %}
 {% from "empty_state.html" import gth_empty_state %}
 {% from "form.html" import gth_form_field %}
+{% from "folder_picker.html" import gth_folder_picker %}
 
 {% block body %}
 {% if not folder %}
@@ -11,10 +12,10 @@
 {% else %}
 <div class="vw-narrow" data-vw-key>
   <p>It is made in <code>{{ folder }}</code> from a small pipeline that already works, to edit from there.</p>
-  <form hx-post="/pipelines/new" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
+  <form hx-post="/pipelines/new" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
     {{ gth_form_field("name", "Name", help_text="Lower-case letters, digits and hyphens, such as my-pipeline.") }}
     {% if choosing %}
-    {{ gth_form_field("frames", "Image folder", help_text="The full path of the images this pipeline is for. You can choose it later on the pipeline's page." ~ (" The app was started with " ~ suggested ~ "." if suggested else "")) }}
+    {{ gth_folder_picker("frames", "Image folder", "/folders", title="Choose an image folder", help_text="The full path of the images this pipeline is for. You can choose it later on the pipeline's page." ~ (" The app was started with " ~ suggested ~ "." if suggested else "")) }}
     {% endif %}
     <button type="submit" class="btn btn-primary" title="Write the project and install it">Create pipeline</button>
   </form>
