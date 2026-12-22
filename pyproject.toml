@@ -14,11 +14,14 @@ dependencies = [
   "pydantic>=2.9",
 ]
 
+[project.optional-dependencies]
+images = ["pillow>=11"]  # reads image files for `vision run`
+
 [project.scripts]
 vision = "vision_workbench.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.13", "flat-boxes"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.13", "pillow>=11", "flat-boxes"]
 
 [build-system]
 requires = ["hatchling"]

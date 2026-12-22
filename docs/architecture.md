@@ -1,7 +1,7 @@
 # Architecture
 
 vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
-three modules in one package.
+four modules in one package.
 
 ## Modules
 
@@ -9,21 +9,25 @@ three modules in one package.
   standard library, numpy and pydantic.
 - `vision_workbench.runtime`: finds, loads and checks pipelines. It may import only the standard
   library, pydantic and `vision_workbench.contracts`.
-- `vision_workbench.cli`: the `vision` command. It may import the other two.
+- `vision_workbench.images`: finds image files and reads them as RGB arrays. It is the only module
+  that imports Pillow, which comes with the optional extra `images`.
+- `vision_workbench.cli`: the `vision` command. It may import the others, and loads `images` only
+  for `vision run`.
 
 A pipeline depends on the package but should import only `contracts`. Importing `contracts` or
-`runtime` never loads `cli` or any future app code. `tests/test_import_boundary.py` checks this.
+`runtime` never loads `cli`, `images` or any future app code. `tests/test_import_boundary.py` checks this.
 
 ## How a pipeline is found, loaded, run and validated
 
 1. **Found.** A pipeline's wheel declares an entry point in the `vision.pipelines` group. The entry
-   point name is the pipeline's name. `discover()` lists them without importing anything.
+   point name is the pipeline's name. `discover()` and `vision list` list them without importing
+   anything.
 2. **Loaded.** `load_pipeline(name)` imports the object the entry point names and checks it. The
    object must be an instance, not a class. Its `contract` is checked first, so a pipeline written
    for another contract is reported as unsupported even if it lacks the other members. Then
    `labels`, `data_model`, `config_model` and `open` are checked.
 3. **Run.** `pipeline.open(config)` starts a `Session`. `session.process(frame)` returns a `Result`
-   for each `Frame`. `session.close()` ends the session.
+   for each `Frame`. `session.close()` ends the session. `vision run` does this for image files.
 4. **Validated.** `validate_result(pipeline, frame, result)` checks that the result is a `Result`,
    is for that frame, uses only declared labels, and that each observation's `data` fits the
    pipeline's `data_model`. `vision validate <name>` does all of this on a blank frame.

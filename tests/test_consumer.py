@@ -110,6 +110,21 @@ def test_two_pipelines_with_the_same_internal_module_coexist(consumer: ConsumerE
     assert report["labels"] == {"pipe_one": "one", "pipe_two": "two"}
 
 
+def test_the_installed_command_lists_the_packages(consumer: ConsumerEnv) -> None:
+    rows = [line.split() for line in consumer.run([consumer.vision, "list"]).splitlines()]
+    assert rows == [
+        ["NAME", "PACKAGE", "VERSION"],
+        ["pipe_one", "pipe_one", "0.0.0"],
+        ["pipe_two", "pipe_two", "0.0.0"],
+    ]
+
+
 @pytest.mark.parametrize("name", ["pipe_one", "pipe_two"])
 def test_the_installed_command_validates(consumer: ConsumerEnv, name: str) -> None:
     assert f"{name} is valid" in consumer.run([consumer.vision, "validate", name])
+
+
+def test_run_names_the_extra_that_the_base_install_lacks(consumer: ConsumerEnv) -> None:
+    error = consumer.run([consumer.vision, "run", "pipe_one", ".", "out"], expect=2)
+    assert "vision-workbench[images]" in error
+    assert not (consumer.root / "out").exists()

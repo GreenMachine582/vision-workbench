@@ -69,6 +69,13 @@ jobs:
           docker run --rm brightness validate brightness
           docker run --rm --user "$(id -u):$(id -g)" --entrypoint python -v "${PWD}:/work" brightness make_frames.py
           mkdir -p out
-          docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint python -v "${PWD}/run_images.py:/work/run_images.py:ro" -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run_images.py brightness frames out
-          test "$(ls out)" = "$(printf '%s\n' day.json dusk.json night.json speck.json)"
-          test -O out/dusk.json
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run brightness frames out
+          test "$(ls out)" = "$(printf '%s\n' day.png.json dusk.png.json night.png.json speck.png.json)"
+          test -O out/dusk.png.json
+      - name: The base image names the extra it lacks
+        run: |
+          code=0
+          docker run --rm flat-boxes run flat-boxes . out 2> error.txt || code=$?
+          cat error.txt
+          test "$code" = 2
+          grep -F 'vision-workbench[images]' error.txt

@@ -10,8 +10,10 @@ STDLIB = set(sys.stdlib_module_names)
 
 
 def loaded_after(statement: str) -> list[str]:
-    """The vision_workbench modules loaded by `statement` in a fresh interpreter."""
-    show = "print(*sorted(m for m in sys.modules if m.startswith('vision_workbench')))"
+    """The vision_workbench and Pillow modules that `statement` loads in a fresh interpreter."""
+    show = (
+        "print(*sorted(m for m in sys.modules if m.split('.')[0] in ('vision_workbench', 'PIL')))"
+    )
     code = f"import sys; {statement}; {show}"
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
@@ -30,6 +32,12 @@ def test_runtime_loads_neither_cli_nor_app() -> None:
     assert "vision_workbench.runtime" in modules
     assert "vision_workbench.cli" not in modules
     assert not [m for m in modules if m.startswith("vision_workbench.app")]
+
+
+@pytest.mark.parametrize("module", ["contracts", "runtime", "cli"])
+def test_only_reading_images_loads_pillow(module: str) -> None:
+    assert "PIL" not in loaded_after(f"import vision_workbench.{module}")
+    assert "PIL" in loaded_after("import vision_workbench.images")  # so the check can fail
 
 
 def disallowed_imports(source: str, allowed_exact: set[str], allowed_top: set[str]) -> list[str]:
