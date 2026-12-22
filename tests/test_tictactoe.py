@@ -19,7 +19,8 @@ from tictactoe.generate import Box, Kind, Truth, generate
 
 from vision_workbench import cli
 from vision_workbench.contracts import Frame, Observation, Result
-from vision_workbench.runtime import discover, load_pipeline, validate_result
+from vision_workbench.runtime import declared_stages, discover, load_pipeline, validate_result
+from vision_workbench.worker import Worker
 
 README = REPO / "examples" / "tictactoe" / "README.md"
 KINDS: tuple[Kind, ...] = get_args(Kind.__value__)
@@ -202,3 +203,15 @@ def test_the_readmes_program_prints_what_it_says(tmp_path: Path) -> None:
     script.write_text(dict(FILE_BLOCK.findall(text))["position.py"], encoding="utf-8")
     done = subprocess.run([sys.executable, script], capture_output=True, text=True, check=True)
     assert f"```text\n{done.stdout}```" in text
+
+
+@pytest.mark.parametrize("name", ["tictactoe-board", "tictactoe-pieces"])
+def test_showing_the_stages_changes_nothing_in_the_result(name: str) -> None:
+    pipeline = load_pipeline(name)
+    frame = Frame("f", generate(1)[0])
+    with Worker(name, checked=True) as worker:
+        result, images = worker.process_stages(frame)
+
+    assert result == pipeline.open().process(frame)
+    assert tuple(image.name for image in images) == declared_stages(pipeline)
+    assert all(image.pixels.any() for image in images)

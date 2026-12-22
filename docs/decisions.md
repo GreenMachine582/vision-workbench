@@ -120,6 +120,22 @@ code that the pipeline never runs, such as the tic-tac-toe image generator.
 
 Rejected: allowing a library and banning only its file functions, because a new release would be allowed by default.
 
+## Stages are optional, and shown by the pipeline's code
+
+A pipeline may name the images it works from, in `stages`, and give its sessions a `process_stages(frame, show)`
+that does what `process` does and calls `show(name, image)` along the way. A host calls it only when it wants the
+images, so otherwise they cost nothing. An image that would take work to draw goes behind `if show:`, as the
+tic-tac-toe pipelines do. It adds to contract 0 without changing it: a pipeline without stages is run as before.
+
+The images are masks, grey or RGB, of any size, and the host turns them into RGB. Stages are part of the code, so
+they can't be added or rearranged in the app.
+
+Rejected:
+
+- An extra argument to `process`. Every pipeline would need it, or the host would have to guess from the signature.
+- Returning the images in the `Result`. It is the answer to a frame, and is saved and compared as JSON.
+- A second call for the images after `process`. A session keeps state, so the second run could differ.
+
 ## Notes
 
 - Contract major 0 may change in any release. A pipeline is loaded only when its `contract` equals

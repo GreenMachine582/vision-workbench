@@ -17,6 +17,9 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
+import numpy as np
+from numpy.typing import NDArray
+
 from vision_workbench.contracts import Frame, Result
 from vision_workbench.runtime import PipelineError
 from vision_workbench.worker_child import PROTOCOL, receive, send
@@ -56,6 +59,16 @@ class PipelineInfo:
     data_schema: dict[str, Any]
     package: str | None
     version: str | None
+    stages: tuple[str, ...] = ()
+    """The stages it can show, in order. Empty when it has none."""
+
+
+@dataclass(frozen=True, eq=False)
+class StageImage:
+    """What a pipeline showed at one stage. `pixels` is RGB, uint8, height x width x 3."""
+
+    name: str
+    pixels: NDArray[np.uint8]
 
 
 def project_python(project: Path) -> Path:
@@ -130,7 +143,7 @@ class Worker:
             except OSError as error:
                 raise WorkerError(f"can't start {self.python}: {error}") from error
             try:
-                reply = self._exchange({"op": "open", "config": config}, b"", self.start_timeout)
+                reply, _ = self._exchange({"op": "open", "config": config}, b"", self.start_timeout)
             except WorkerCrashedError as error:
                 raise WorkerCrashedError(
                     f"{error} while starting; see its output, and check that vision-workbench is "
@@ -149,11 +162,24 @@ class Worker:
                 data_schema=reply["data_schema"],
                 package=reply["package"],
                 version=reply["version"],
+                stages=tuple(reply.get("stages", ())),  # an older worker says nothing of them
             )
             return self._info
 
     def process(self, frame: Frame) -> Result:
         """Run one frame, and return the result once it has been checked against the pipeline."""
+        return self._process_frame(frame, stages=False)[0]
+
+    def process_stages(self, frame: Frame) -> tuple[Result, tuple[StageImage, ...]]:
+        """Like `process`, and also return the image of each stage the pipeline reached.
+
+        A pipeline with no stages is run as usual and returns none.
+        """
+        return self._process_frame(frame, stages=True)
+
+    def _process_frame(
+        self, frame: Frame, *, stages: bool
+    ) -> tuple[Result, tuple[StageImage, ...]]:
         with self._lock:
             self.start()
             request = {
@@ -161,9 +187,16 @@ class Worker:
                 "frame_id": frame.frame_id,
                 "shape": frame.pixels.shape,
                 "captured_at": frame.captured_at and frame.captured_at.isoformat(),
+                "stages": stages,
             }
-            reply = self._exchange(request, frame.pixels.tobytes(), self.timeout)
-            return Result.model_validate_json(reply["result"])
+            reply, payload = self._exchange(request, frame.pixels.tobytes(), self.timeout)
+            images, start = [], 0
+            for name, shape in reply.get("stages", ()):
+                size = shape[0] * shape[1] * shape[2]
+                pixels = np.frombuffer(payload, np.uint8, size, start).reshape(shape)
+                images.append(StageImage(name, pixels))
+                start += size
+            return Result.model_validate_json(reply["result"]), tuple(images)
 
     def reload(self) -> PipelineInfo:
         """Replace the process, so that changed code and config are picked up."""
@@ -199,17 +232,19 @@ class Worker:
             if error is None:  # don't hide the error that is already on its way
                 raise
 
-    def _exchange(self, request: dict[str, Any], payload: bytes, timeout: float) -> dict[str, Any]:
+    def _exchange(
+        self, request: dict[str, Any], payload: bytes, timeout: float
+    ) -> tuple[dict[str, Any], bytes]:
         """Send a request and wait for its reply. Any failure stops the process."""
         process = self._process
         assert process is not None and process.stdin and process.stdout
         stdin, stdout = process.stdin, process.stdout
-        box: queue.SimpleQueue[dict[str, Any] | None] = queue.SimpleQueue()
+        box: queue.SimpleQueue[tuple[dict[str, Any], bytes] | None] = queue.SimpleQueue()
 
         def talk() -> None:
             try:
                 send(stdin, request, payload)
-                box.put(receive(stdout)[0])
+                box.put(receive(stdout))
             except (OSError, EOFError, ValueError):
                 box.put(None)
 
@@ -240,12 +275,13 @@ class Worker:
                     code = None
                 how = "stopped replying" if code is None else f"ended with exit code {code}"
                 raise WorkerCrashedError(f"the worker for {self.name!r} {how}")
-            if not reply["ok"]:
-                raise PipelineFailedError(reply["error"], reply["traceback"])
+            header, received = reply
+            if not header["ok"]:
+                raise PipelineFailedError(header["error"], header["traceback"])
         except BaseException:  # an interrupt too: the process is in the middle of a request
             self._kill()
             raise
-        return reply
+        return header, received
 
     def _kill(self) -> None:
         process, self._process, self._info = self._process, None, None

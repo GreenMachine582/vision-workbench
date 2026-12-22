@@ -12,13 +12,20 @@ import sys
 import traceback
 from datetime import datetime
 from io import TextIOWrapper
-from typing import IO, Any
+from typing import IO, Any, cast
 
 import numpy as np
+from numpy.typing import NDArray
 
 from vision_workbench.checked import guard
-from vision_workbench.contracts import Frame, Pipeline, Session
-from vision_workbench.runtime import discover, load_pipeline, validate_result
+from vision_workbench.contracts import Frame, Pipeline, Result, Session, StagedSession
+from vision_workbench.runtime import (
+    InvalidResultError,
+    declared_stages,
+    discover,
+    load_pipeline,
+    validate_result,
+)
 
 PROTOCOL = 1
 _LENGTH = struct.Struct(">I")
@@ -64,6 +71,19 @@ def _take_over_stdio() -> tuple[IO[bytes], IO[bytes]]:
     return requests, replies
 
 
+def _stage_image(image: object) -> NDArray[np.uint8]:
+    """A copy of a stage's image as RGB, so that what the pipeline does next can't change it."""
+    if isinstance(image, np.ndarray) and image.size:
+        if image.dtype == np.bool_:
+            image = image.astype(np.uint8) * 255
+        if image.dtype == np.uint8 and image.ndim == 2:
+            return np.repeat(image[:, :, None], 3, axis=2)
+        if image.dtype == np.uint8 and image.ndim == 3 and image.shape[2] == 3:
+            return np.array(image)
+    what = f"{image.dtype} {image.shape}" if isinstance(image, np.ndarray) else type(image).__name__
+    raise InvalidResultError(f"a stage's image must be a mask, or grey or RGB uint8, not {what}")
+
+
 class _Running:
     def __init__(self, name: str, checked: bool) -> None:
         self.name = name
@@ -88,11 +108,12 @@ class _Running:
             "data_schema": pipeline.data_model.model_json_schema(),
             "package": dist.name if dist else None,
             "version": dist.version if dist else None,
+            "stages": declared_stages(pipeline),
         }
         self.pipeline, self.session = pipeline, pipeline.open(model)
         return info
 
-    def process(self, request: dict[str, Any], pixels: bytes) -> dict[str, Any]:
+    def process(self, request: dict[str, Any], pixels: bytes) -> tuple[dict[str, Any], bytes]:
         assert self.pipeline is not None and self.session is not None
         captured = request["captured_at"]
         frame = Frame(
@@ -100,8 +121,27 @@ class _Running:
             np.frombuffer(pixels, np.uint8).reshape(request["shape"]),
             None if captured is None else datetime.fromisoformat(captured),
         )
-        result = validate_result(self.pipeline, frame, self.session.process(frame))
-        return {"result": result.model_dump_json()}
+        declared = declared_stages(self.pipeline) if request.get("stages") else ()
+        images: dict[str, NDArray[np.uint8]] = {}
+
+        def show(name: str, image: object) -> None:
+            if name not in declared or name in images:
+                why = "shown twice" if name in images else "not declared"
+                raise InvalidResultError(f"stage {name!r} is {why}")
+            images[name] = _stage_image(image)
+
+        made: Result
+        if declared:
+            made = cast(StagedSession, self.session).process_stages(frame, show)
+        else:
+            made = self.session.process(frame)
+        result = validate_result(self.pipeline, frame, made)
+        ordered = [(name, images[name]) for name in declared if name in images]
+        reply = {
+            "result": result.model_dump_json(),
+            "stages": [(name, image.shape) for name, image in ordered],
+        }
+        return reply, b"".join(image.tobytes() for _, image in ordered)
 
     def close(self) -> None:
         session, self.session = self.session, None
@@ -131,13 +171,14 @@ def main() -> None:
         op = request["op"]
         try:
             reply: dict[str, Any] = {}
+            images = b""
             if op == "open":
                 reply = running.open(request["config"])
             elif op == "process":
-                reply = running.process(request, payload)
+                reply, images = running.process(request, payload)
             else:
                 running.close()
-            send(replies, {"ok": True, **reply})
+            send(replies, {"ok": True, **reply}, images)
         except Exception as error:  # the pipeline's own code runs here, and can raise anything
             message = f"{type(error).__name__}: {error}"
             send(replies, {"ok": False, "error": message, "traceback": traceback.format_exc()})

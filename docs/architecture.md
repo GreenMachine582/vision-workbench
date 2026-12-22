@@ -87,6 +87,20 @@ with Worker("my-pipeline", python=project_python(Path("my-project")), timeout=10
   `uv sync` does it, for edited source to be used. A change to its dependencies or entry points needs `uv sync` too.
 - **Output.** What the pipeline prints goes to the host's stderr. It gets no input.
 
+### Stages
+
+A pipeline may offer the images it works from. It names them in order in `stages`, and its sessions add
+`process_stages(frame, show)`, which calls `show(name, image)` as it goes (`StagedPipeline` and `StagedSession` in
+`contracts`). An image is a mask (bool) or grey or RGB (uint8). A host that wants them asks the worker:
+
+```python
+# images: StageImage(name, pixels), in the declared order
+result, images = worker.process_stages(frame)
+```
+
+`worker.start().stages` has the names before any frame is run. A frame may reach only some of them, and a pipeline
+without stages has none. Each image is RGB, and they are only made by this call.
+
 **A worker is not a sandbox.** The pipeline runs as you, with your files and your network. The worker only keeps a
 crash or a hang away from the host. It also stops only its own process: processes that the pipeline started may be
 left running, and so may a hung worker whose host is killed outright.
