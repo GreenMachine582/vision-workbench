@@ -34,7 +34,9 @@ def listing(path: str) -> dict[str, Any]:
 
 
 def _roots() -> list[dict[str, Any]]:
-    drives = os.listdrives() if sys.platform == "win32" else ["/"]
+    drives = ["/"]
+    if sys.platform == "win32":  # a statement, so that mypy on Linux passes over it
+        drives = os.listdrives()
     return [{"name": drive, "path": drive, "hidden": False} for drive in drives]
 
 
