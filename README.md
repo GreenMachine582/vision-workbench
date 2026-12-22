@@ -18,9 +18,9 @@ checks what they return against a small contract. That contract lets a pipeline 
 something unnamed, or refuse a frame it can't read, instead of guessing.
 
 > [!NOTE]
-> **Status: pre-alpha.** Listing, checking, running, testing and scoring pipelines work today, natively and in a container you build
+> **Status: pre-alpha.** Listing, checking, running, testing, scoring and exporting pipelines work today, natively and in a container you build
 > yourself. An early [app](docs/app.md) shows pipelines' results on a folder of images. The contract is at major 0, so it
-> may change in any release. The rest of the app and export are planned: see the [roadmap](docs/roadmap.md).
+> may change in any release. The rest of the app is planned: see the [roadmap](docs/roadmap.md).
 
 ## 🧩 Scope
 
@@ -80,6 +80,7 @@ uv run pytest
 | `vision run ... --config <file>` | Use settings from a JSON file |
 | `vision test <name> <index> <expected>` | Compare the results on a [dataset](docs/datasets.md) with recorded ones. `--record` records them |
 | `vision evaluate <name> <index> <report>` | Score a pipeline on a dataset's reviewed labels, and write an accuracy report |
+| `vision export <project> <output>` | Build a pipeline's wheel, only if it passes its [checks](docs/export.md) |
 
 `vision <command> --help` has the details, and the guide lists the
 [exit codes](docs/standalone.md#run-it-on-images).
@@ -91,6 +92,7 @@ uv run pytest
 | [docs/standalone.md](docs/standalone.md) | 🚀 From an empty folder to a result: install, write a pipeline, run it, read the results, use Docker |
 | [docs/app.md](docs/app.md) | 🖥️ The browser app: see pipelines' results on your images, and what isn't built yet |
 | [docs/datasets.md](docs/datasets.md) | 🗂️ The index of a dataset: saved frames, their labels, and the split each session is in |
+| [docs/export.md](docs/export.md) | 📦 Build a pipeline's wheel, once it passes its checks |
 | [docs/architecture.md](docs/architecture.md) | 🏗️ The modules, what may import what, and how a pipeline is found, loaded, run and checked |
 | [docs/decisions.md](docs/decisions.md) | ⚖️ Why it is built this way, and what was rejected |
 | [docs/roadmap.md](docs/roadmap.md) | 🗺️ The phases, why they come in this order, and how each one is known to be finished |

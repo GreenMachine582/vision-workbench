@@ -123,9 +123,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     evaluate.add_argument(
         "--config", type=Path, metavar="FILE", help="a JSON file with the pipeline's settings"
     )
+    export = commands.add_parser(
+        "export",
+        help="build a pipeline's wheel, if it passes its checks",
+        description="Build a wheel from the commit that is checked out, install it in a new "
+        "environment, and run validate, test and evaluate there. The wheel is written only if "
+        "every pipeline in it passes. Needs uv and git.",
+        epilog="Exit codes: 0, the wheel was written; 1, a check failed; 2, nothing was checked.",
+    )
+    export.add_argument("project", type=Path, help="the pipeline project's folder")
+    export.add_argument("output", type=Path, help="the folder for the wheel; made if missing")
+    export.add_argument(
+        "--workbench",
+        metavar="SOURCE",
+        help="the vision-workbench to check with: a folder, a wheel or a requirement "
+        "(default: where this one was installed from)",
+    )
     args = parser.parse_args(argv)
     if args.command == "list":
         return _list()
+    if args.command == "export":
+        return _export(args.project, args.output, args.workbench)
     if args.command == "run":
         return _run(args.name, args.input, args.output, args.config, args.overlays)
     if args.command == "test":
@@ -153,6 +171,20 @@ def _list() -> int:
     for *cells, note in rows:
         line = "  ".join(cell.ljust(width) for cell, width in zip(cells, widths, strict=True))
         print(f"{line}  {note}".rstrip())
+    return 0
+
+
+def _export(project: Path, output: Path, workbench: str | None) -> int:
+    from vision_workbench.export import CheckFailed, ExportError, export
+
+    _show_any_name()
+    try:
+        wheel = export(project, output, workbench)
+    except CheckFailed as error:
+        return _fail(f"{error}; no wheel was written")
+    except (ExportError, OSError) as error:
+        return _fail(str(error), 2)
+    print(f"wrote {wheel}")
     return 0
 
 
