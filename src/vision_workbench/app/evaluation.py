@@ -230,8 +230,7 @@ def _settings(
 ) -> list[tuple[str, Any, Any]]:
     """The settings that differ. One that isn't set is at the default in `schema`."""
     defaults = {
-        name: each.get("default", "default")
-        for name, each in schema.get("properties", {}).items()
+        name: each.get("default", "default") for name, each in schema.get("properties", {}).items()
     }
     old, new = defaults | dict(then or {}), defaults | dict(now or {})
     return [
