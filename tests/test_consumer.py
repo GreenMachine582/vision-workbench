@@ -1,15 +1,10 @@
 """Build real wheels and use them from a clean venv, as a consumer of vision-workbench would."""
 
 import json
-import os
-import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
-
-REPO = Path(__file__).resolve().parent.parent
+from consumer_env import REPO, ConsumerEnv
 
 PYPROJECT = """\
 [project]
@@ -83,16 +78,6 @@ print(json.dumps({"file": vision_workbench.__file__, "labels": labels, "prefix":
 """
 
 
-def run(command: list[str | Path], cwd: Path, env: dict[str, str]) -> str:
-    done = subprocess.run(
-        [str(part) for part in command], cwd=cwd, env=env, capture_output=True, text=True
-    )
-    assert done.returncode == 0, (
-        f"{command} exited {done.returncode}\nstdout:\n{done.stdout}\nstderr:\n{done.stderr}"
-    )
-    return done.stdout
-
-
 def write_package(root: Path, name: str, label: str) -> Path:
     package = root / name
     (package / "src" / name).mkdir(parents=True)
@@ -104,32 +89,21 @@ def write_package(root: Path, name: str, label: str) -> Path:
 
 
 @pytest.fixture(scope="module")
-def consumer(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path, dict[str, str], Path]:
-    uv = os.environ.get("UV") or shutil.which("uv")
-    if not uv:
-        pytest.fail("uv is required by this test but was not found (set UV or put it on PATH)")
-    root = tmp_path_factory.mktemp("consumer")
-    env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "VIRTUAL_ENV"}}
-    wheels = root / "wheels"
+def consumer(tmp_path_factory: pytest.TempPathFactory) -> ConsumerEnv:
+    env = ConsumerEnv(tmp_path_factory.mktemp("consumer"))
+    wheels = env.root / "wheels"
     for source in (
         REPO,
-        write_package(root, "pipe_one", "one"),
-        write_package(root, "pipe_two", "two"),
+        write_package(env.root, "pipe_one", "one"),
+        write_package(env.root, "pipe_two", "two"),
     ):
-        run([uv, "build", "--wheel", "--out-dir", wheels, source], root, env)
-    venv = root / "venv"
-    run([uv, "venv", "--python", sys.executable, venv], root, env)
-    bin_dir = venv / ("Scripts" if sys.platform == "win32" else "bin")
-    python = bin_dir / ("python.exe" if sys.platform == "win32" else "python")
-    run([uv, "pip", "install", "--python", python, *sorted(wheels.glob("*.whl"))], root, env)
-    return python, bin_dir / "vision", env, root
+        env.run([env.uv, "build", "--wheel", "--out-dir", wheels, source])
+    env.install(*sorted(wheels.glob("*.whl")))
+    return env
 
 
-def test_two_pipelines_with_the_same_internal_module_coexist(
-    consumer: tuple[Path, Path, dict[str, str], Path],
-) -> None:
-    python, _, env, root = consumer
-    report = json.loads(run([python, "-I", "-c", CHILD], root, env))
+def test_two_pipelines_with_the_same_internal_module_coexist(consumer: ConsumerEnv) -> None:
+    report = json.loads(consumer.run([consumer.python, "-I", "-c", CHILD]))
     installed_from = Path(report["file"]).resolve()
     assert Path(report["prefix"]).resolve() in installed_from.parents
     assert REPO / "src" not in installed_from.parents
@@ -137,8 +111,5 @@ def test_two_pipelines_with_the_same_internal_module_coexist(
 
 
 @pytest.mark.parametrize("name", ["pipe_one", "pipe_two"])
-def test_the_installed_command_validates(
-    consumer: tuple[Path, Path, dict[str, str], Path], name: str
-) -> None:
-    _, vision, env, root = consumer
-    assert f"{name} is valid" in run([vision, "validate", name], root, env)
+def test_the_installed_command_validates(consumer: ConsumerEnv, name: str) -> None:
+    assert f"{name} is valid" in consumer.run([consumer.vision, "validate", name])

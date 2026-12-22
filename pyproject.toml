@@ -6,6 +6,8 @@ name = "vision-workbench"
 dynamic = ["version"]
 description = "Run computer vision pipelines that are installed as ordinary wheels"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
   "numpy>=2",

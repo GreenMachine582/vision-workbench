@@ -33,3 +33,42 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest
+
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    env:
+      GUIDE: ${{ github.workspace }}/vision-demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t vision-workbench .
+      - run: docker build -t flat-boxes examples/flat-boxes
+      - run: docker run --rm flat-boxes validate flat-boxes
+      - name: The images don't run as root
+        run: |
+          for image in vision-workbench flat-boxes; do
+            test "$(docker run --rm --entrypoint id "$image" -u)" = 1000
+          done
+      - name: The base image has only the base dependencies
+        run: |
+          docker run --rm --entrypoint python vision-workbench -c '
+          from importlib.metadata import distributions
+          names = {d.name.lower().replace("_", "-") for d in distributions()}
+          print(sorted(names))
+          assert "vision-workbench" in names
+          assert not names & {"flat-boxes", "pytest", "mypy", "ruff"}
+          '
+      # The container section of docs/standalone.md, with the guide's own files.
+      - name: Follow the guide
+        run: |
+          python3 tests/guide.py "$GUIDE"
+          cd "$GUIDE"
+          docker build -t brightness ./brightness
+          docker run --rm brightness validate brightness
+          docker run --rm --user "$(id -u):$(id -g)" --entrypoint python -v "${PWD}:/work" brightness make_frames.py
+          mkdir -p out
+          docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint python -v "${PWD}/run_images.py:/work/run_images.py:ro" -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run_images.py brightness frames out
+          test "$(ls out)" = "$(printf '%s\n' day.json dusk.json night.json speck.json)"
+          test -O out/dusk.json

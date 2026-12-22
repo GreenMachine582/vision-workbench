@@ -4,18 +4,21 @@ Run computer vision pipelines that are installed as ordinary Python wheels. A pi
 `vision.pipelines` entry point. vision-workbench finds it, runs it on frames and checks what it
 returns against a small contract. The contract is at major 0 and may change in any release.
 
-Check an installed pipeline:
+To try it on its own, from an empty folder to a result, follow the
+[standalone guide](docs/standalone.md). It covers installing, writing a pipeline, and Docker.
+
+In a clone, this checks the example pipeline, `examples/flat-boxes`:
 
 ```sh
 uv run vision validate flat-boxes
 ```
 
-`examples/flat-boxes` is a small example pipeline.
-
 ## Docs
 
+- [Standalone guide](docs/standalone.md)
 - [Architecture](docs/architecture.md)
 - [Decisions](docs/decisions.md)
+- [Roadmap](docs/roadmap.md)
 
 ## Develop
 
@@ -23,3 +26,7 @@ uv run vision validate flat-boxes
 uv sync
 uv run pytest
 ```
+
+## Licence
+
+[MIT](LICENSE)

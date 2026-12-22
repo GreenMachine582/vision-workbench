@@ -3,6 +3,7 @@ name = "flat-boxes"
 version = "0.0.0"
 description = "Example vision pipeline: finds flat-coloured boxes on a plain background"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = ["numpy>=2", "vision-workbench"]
 

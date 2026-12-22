@@ -1,5 +1,5 @@
 # This repo's open work. rk reads it; `rk tasks render` writes the open tasks into TODO.md.
-# `rk install` seeded this file once and never touches it again: it is yours from here on.
+# docs/roadmap.md says why the phases are in this order.
 #
 # Lifecycle (docs/tasks.md#lifecycle in repo-kit:
 # https://github.com/GreenMachine582/repo-kit/blob/main/docs/tasks.md#lifecycle):
@@ -12,14 +12,506 @@
 
 schema = 1
 
-[phases.start]
-title = "Getting started"
+# ---------------------------------------------------------------------------
+# Phase 1: Standalone use
+# ---------------------------------------------------------------------------
+
+[phases.p1-standalone]
+title = "Phase 1: Standalone use"
 order = 1
-done_when = "the repo's real work is listed here"
+done_when = "someone with only this repo can run a pipeline on a folder of images, and look at the results, without writing Python."
 
 [[tasks]]
-id = "plan-first-tasks"
-title = "Replace this seeded task with the repo's real work"
+id = "standalone-guide"
+title = "Guide to using Vision Workbench on its own"
+type = "docs"
+phase = "p1-standalone"
+owner = "lead"
+size = "m"
+status = "done"
+acceptance = [
+  "docs/standalone.md goes from an empty folder to a result, natively and in a container",
+  "A test runs the guide's own code and compares the output it shows",
+]
+
+[[tasks]]
+id = "docker-image"
+title = "Container image, and a CI job that runs it"
+type = "feat"
+phase = "p1-standalone"
+owner = "lead"
+size = "m"
+status = "done"
+acceptance = [
+  "The image has the base dependencies only and runs as a non-root user",
+  "CI builds it and runs `vision validate flat-boxes` in a derived image",
+]
+
+[[tasks]]
+id = "vision-list"
+title = "`vision list` shows the installed pipelines"
+type = "feat"
+phase = "p1-standalone"
+owner = "lead"
+priority = 2
+size = "s"
+paths = ["src/vision_workbench/cli.py"]
+acceptance = [
+  "It prints each pipeline's name and the package and version it comes from, without importing any pipeline",
+  "Names offered by more than one package are marked as duplicates",
+  "With nothing installed it says so and exits 0",
+]
+
+[[tasks]]
+id = "vision-run"
+title = "`vision run` writes results for an image or a folder"
+type = "feat"
+phase = "p1-standalone"
+owner = "lead"
+priority = 1
+size = "m"
+paths = ["src/vision_workbench/cli.py", "docs/standalone.md"]
+summary = """
+Takes a pipeline name, an image or a folder, and an output folder. Reading images needs a new optional extra.
+"""
+acceptance = [
+  "It writes one Result JSON file per image, and one session handles them all in a documented order",
+  "It accepts a config file and checks it against the pipeline's config_model",
+  "Refused frames are counted and don't fail the run; an exception or an invalid result does",
+  "Reading images needs an optional extra, the base install still has only numpy and pydantic, and without the extra the error names it",
+  "The guide uses it in place of run_images.py, natively and in a container",
+]
+
+[[tasks]]
+id = "result-overlays"
+title = "Draw a result over its image"
+type = "feat"
+phase = "p1-standalone"
+owner = "lead"
+size = "m"
+depends_on = ["vision-run"]
+acceptance = [
+  "An option of `vision run` writes one picture per image, with polygons, labels and scores",
+  "Abstentions look different from named observations, and a refused frame shows its code",
+  "Observations with no polygon are listed, not dropped",
+]
+
+[[tasks]]
+id = "publish-image"
+title = "Publish the container image to GHCR on release"
+type = "ci"
+phase = "p1-standalone"
+owner = "lead"
+size = "m"
+depends_on = ["docker-image"]
+acceptance = [
+  "Publishing a GitHub Release pushes an image for amd64 and arm64, tagged with the version",
+  "The image is run on both platforms before it is pushed",
+  "Only that job can write packages",
+  "The guide shows how to pull it",
+]
+
+[[tasks]]
+id = "release-standalone"
+title = "Release Phase 1 and make the GHCR package public"
 type = "chore"
-phase = "start"
+phase = "p1-standalone"
 owner = "you"
+size = "s"
+depends_on = ["vision-list", "vision-run", "result-overlays", "publish-image"]
+acceptance = [
+  "The release PR is merged, and the image can be pulled without signing in",
+]
+
+# ---------------------------------------------------------------------------
+# Phase 2: A second kind of pipeline
+# ---------------------------------------------------------------------------
+
+[phases.p2-second-pipeline]
+title = "Phase 2: A second kind of pipeline"
+order = 2
+done_when = "a pipeline for a second, unrelated game reads its saved frames through `vision run`, and every contract change it forced is recorded."
+
+[[tasks]]
+id = "pick-second-game"
+title = "Pick the second game and supply saved frames"
+type = "chore"
+phase = "p2-second-pipeline"
+owner = "you"
+priority = 1
+size = "s"
+summary = """
+Suggestion: the Exapunks card game, since GreenMachine582/exapunks-bots already has vision code for it. Cards on a
+table have little in common with a rail map, which is what makes it a useful test of the contract.
+"""
+acceptance = [
+  "The game is chosen, and frames from at least three separate sessions are available, with the session known for each",
+  "It is decided whether the frames may be published",
+]
+
+[[tasks]]
+id = "second-pipeline"
+title = "Build the second game's pipeline as its own wheel"
+type = "feat"
+phase = "p2-second-pipeline"
+owner = "lead"
+size = "l"
+depends_on = ["pick-second-game", "vision-run"]
+acceptance = [
+  "It lives outside this package, installs as its own wheel and passes `vision validate`",
+  "It reads the saved frames through `vision run`, and abstains or refuses instead of guessing",
+]
+
+[[tasks]]
+id = "contract-lessons"
+title = "Record every contract change the second pipeline forces"
+type = "docs"
+phase = "p2-second-pipeline"
+owner = "lead"
+size = "s"
+depends_on = ["second-pipeline"]
+paths = ["docs/decisions.md", "src/vision_workbench/contracts.py"]
+acceptance = [
+  "docs/decisions.md lists each change with the need behind it, or says that none was needed",
+  "Each change is made in the contract, and flat-boxes still passes",
+]
+
+# ---------------------------------------------------------------------------
+# Phase 3: Evaluation
+# ---------------------------------------------------------------------------
+
+[phases.p3-evaluation]
+title = "Phase 3: Evaluation"
+order = 3
+done_when = "one command says how good a pipeline is on frames from sessions it wasn't tuned on, and another fails when a change makes it worse."
+
+[[tasks]]
+id = "dataset-index"
+title = "Dataset index for saved frames and their labels"
+type = "feat"
+phase = "p3-evaluation"
+owner = "lead"
+priority = 1
+size = "m"
+depends_on = ["contract-lessons"]
+acceptance = [
+  "Each entry has a path, content hash, session, split, label file and review status",
+  "A session belongs to exactly one split, and an index that breaks this is refused",
+  "A missing file or a changed hash is an error that names the frame",
+]
+
+[[tasks]]
+id = "vision-test"
+title = "`vision test` compares saved frames with expected results"
+type = "feat"
+phase = "p3-evaluation"
+owner = "lead"
+size = "m"
+depends_on = ["dataset-index"]
+acceptance = [
+  "Expected results are stored with the frame order they were recorded in, and are replayed in that order",
+  "Scores, polygons and numeric data have tolerances; labels and refusal codes must match exactly",
+  "A failure names the frame, the observation and the difference",
+  "Expected results change only through an explicit option",
+]
+
+[[tasks]]
+id = "scorers"
+title = "Score results by key and by box overlap"
+type = "feat"
+phase = "p3-evaluation"
+owner = "lead"
+size = "m"
+depends_on = ["dataset-index"]
+acceptance = [
+  "One scorer matches observations by key, and one by box overlap with a set threshold",
+  "Each observation counts as correct, wrong, missed, extra or abstained",
+  "The matching rules are tested with hand-worked cases",
+]
+
+[[tasks]]
+id = "vision-evaluate"
+title = "`vision evaluate` writes an accuracy report"
+type = "feat"
+phase = "p3-evaluation"
+owner = "lead"
+size = "m"
+depends_on = ["scorers"]
+acceptance = [
+  "It reports each split and each label, as JSON and as readable text",
+  "Refusals and abstentions are counted apart from mistakes",
+  "Only reviewed labels count, and the report says how many frames were left out",
+  "The report records the pipeline's version and the dataset's hash",
+]
+
+# ---------------------------------------------------------------------------
+# Phase 4: Export
+# ---------------------------------------------------------------------------
+
+[phases.p4-export]
+title = "Phase 4: Export"
+order = 4
+done_when = "one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't."
+
+[[tasks]]
+id = "vision-export"
+title = "`vision export` builds a wheel only after its checks pass"
+type = "feat"
+phase = "p4-export"
+owner = "lead"
+priority = 1
+size = "l"
+depends_on = ["vision-test", "vision-evaluate"]
+acceptance = [
+  "It runs validate, test and evaluate, and builds nothing if any fails or accuracy is under the pipeline's own threshold",
+  "It refuses a source tree with uncommitted changes",
+  "The checks run against the built wheel in a clean environment, not only the source",
+]
+
+[[tasks]]
+id = "vision-json"
+title = "Generate vision.json inside the wheel"
+type = "feat"
+phase = "p4-export"
+owner = "lead"
+size = "m"
+depends_on = ["vision-export"]
+acceptance = [
+  "It holds the contract major, labels, schemas, source commit, model checksums and the evaluation report",
+  "It is always generated, never edited by hand, and can be read without importing the pipeline",
+]
+
+[[tasks]]
+id = "model-files"
+title = "Fetch model files by URL and checksum"
+type = "feat"
+phase = "p4-export"
+owner = "lead"
+size = "m"
+depends_on = ["vision-json"]
+acceptance = [
+  "A pipeline declares each model file's URL and SHA-256, and the wheel doesn't contain the file",
+  "A file is checked before it is used, and a wrong checksum is an error",
+  "Files are cached, so later runs work offline, and in a container the cache can be a mounted folder",
+]
+
+# ---------------------------------------------------------------------------
+# Phase 5: App
+# ---------------------------------------------------------------------------
+
+[phases.p5-app]
+title = "Phase 5: App"
+order = 5
+summary = """
+The app has no login, so it listens on 127.0.0.1 by default. In a container it has to listen on 0.0.0.0, and the docs
+publish its port on the host's 127.0.0.1 only.
+"""
+done_when = "a pipeline can be tuned in the browser: change its config or code, see the frame again, and compare the evaluation, with a crash or hang in the pipeline leaving the app running."
+
+[[tasks]]
+id = "pipeline-worker"
+title = "Run pipelines in a worker process with reload and timeout"
+type = "feat"
+phase = "p5-app"
+owner = "lead"
+priority = 1
+size = "l"
+depends_on = ["vision-evaluate"]
+acceptance = [
+  "A crash or a timeout in a pipeline is reported, and the next frame still runs in a new worker",
+  "Reload picks up changed pipeline code without restarting the app",
+  "It works on Windows and Linux",
+]
+
+[[tasks]]
+id = "app-frame-viewer"
+title = "App extra with a frame viewer"
+type = "feat"
+phase = "p5-app"
+owner = "lead"
+size = "l"
+depends_on = ["pipeline-worker", "result-overlays"]
+acceptance = [
+  "`vision-workbench[app]` adds FastAPI and plain JavaScript with no build step, and the base install is unchanged",
+  "It shows a folder's frames with observations, abstentions and refusals drawn on them",
+  "It listens on 127.0.0.1 unless told otherwise, and rejects requests from other sites",
+  "The import-boundary test proves that contracts and runtime never import the app",
+]
+
+[[tasks]]
+id = "app-config-form"
+title = "Config form generated from config_model"
+type = "feat"
+phase = "p5-app"
+owner = "lead"
+size = "m"
+depends_on = ["app-frame-viewer"]
+acceptance = [
+  "The form comes from the schema alone, and shows the pipeline's own validation errors",
+  "Changing a value runs the current frame again, and the config can be saved for `vision run`",
+]
+
+[[tasks]]
+id = "app-stage-inspector"
+title = "Inspect the stages inside a pipeline"
+type = "feat"
+phase = "p5-app"
+owner = "lead"
+size = "m"
+depends_on = ["app-frame-viewer"]
+acceptance = [
+  "A pipeline may offer named intermediate images, and the app shows them in order",
+  "It is optional: a pipeline without stages still works, and nothing is collected outside the app",
+]
+
+[[tasks]]
+id = "app-evaluation-view"
+title = "Evaluation view"
+type = "feat"
+phase = "p5-app"
+owner = "lead"
+size = "m"
+depends_on = ["app-frame-viewer"]
+acceptance = [
+  "It shows the `vision evaluate` report, and each mistake opens its frame",
+  "Two reports can be compared",
+]
+
+[[tasks]]
+id = "app-container"
+title = "Run the app in a container"
+type = "feat"
+phase = "p5-app"
+owner = "lead"
+size = "s"
+depends_on = ["app-frame-viewer", "docker-image"]
+acceptance = [
+  "The image with the app listens on 0.0.0.0 inside the container, as an explicit setting",
+  "Every documented command publishes the port as 127.0.0.1:PORT:PORT, and the docs say why",
+  "CI starts it and loads the page",
+]
+
+# ---------------------------------------------------------------------------
+# Phase 6: Train Valley World
+# ---------------------------------------------------------------------------
+
+[phases.p6-train-valley]
+title = "Phase 6: Train Valley World"
+order = 6
+done_when = "the solver reads its board through Vision Workbench with the same results as before, and contract major 1 is released."
+
+[[tasks]]
+id = "train-valley-adapter"
+title = "Adapter in the Train Valley World solver"
+type = "feat"
+phase = "p6-train-valley"
+owner = "lead"
+priority = 1
+size = "l"
+depends_on = ["contract-lessons", "vision-test"]
+summary = """
+The code goes in GreenMachine582/train-valley-world-solver. Nothing about the game comes into this repo.
+"""
+acceptance = [
+  "The solver's detector is offered as a `vision.pipelines` entry point and passes `vision validate`",
+  "The solver still works without Vision Workbench's app extra",
+]
+
+[[tasks]]
+id = "train-valley-parity"
+title = "Prove the adapter matches tvw-detect"
+type = "test"
+phase = "p6-train-valley"
+owner = "lead"
+size = "m"
+depends_on = ["train-valley-adapter"]
+acceptance = [
+  "On the solver's reference frames, `vision run` and `tvw-detect` agree on every cell, label and refusal",
+  "Any difference is explained and accepted by the owner, not hidden by a tolerance",
+]
+
+[[tasks]]
+id = "decide-session-finish"
+title = "Decide whether a session needs finish()"
+type = "docs"
+phase = "p6-train-valley"
+owner = "lead"
+size = "s"
+depends_on = ["train-valley-parity"]
+paths = ["docs/decisions.md"]
+summary = """
+The solver retries frames it couldn't place once later frames have been read, so an early result can change.
+`process` has no way to say so.
+"""
+acceptance = [
+  "docs/decisions.md records the choice, with evidence from the parity run",
+  "If it is needed, it is in the contract and both games' pipelines pass with it",
+]
+
+[[tasks]]
+id = "freeze-contract-1"
+title = "Freeze contract major 1"
+type = "feat"
+phase = "p6-train-valley"
+owner = "lead"
+size = "m"
+depends_on = ["decide-session-finish", "contract-lessons"]
+acceptance = [
+  "CONTRACT_MAJOR is 1, and the docs say which changes would need a 2",
+  "A test fails when the contract's schemas change by accident",
+  "The pipelines of both games, and flat-boxes, are on contract 1",
+]
+
+# ---------------------------------------------------------------------------
+# Later
+# ---------------------------------------------------------------------------
+
+[phases.later]
+title = "Later"
+order = 99
+parked = true
+summary = "Ideas that wait for a real need."
+
+[[tasks]]
+id = "labelling-tool"
+title = "Generic labelling tool"
+type = "feat"
+phase = "later"
+owner = "lead"
+depends_on = ["app-frame-viewer", "dataset-index"]
+acceptance = [
+  "Frames from two different games can be labelled and reviewed in the app, and saved to the dataset index",
+]
+
+[[tasks]]
+id = "learned-models"
+title = "Learned models"
+type = "feat"
+phase = "later"
+owner = "lead"
+depends_on = ["model-files", "vision-evaluate"]
+acceptance = [
+  "A pipeline with a trained model beats the rule-based one on held-out sessions, and the base install gains no dependency",
+]
+
+[[tasks]]
+id = "isolated-environments"
+title = "Run pipelines in their own environments"
+type = "feat"
+phase = "later"
+owner = "lead"
+depends_on = ["pipeline-worker"]
+acceptance = [
+  "Two pipelines whose dependencies conflict can be used from one runtime",
+]
+
+[[tasks]]
+id = "node-graph"
+title = "Build pipelines from a node graph"
+type = "feat"
+phase = "later"
+owner = "lead"
+depends_on = ["app-stage-inspector"]
+acceptance = [
+  "A graph built in the app exports to an ordinary pipeline wheel",
+]
