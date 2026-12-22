@@ -6,7 +6,7 @@
 
 A pipeline is opened as a session and sent frames one at a time. Sessions can hold perception
 state, such as a camera's calibration or the background colour, so later frames don't repeat that
-work. They never hold game state. What observations mean over time is the caller's job.
+work. They never hold application state. What observations mean over time is the caller's job.
 
 Rejected: a stateless `process(frame)` function. It would force every pipeline to recalibrate on
 every frame or hide state in globals.

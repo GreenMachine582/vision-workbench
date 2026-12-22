@@ -122,7 +122,7 @@ def _require_unique(what: str, values: list[str]) -> None:
 class Session(Protocol):
     """A running pipeline. It may keep perception state, such as camera calibration, between frames.
 
-    It never keeps game state: what the observations mean over time is the caller's business.
+    It never keeps application state: what the observations mean over time is the caller's business.
     """
 
     def process(self, frame: Frame) -> Result: ...

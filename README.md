@@ -31,7 +31,7 @@ something unnamed, or refuse a frame it can't read, instead of guessing.
 | Commands | **The same tools for every pipeline**, from a terminal or a container | `vision` |
 | Example | **A small pipeline to copy from**, in a wheel of its own | [examples/flat-boxes](examples/flat-boxes) |
 
-**Not goals:** detection algorithms, which belong in pipelines; game state, or deciding what to do about what was seen;
+**Not goals:** detection algorithms, which belong in pipelines; application state, or deciding what to do about what was seen;
 running pipelines you don't trust. Loading a pipeline runs its code, and a container doesn't change that.
 
 ## 🚀 Quick start
@@ -75,7 +75,8 @@ uv run pytest
 | `vision list` | Show the installed pipelines and the packages they come from, without importing them |
 | `vision validate <name>` | Load a pipeline, check its schemas, and run it on a blank frame |
 | `vision run <name> <input> <output>` | Run a pipeline on an image or a folder, and write one JSON result for each image. Needs the `images` extra |
-| `vision run ... --config <file>` | The same, with settings from a JSON file |
+| `vision run ... --overlays` | Also write each image with its result drawn on it |
+| `vision run ... --config <file>` | Use settings from a JSON file |
 
 `vision <command> --help` has the details, and the guide lists the
 [exit codes](docs/standalone.md#run-it-on-images).
