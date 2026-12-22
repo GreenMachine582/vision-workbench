@@ -209,7 +209,6 @@ for (const form of document.querySelectorAll("[data-vw-labeller]")) {
     if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
   });
   form.addEventListener("htmx:configRequest", (event) => {
-    event.detail.headers["X-VW-Key"] = localStorage.getItem("vw-key") ?? "";
     // The button that was pressed says whether this is a draft.
     const pressed = event.detail.triggeringEvent?.submitter?.value;
     if (pressed) event.detail.parameters.review = pressed;
