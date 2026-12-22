@@ -3,11 +3,8 @@
 
 Done when someone with only this repo can run a pipeline on a folder of images, and look at the results, without writing Python.
 
-- [ ] **(lead)** `vision list` shows the installed pipelines
-- [ ] **(lead)** `vision run` writes results for an image or a folder
 - [ ] **(lead)** Draw a result over its image
 - [ ] **(lead)** Publish the container image to GHCR on release
-- [ ] **(lead)** Bring the README up to the repo-kit style
 - [ ] **(you)** Release Phase 1 and make the GHCR package public
 
 ## Phase 2: A second kind of pipeline

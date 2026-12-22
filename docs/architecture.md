@@ -1,4 +1,6 @@
-# Architecture
+[← Back to README](../README.md)
+
+# 🏗️ Architecture
 
 vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
 four modules in one package.
