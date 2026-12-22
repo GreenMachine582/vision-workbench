@@ -2,7 +2,7 @@
 // the drawing and the list. A page may swap a viewer for another, so what the person chose is kept
 // here rather than in the elements.
 (() => {
-  const view = { zoom: "fit", overlay: true, opacity: 100 };
+  const view = { overlay: true, opacity: 100 };
   const shut = new Set(JSON.parse(localStorage.getItem("vw-shut") ?? "[]"));
 
   function start(viewer) {

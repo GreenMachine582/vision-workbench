@@ -227,6 +227,6 @@ for (const form of document.querySelectorAll("[data-vw-labeller]")) {
     if (dirty || points.length) event.preventDefault();
   });
   draw();
-  vwZoom(form, stage, frame, { zoom: "fit" }, drawDraft);
+  vwZoom(form, stage, frame, {}, drawDraft);
   choose("box");
 }

@@ -11,6 +11,7 @@
 .vw-stage { overflow: auto; max-height: calc(75vh + 2px); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
 .vw-frame { display: block; width: 100%; height: auto; max-height: 75vh; }  /* fit: all of it on screen */
 .vw-range { width: 8rem; }
+.vw-level { min-width: 4.5rem; }
 .vw-shape { fill: transparent; stroke: var(--vw-colour); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7)); }  /* seen on pale frames too */
 /* Black and white dashes, as `vision run --overlays` draws an abstention. */
 .vw-shape.vw-abstained { stroke: #000; stroke-dasharray: 6 4; filter: drop-shadow(1px 1px 0 #fff); }
