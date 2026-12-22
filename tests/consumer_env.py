@@ -29,8 +29,11 @@ class ConsumerEnv:
     def install(self, *packages: str | Path) -> None:
         self.run([self.uv, "pip", "install", "--python", self.python, *packages])
 
-    def run(self, command: Sequence[str | Path]) -> str:
-        """Run `command` in `root` and return its output. A failure shows everything it printed."""
+    def run(self, command: Sequence[str | Path], expect: int = 0) -> str:
+        """Run `command` in `root` and return its output, or its errors if it is meant to fail.
+
+        Any other exit code fails the test and shows everything it printed.
+        """
         done = subprocess.run(
             [str(part) for part in command],
             cwd=self.root,
@@ -38,7 +41,7 @@ class ConsumerEnv:
             capture_output=True,
             text=True,
         )
-        assert done.returncode == 0, (
+        assert done.returncode == expect, (
             f"{command} exited {done.returncode}\nstdout:\n{done.stdout}\nstderr:\n{done.stderr}"
         )
-        return done.stdout
+        return done.stderr if expect else done.stdout
