@@ -141,7 +141,8 @@ refused, and nothing that exists is overwritten. An empty folder is fine; the fo
 **Check code** parses what is in the editor and compares it with the allowlist, without running it.
 
 With `--pipelines`, **Code** in the top bar lists each project in that folder: one with a `pyproject.toml` and its
-packages under `src/`. **Save** writes straight to the file, so your own editor and git see it. It keeps the file's
+packages under `src/`. The files are listed only when there is more than one to choose from: an `__init__.py` with
+nothing but a docstring isn't counted. The code is coloured as PyCharm does it, in light and dark. **Save** writes straight to the file, so your own editor and git see it. It keeps the file's
 line endings. A pipeline's page over real frames edits its project the same way. The Code tab of the preview shows made-up source and can't save it.
 
 Save writes nothing unless all of this holds:
@@ -198,7 +199,7 @@ The pages are thin: they hand data to the macros in
 | `vw_schema_form` | A form for the fields that `app/forms.py` reads from a schema |
 | `vw_stage_strip` | Numbered thumbnails of stages |
 | `vw_pipeline_tabs` | The sections of one pipeline, as links |
-| `vw_code_editor` | A plain editor with line numbers and a check of the code, without highlighting |
+| `vw_code_editor` | An editor with line numbers, Python colours and a check of the code |
 | `vw_filter_links` | A one-of-many filter, each choice with its own address |
 | `workspace_panel.html` | The foldable Code and Config section under the frames |
 | `vw_label_editor`, `vw_label_state` | A frame's items to correct, with boxes drawn by dragging; a frame's review state |

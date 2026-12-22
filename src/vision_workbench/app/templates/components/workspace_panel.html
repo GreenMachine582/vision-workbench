@@ -13,6 +13,7 @@
     <div data-vw-pane="code">
       {% if project %}
       {% set base = "/code/" ~ (project|urlencode) %}
+      {% if sources|length > 1 %}
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2" role="group" aria-label="Files">
         <span class="small text-body-secondary">This pipeline</span>
         {% for file, source in sources %}
@@ -20,6 +21,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary{% if loop.first %} active{% endif %}" data-vw-file="{{ file }}" title="Edit {{ file }}">{{ file }}</button>
         {% endfor %}
       </div>
+      {% endif %}
       {% for file, source in sources %}
       <div data-vw-source="{{ file }}"{% if not loop.first %} hidden{% endif %}>
         {% if source %}

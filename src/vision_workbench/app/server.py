@@ -22,7 +22,7 @@ from greentechhub_ui.theme import brand_context
 from vision_workbench import allowlist
 from vision_workbench.app import forms, new_pipeline, sample, syntax
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
-from vision_workbench.app.workspace import Refused, Workspace
+from vision_workbench.app.workspace import Refused, Workspace, worth_showing
 from vision_workbench.colors import label_colors
 from vision_workbench.runtime import discover
 
@@ -337,20 +337,26 @@ def _add_code_pages(
             request,
             "pages/projects.html",
             folder=workspace and workspace.root,
-            projects=workspace.projects() if workspace else {},
+            projects={
+                name: worth_showing(files, files)
+                for name, files in (workspace.projects() if workspace else {}).items()
+            },
         )
 
     @app.get("/code/{project}")
     def project_code(request: Request, project: str, file: str = "") -> HTMLResponse:
         files = project_files(project)
         assert workspace
+        shown = worth_showing(files, files)
         if file not in files:
-            file = next(iter(files))
+            file = shown[0]
+        elif file not in shown:  # asked for by its address
+            shown = [*shown, file]
         return page(
             request,
             "pages/project.html",
             project=project,
-            files=list(files),
+            files=shown,
             file=file,
             path=files[file],
             source=workspace.read(files[file]),

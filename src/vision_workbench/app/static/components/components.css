@@ -44,7 +44,32 @@
 .vw-editor { display: flex; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 .vw-gutter, .vw-source { font: 0.875rem/1.5 var(--bs-font-monospace); margin: 0; padding: 0.5rem 0; }
 .vw-gutter { overflow: hidden; min-width: 3.5rem; padding-inline: 0.5rem; text-align: right; color: var(--bs-secondary-color); user-select: none; height: calc(36em + 1rem); }
-.vw-source { flex: 1; min-width: 0; height: calc(36em + 1rem); resize: none; border: 0; border-left: 1px solid var(--bs-border-color); padding-inline: 0.5rem; background: var(--bs-body-bg); color: var(--bs-body-color); tab-size: 4; }
+.vw-code { position: relative; flex: 1; min-width: 0; border-left: 1px solid var(--bs-border-color); background: var(--bs-body-bg); font-size: 0.875rem; }
+.vw-source, .vw-paint { display: block; width: 100%; height: calc(36em + 1rem); border: 0; padding-inline: 0.5rem; white-space: pre; tab-size: 4; letter-spacing: normal; font-variant-ligatures: none; }
+.vw-source { position: relative; resize: none; background: transparent; color: transparent; caret-color: var(--bs-body-color); font-size: inherit; }
+.vw-source::selection { background: rgb(56 117 214 / 0.35); color: transparent; }
+.vw-paint { position: absolute; inset: 0; margin: 0; padding-block: 0.5rem; overflow: hidden; color: var(--bs-body-color); font: 0.875rem/1.5 var(--bs-font-monospace); }
+.vw-paint code { display: block; font: inherit; color: inherit; }
+/* PyCharm's light and Darcula colours. */
+.vw-py-keyword { color: #0033b3; }
+.vw-py-string { color: #067d17; }
+.vw-py-number { color: #1750eb; }
+.vw-py-comment, .vw-py-doc { color: #6e7175; font-style: italic; }
+.vw-py-decorator { color: #806c00; }
+.vw-py-def { color: #00627a; }
+.vw-py-builtin { color: #000080; }
+.vw-py-self { color: #94558d; }
+.vw-py-dunder { color: #b200b2; }
+[data-bs-theme="dark"] .vw-py-keyword { color: #cc7832; }
+[data-bs-theme="dark"] .vw-py-string { color: #6a8759; }
+[data-bs-theme="dark"] .vw-py-number { color: #6897bb; }
+[data-bs-theme="dark"] .vw-py-comment { color: #808080; }
+[data-bs-theme="dark"] .vw-py-doc { color: #629755; }
+[data-bs-theme="dark"] .vw-py-decorator { color: #bbb529; }
+[data-bs-theme="dark"] .vw-py-def { color: #ffc66d; }
+[data-bs-theme="dark"] .vw-py-builtin { color: #8888c6; }
+[data-bs-theme="dark"] .vw-py-self { color: #a9689f; }
+[data-bs-theme="dark"] .vw-py-dunder { color: #c764c7; }
 .vw-source:focus-visible { outline: 2px solid var(--gth-accent); outline-offset: -2px; }
 /* The pipeline page: side panels that fold to a narrow strip, and a stage that keeps its height. */
 .vw-panels .vw-side-body { margin-top: 0.5rem; max-height: 70vh; overflow: auto; }
