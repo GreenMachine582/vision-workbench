@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from PIL import Image
 
 from vision_workbench.app import forms
-from vision_workbench.app.workspace import Workspace
+from vision_workbench.app.workspace import Workspace, used_by
 from vision_workbench.colors import label_colors
 from vision_workbench.contracts import Frame, Result
 from vision_workbench.images import ImageError, find_images, read_image
@@ -146,13 +146,11 @@ def add_pages(
         if workspace is None or project is None:
             return {"project": None, "sources": []}
         files = workspace.projects()[project]
-        # The module the pipeline is loaded from comes first, and so is the one that shows.
-        module = discover()[name][0].value.partition(":")[0].replace(".", "/") + ".py"
-        order = sorted(files, key=lambda file: file != module)
-        return {
-            "project": project,
-            "sources": [(file, workspace.read(files[file])) for file in order],
-        }
+        module = discover()[name][0].value.partition(":")[0]
+        # A module that isn't listed, as in a subpackage, leaves no way to tell: show them all.
+        used = used_by(files, module) or list(files)
+        sources = [(file, workspace.read(files[file])) for file in used]
+        return {"project": project, "sources": sources}
 
     def settings(name: str, info: PipelineInfo, **context: Any) -> dict[str, Any]:
         config = live.pipeline(name).worker.config

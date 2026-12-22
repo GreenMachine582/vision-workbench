@@ -23,6 +23,15 @@
 <image href="/frame-image?frame={{ frame|urlencode }}" x="-0.5" y="-0.5" width="{{ size[0] }}" height="{{ size[1] }}"/>
 {% endmacro %}
 
+{#- A side panel's title, and the button that folds it towards its own edge. -#}
+{% macro side_head(side, title, towards, count) %}
+<div class="vw-side-head">
+  <strong class="vw-side-title">{{ title }} <span class="text-body-secondary fw-normal">{{ count }}</span></strong>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-toggle="{{ side }}" data-vw-name="{{ title|lower }}" data-vw-towards="{{ towards }}" aria-expanded="true" aria-label="Hide {{ title|lower }}" title="Hide {{ title|lower }}">
+    <i class="bi bi-chevron-double-{{ towards }}" aria-hidden="true"></i> <span class="vw-side-name" aria-hidden="true">{{ title }}</span></button>
+</div>
+{% endmacro %}
+
 {% block body %}
 {#- Picking a frame replaces #vw-view alone, so that unsaved code below stays. #}
 <div id="vw-view">
@@ -32,33 +41,33 @@
 {% set base = "/pipelines/" ~ (pipeline|urlencode) ~ "/frames?frame=" %}
 <div class="vw-workspace vw-panels" data-vw-viewer data-vw-url="{{ base }}{{ current|urlencode }}">
   <div class="vw-side" data-vw-side="left">
-    <button type="button" class="btn btn-sm btn-outline-secondary vw-toggle" data-vw-toggle="left" aria-expanded="true"><i class="bi bi-layout-sidebar" aria-hidden="true"></i> <span>Frames</span></button>
+    {{ side_head("left", "Frames", "left", results|length) }}
     <div class="vw-side-body">{{ vw_frame_list(results, current, base, swap="vw-view") }}</div>
   </div>
   <section aria-label="Frame {{ current }}">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <a class="btn btn-sm btn-outline-secondary" rel="prev" href="{{ base }}{{ previous|urlencode }}" {{ vw_swap(base ~ (previous|urlencode), "vw-view") }}>Previous</a>
-      <a class="btn btn-sm btn-outline-secondary" rel="next" href="{{ base }}{{ next|urlencode }}" {{ vw_swap(base ~ (next|urlencode), "vw-view") }}>Next</a>
+      <a class="btn btn-sm btn-outline-secondary" title="Previous frame" rel="prev" href="{{ base }}{{ previous|urlencode }}" {{ vw_swap(base ~ (previous|urlencode), "vw-view") }}>Previous</a>
+      <a class="btn btn-sm btn-outline-secondary" title="Next frame" rel="next" href="{{ base }}{{ next|urlencode }}" {{ vw_swap(base ~ (next|urlencode), "vw-view") }}>Next</a>
       <strong>{{ current }}</strong><span class="text-body-secondary me-auto">{{ position }}</span>
       {% if labelling %}
-      <a class="btn btn-sm btn-primary" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ current|urlencode }}"><i class="bi bi-tags" aria-hidden="true"></i> Label this frame</a>
+      <a class="btn btn-sm btn-primary" title="Correct what the pipeline saw, and save it as a label" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ current|urlencode }}"><i class="bi bi-tags" aria-hidden="true"></i> Label this frame</a>
       {% endif %}
-      <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-focus aria-pressed="false">Focus frame</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-focus title="Hide both side panels">Focus frame</button>
     </div>
     {% if shown.result %}
       {% call vw_frame_view(shown.result, colors, shown.size[0], shown.size[1]) %}{{ picture(current, shown.size) }}{% endcall %}
     {% else %}
       {{ failure("No result for this frame.", shown.error, shown.traceback) }}
       {% if shown.size %}
-      <div class="vw-stage">
+      <div class="vw-stage" style="--vw-ratio: {{ shown.size[0] / shown.size[1] }}">
         <svg class="vw-frame" viewBox="-0.5 -0.5 {{ shown.size[0] }} {{ shown.size[1] }}" data-width="{{ shown.size[0] }}" role="img" aria-label="Frame {{ current }}">{{ picture(current, shown.size) }}</svg>
       </div>
       {% endif %}
     {% endif %}
   </section>
   <div class="vw-side" data-vw-side="right">
-    <button type="button" class="btn btn-sm btn-outline-secondary vw-toggle" data-vw-toggle="right" aria-expanded="true"><i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i> <span>Observations</span></button>
-    <div class="vw-side-body">{% if shown.result %}{{ vw_observation_list(shown.result, colors) }}{% endif %}</div>
+    {{ side_head("right", "Observations", "right", shown.result.observations|length if shown.result else 0) }}
+    <div class="vw-side-body">{% if shown.result %}{{ vw_observation_list(shown.result, colors, titled=false) }}{% endif %}</div>
   </div>
 </div>
 {% endif %}

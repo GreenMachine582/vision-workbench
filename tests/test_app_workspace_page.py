@@ -10,6 +10,7 @@ from PIL import Image
 from tictactoe.generate import generate
 
 from vision_workbench.app.server import create_app
+from vision_workbench.app.workspace import used_by
 
 PIECES = "/pipelines/tictactoe-pieces"
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -45,7 +46,9 @@ def test_the_pipelines_own_module_is_the_first_file(client: TestClient) -> None:
     page = client.get(f"{PIECES}/frames").text
 
     first = page.index('data-vw-source="tictactoe/pieces.py"')
-    assert first < page.index('data-vw-source="tictactoe/board.py"')
+    assert first < page.index('data-vw-source="tictactoe/pixels.py"')  # the helper it imports
+    for unrelated in ("board.py", "generate.py", "__init__.py"):
+        assert f'data-vw-source="tictactoe/{unrelated}"' not in page
     assert 'hx-post="/code/tictactoe/save"' in page
 
 
@@ -83,3 +86,24 @@ def test_a_refused_setting_changes_nothing(client: TestClient, score: str) -> No
 def test_another_site_cannot_change_settings(client: TestClient) -> None:
     other = {"origin": "http://example.com"}
     assert client.post(f"{PIECES}/config", data={}, headers=other).status_code == 403
+
+
+def test_used_files_follow_every_way_of_importing(tmp_path: Path) -> None:
+    sources = {
+        "pkg/__init__.py": "NAME = 1",
+        "pkg/main.py": "from pkg import helper\nfrom .other import thing\nimport numpy",
+        "pkg/helper.py": "import pkg.deep",
+        "pkg/other.py": "from pkg import NAME",
+        "pkg/deep.py": "def broken(",
+        "pkg/unused.py": "",
+    }
+    (tmp_path / "pkg").mkdir()
+    for name, source in sources.items():
+        (tmp_path / name).write_text(source)
+    files = {name: tmp_path / name for name in sources}
+
+    used = used_by(files, "pkg.main")
+
+    assert used[0] == "pkg/main.py"
+    assert set(used) == set(sources) - {"pkg/unused.py"}
+    assert used_by(files, "pkg.sub.module") == []

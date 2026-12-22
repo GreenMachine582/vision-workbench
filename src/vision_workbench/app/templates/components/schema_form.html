@@ -33,7 +33,7 @@
   <p class="text-body-secondary">This pipeline has no settings.</p>
   {% endfor %}
   <div class="d-flex gap-2">
-    <button type="submit" class="btn btn-primary">Apply</button>
+    <button type="submit" class="btn btn-primary"{% if live %} title="Run every frame with these settings"{% endif %}>Apply</button>
     {% if live %}
     <button type="button" class="btn btn-outline-secondary" hx-post="{{ action }}" hx-vals='{"reset": "1"}' hx-target="closest form">Reset to defaults</button>
     {% else %}

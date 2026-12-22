@@ -11,9 +11,9 @@
   <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
     <code>{{ filename }}</code>
     <span class="text-body-secondary small me-auto" data-vw-dirty hidden>Unsaved changes</span>
-    <button type="submit" class="btn btn-sm btn-outline-secondary ms-auto">Check code</button>
+    <button type="submit" class="btn btn-sm btn-outline-secondary ms-auto" title="Check it against the allowlist, without saving or running it">Check code</button>
     <button type="button" class="btn btn-sm btn-primary"
-            {% if save_url %}hx-post="{{ save_url }}" hx-target="next [data-vw-result]" data-vw-save{% else %}disabled{% endif %}>Save</button>
+            {% if save_url %}hx-post="{{ save_url }}" hx-target="next [data-vw-result]" data-vw-save title="Write it to the file"{% else %}disabled{% endif %}>Save</button>
   </div>
   <div class="vw-editor">
     <pre class="vw-gutter" aria-hidden="true" data-vw-gutter></pre>

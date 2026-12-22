@@ -7,15 +7,17 @@
   <summary class="card-header fw-semibold">Code and settings</summary>
   <div class="card-body">
     <div class="nav nav-pills mb-3">
-      <button type="button" class="nav-link active" data-vw-tab="code" aria-pressed="true">Code</button>
-      <button type="button" class="nav-link" data-vw-tab="config" aria-pressed="false">Config</button>
+      <button type="button" class="nav-link active" data-vw-tab="code" aria-pressed="true" title="Edit the code this pipeline runs">Code</button>
+      <button type="button" class="nav-link" data-vw-tab="config" aria-pressed="false" title="Change the settings it runs with">Config</button>
     </div>
     <div data-vw-pane="code">
       {% if project %}
       {% set base = "/code/" ~ (project|urlencode) %}
-      <div class="btn-group btn-group-sm flex-wrap mb-2" role="group" aria-label="Files">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2" role="group" aria-label="Files">
+        <span class="small text-body-secondary">This pipeline</span>
         {% for file, source in sources %}
-        <button type="button" class="btn btn-outline-secondary{% if loop.first %} active{% endif %}" data-vw-file="{{ file }}">{{ file }}</button>
+        {% if loop.index == 2 %}<span class="small text-body-secondary ms-3" title="Files it imports. Other pipelines may use them too.">Helpers it uses</span>{% endif %}
+        <button type="button" class="btn btn-sm btn-outline-secondary{% if loop.first %} active{% endif %}" data-vw-file="{{ file }}" title="Edit {{ file }}">{{ file }}</button>
         {% endfor %}
       </div>
       {% for file, source in sources %}

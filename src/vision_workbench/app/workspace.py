@@ -4,6 +4,7 @@ The folder holds pipeline projects, each with a `pyproject.toml` and its package
 the `.py` files at the top of a package are listed, and only a listed file is ever written.
 """
 
+import ast
 import hashlib
 import re
 import shutil
@@ -122,6 +123,42 @@ class Workspace:
                 raise Refused("This uses what pipeline code may not.", found)
             _replace(path.resolve(), data)
             return digest(data)
+
+
+def used_by(files: dict[str, Path], module: str) -> list[str]:
+    """Which of a project's files a module needs: its own first, then each one it imports, directly
+    or through another. Empty if the module isn't one of them.
+    """
+    first = _file_of(files, module)
+    found = [first] if first else []
+    for file in found:  # grows as it goes
+        package = file.rsplit("/", 1)[0]
+        try:
+            tree = ast.parse(files[file].read_bytes())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            wanted: list[str] = []
+            if isinstance(node, ast.Import):
+                wanted = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = package if node.level == 1 else ""
+                source = ".".join(part for part in (base, node.module) if part)
+                for alias in node.names:
+                    # `from package import name` may mean a module, or a name in `source`.
+                    inner = f"{source}.{alias.name}"
+                    wanted.append(inner if _file_of(files, inner) else source)
+            for name in wanted:
+                other = _file_of(files, name)
+                if other and other not in found:
+                    found.append(other)
+    return found
+
+
+def _file_of(files: dict[str, Path], module: str) -> str | None:
+    """The listed file that `import module` would run."""
+    path = module.replace(".", "/")
+    return next((file for file in (f"{path}.py", f"{path}/__init__.py") if file in files), None)
 
 
 def _normalised(distribution: str) -> str:
