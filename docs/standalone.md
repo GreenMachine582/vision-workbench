@@ -278,6 +278,7 @@ uv run vision run flat-boxes drawing.png out-boxes --overlays
 
 - **Colours** belong to labels. They are the same for every image, as long as the pipeline's list
   of labels doesn't change.
+- **Outlines** are drawn just inside each polygon, so touching ones don't cover each other.
 - **Abstentions** have a black and white dashed outline and a `?`.
 - **Text** is left out where it would hide what is inside the outline. The panel underneath says how
   often.

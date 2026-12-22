@@ -54,14 +54,45 @@ def panel(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return rows
 
 
-def test_an_outline_is_drawn_in_place_and_the_rest_is_untouched() -> None:
+def test_an_outline_is_drawn_just_inside_and_the_rest_is_untouched() -> None:
     drawn = draw(box("a", 10, 20, 12))[:100, :600]
     cat = label_colors(LABELS)["cat"]
-    for x, y in ((10, 20), (22, 20), (22, 32), (10, 32), (16, 20)):
+    for x, y in ((11, 21), (21, 21), (21, 31), (11, 31), (16, 21)):
         assert tuple(drawn[y, x]) == cat
     drawn = drawn.copy()
-    drawn[20:33, 10:23] = GREY
+    drawn[21:32, 11:22] = GREY
     assert (drawn == GREY).all()
+
+
+@pytest.mark.parametrize("size", [6, 20, 40])
+@pytest.mark.parametrize("backwards", [False, True])
+def test_touching_neighbours_keep_all_four_sides(size: int, backwards: bool) -> None:
+    cells = [
+        box(f"{row}-{column}", 10 + column * size, 10 + row * size, size, label=label)
+        for row, labels in enumerate((("cat", "dog", "cat"), ("dog", "cat", "dog")))
+        for column, label in enumerate(labels)
+    ]
+    if backwards:  # corners listed anticlockwise
+        cells = [seen.model_copy(update={"polygon": seen.polygon[::-1]}) for seen in cells]
+    drawn = draw(*cells)
+    colors = label_colors(LABELS)
+    for seen in cells:
+        left, top = (int(min(values)) for values in zip(*seen.polygon, strict=True))
+        inside = drawn[top : top + size + 1, left : left + size + 1]
+        assert seen.label is not None
+        own = (inside == colors[seen.label]).all(axis=2)
+        middle, half = size // 2, size // 2
+        assert own[:half, middle].any() and own[-half:, middle].any()
+        assert own[middle, :half].any() and own[middle, -half:].any()
+
+
+def test_an_inset_never_leaves_a_thin_or_sharp_shape() -> None:
+    sliver = [(0.0, 0.0), (100.0, 0.0), (100.0, 1.0), (0.0, 1.0)]
+    assert all(0 < y < 1 for _, y in overlay._inset(sliver, 1.5))
+    spike = [(0.0, 0.0), (100.0, 5.0), (0.0, 10.0)]
+    assert all(0 < x < 100 and 0 < y < 10 for x, y in overlay._inset(spike, 1.5))
+    flat = [(0.0, 0.0), (5.0, 5.0), (9.0, 9.0)]
+    assert overlay._inset(flat, 1.5) == flat
 
 
 def test_colours_depend_only_on_the_pipelines_labels() -> None:
@@ -74,7 +105,7 @@ def test_colours_depend_only_on_the_pipelines_labels() -> None:
 
 def test_an_abstention_is_dashed_in_black_and_white() -> None:
     drawn = draw(box("a", 10, 20, 12, label=None))
-    top = {tuple(int(v) for v in pixel) for pixel in drawn[20, 10:23]}
+    top = {tuple(int(v) for v in pixel) for pixel in drawn[21, 11:22]}
     assert top == {overlay.BLACK, overlay.WHITE}
 
 
@@ -82,7 +113,7 @@ def test_text_is_written_only_where_it_fits(panel: list[str]) -> None:
     blank = draw(box("a", 10, 10, 60, label="cat"))[13:68, 13:68]
     assert (blank == 255).any(axis=2).any()
     small = draw(box("a", 10, 10, 12), box("b", 30, 10, 12, score=0.5))
-    assert (small[11:22, 11:22] == GREY).all()
+    assert (small[12:21, 12:21] == GREY).all()
     assert "no room for all the text: 2 (it is in the JSON result)" in panel
 
 
@@ -90,7 +121,7 @@ def test_text_never_hides_most_of_an_outline(panel: list[str]) -> None:
     # A flat diamond: the text would fit its bounding box, but cover most of what is inside.
     diamond = ((20, 30), (40, 40), (20, 50), (0, 40))
     drawn = draw(box("a", 0, 0, 1, polygon=diamond))
-    assert (drawn[36:45, 12:29] == GREY).all()
+    assert (drawn[36:45, 13:28] == GREY).all()
     assert "no room for all the text: 1 (it is in the JSON result)" in panel
 
 
@@ -152,7 +183,7 @@ def test_a_thousand_small_cells_are_all_drawn_quickly(panel: list[str]) -> None:
     colors = label_colors(LABELS)
     for index, cell in enumerate(cells):
         x, y = cell.polygon[0]
-        assert tuple(drawn[int(y), int(x)]) == colors[LABELS[index % 40 % 2]]
+        assert tuple(drawn[int(y) + 1, int(x) + 1]) == colors[LABELS[index % 40 % 2]]
     assert "cat: 560" in panel
 
 
@@ -213,7 +244,7 @@ def test_the_option_writes_pictures_and_clears_stale_ones(
     with Image.open(out / "a" / "cat.jpg.overlay.png") as picture:
         drawn = np.asarray(picture)
     cat = label_colors(LABELS)["cat"]
-    assert tuple(drawn[20, 5]) == tuple(drawn[10, 10]) == cat
+    assert tuple(drawn[19, 5]) == tuple(drawn[10, 9]) == cat
     assert drawn[30, 15].max() < 20  # the photo itself, not the panel
 
     # Without the option, a picture from the last run would no longer match its result.
