@@ -37,7 +37,7 @@ def test_it_lists_the_installed_pipelines(client: TestClient) -> None:
     page = client.get("/pipelines").text
 
     for name in ("flat-boxes", "tictactoe-board", "tictactoe-pieces"):
-        assert f'href="/pipelines/{name}"' in page
+        assert f'href="/pipelines/{name}/frames"' in page
     assert "made-up data" not in page
 
 
@@ -89,7 +89,7 @@ def test_the_sample_pages_are_not_there(client: TestClient) -> None:
 
 def test_installed_pipelines_run_on_their_own_images_where_none_can_be_chosen() -> None:
     """As in a container: no --frames, and no choosing."""
-    with TestClient(create_app(installed=True), base_url="http://127.0.0.1:8790") as made:
+    with TestClient(create_app(), base_url="http://127.0.0.1:8790") as made:
         page = made.get(BOARD).text
 
     assert "game-1.png" in page

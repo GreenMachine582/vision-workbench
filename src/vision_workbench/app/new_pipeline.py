@@ -1,4 +1,4 @@
-"""Make a new pipeline project in the folder, and install it so the app can run it.
+"""Make a new pipeline project in a chosen folder, and install it so the app can run it.
 
 Only a checked name comes from whoever asks: every file is a fixed template, and nothing that exists
 is overwritten. Installing builds the project, so the app only installs a `pyproject.toml` that is
@@ -108,7 +108,8 @@ def main_file(name: str) -> str:
 
 def installable(project: Path) -> bool:
     """Whether the app may build this project: its `pyproject.toml` is the one `create` writes."""
-    if not NAME.fullmatch(project.name):
+    # hatchling reads a `hatch.toml` too, which can name code to run while building.
+    if not NAME.fullmatch(project.name) or (project / "hatch.toml").exists():
         return False
     try:
         found = (project / "pyproject.toml").read_bytes()

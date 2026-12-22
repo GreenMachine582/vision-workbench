@@ -1,11 +1,13 @@
-"""The source files of the pipeline projects in one folder, and the one way the app writes to them.
+"""The source files of the pipeline projects, and the one way the app writes to them.
 
-The folder holds pipeline projects, each with a `pyproject.toml` and its packages under `src/`. Only
-the `.py` files at the top of a package are listed, and only a listed file is ever written.
+A project is a folder with a `pyproject.toml` and its packages under `src/`. The app lists the ones
+a person made or added in it, wherever they are, and those in one folder if given one. Only the
+`.py` files at the top of a package are listed, and only a listed file is ever written.
 """
 
 import ast
 import hashlib
+import json
 import re
 import shutil
 import tempfile
@@ -39,41 +41,144 @@ def digest(data: bytes) -> str:
 
 
 class Workspace:
-    def __init__(self, root: Path) -> None:
-        self.root = root.resolve(strict=True)
+    """`folder` is a folder whose projects are all listed. `saved` is the file that keeps the
+    projects made or added in the app; without it, none can be.
+    """
+
+    def __init__(self, folder: Path | None = None, saved: Path | None = None) -> None:
+        self.folder = folder.resolve(strict=True) if folder else None
+        self.saved = saved
         self._saving = threading.Lock()
+        self._keeping = threading.Lock()
 
     def projects(self) -> dict[str, dict[str, Path]]:
         """Each project's files, by the project's folder name and then `package/file.py`."""
-        found = {}
-        for project in sorted(self.root.iterdir()):
-            if not (project / "pyproject.toml").is_file():
+        return {name: files for name, (_, files) in self._found().items()}
+
+    def directories(self) -> dict[str, Path]:
+        """Each listed project's own folder."""
+        return {name: directory for name, (directory, _) in self._found().items()}
+
+    def _found(self) -> dict[str, tuple[Path, dict[str, Path]]]:
+        """By name: each project's folder and files. Of two with one name, the first is listed."""
+        found: dict[str, tuple[Path, dict[str, Path]]] = {}
+        if self.folder:
+            for project in sorted(self.folder.iterdir()):
+                if files := _files(project, self.folder):
+                    found[project.name] = (project, files)
+        for kept in self._kept():
+            project = Path(kept)
+            if project.name in found:
                 continue
-            files = {
-                f"{path.parent.name}/{path.name}": path
-                for path in sorted(project.glob("src/*/*.py"))
-                if path.is_file() and self._inside(path)
-            }
-            if files:
-                found[project.name] = files
-        return found
+            try:
+                # Kept with its links followed. A link put there since would lead elsewhere.
+                if project.resolve() != project:
+                    continue
+                if files := _files(project, project):
+                    found[project.name] = (project, files)
+            except OSError:  # such as a drive that isn't there
+                continue
+        return dict(sorted(found.items()))
 
     def project_of(self, distribution: str) -> str | None:
-        """The folder of the project that builds this distribution, if it is here."""
+        """The name of the project that builds this distribution, if it is listed."""
         wanted = _normalised(distribution)
-        for name in self.projects():
-            try:
-                settings = tomllib.loads((self.root / name / "pyproject.toml").read_text("utf-8"))
-                found = settings["project"]["name"]
-            except (OSError, ValueError, KeyError, TypeError):
-                continue
-            if isinstance(found, str) and _normalised(found) == wanted:
+        for name, directory in self.directories().items():
+            if _distribution(directory) == wanted:
                 return name
         return None
 
-    def _inside(self, path: Path) -> bool:
-        """Whether `path` is still in the folder once every link in it is followed."""
-        return path.resolve().is_relative_to(self.root)
+    def suggested(self) -> Path:
+        """Where to offer to make the next project."""
+        last = self._read().get("last")
+        if self.folder:
+            return self.folder
+        return Path(last) if isinstance(last, str) else Path.home() / "vision-pipelines"
+
+    def add(self, directory: Path) -> str:
+        """Keep the project in `directory`, so that it is listed and can be edited, and return its
+        name. Raises `Refused` if it isn't a project, or clashes with a listed one.
+        """
+        project = directory.resolve()
+        if not _files(project, project):
+            raise Refused(
+                "That isn't a pipeline project: it needs a pyproject.toml and .py files in a "
+                "package under src."
+            )
+        listed = self.directories()
+        if listed.get(project.name) not in (None, project):
+            raise Refused(f"A project named {project.name!r} is already listed.")
+        builds = _distribution(project)
+        other = self.project_of(builds) if builds else None
+        if other is not None and other != project.name:
+            raise Refused(f"{other!r} is already listed, and builds {builds!r} too.")
+        self._keep(project)
+        return project.name
+
+    def use(self, directory: Path, distribution: str) -> str:
+        """As `add`, for the project that is to be `distribution`'s code, in place of the one that
+        was.
+        """
+        project = directory.resolve()
+        builds = _distribution(project)
+        if builds != _normalised(distribution):
+            raise Refused(f"That folder builds {builds or 'nothing'!r}, not {distribution!r}.")
+        old = self.project_of(distribution)
+        previous = self.directories().get(old) if old else None
+        if old is None or previous is None or previous == project:
+            return self.add(project)
+        if not self.forget(old):
+            raise Refused(f"{previous} is the code folder, from the folder given at start.")
+        try:
+            return self.add(project)
+        except Refused:
+            self._keep(previous)
+            raise
+
+    def remember(self, project: Path) -> None:
+        """Keep a project the app has just made, and where it was made."""
+        project = project.resolve()
+        self._keep(project, last=project.parent)
+
+    def forget(self, name: str) -> bool:
+        """Stop listing a project that was made or added. Its files are left alone. False if it
+        isn't kept, as one that is only listed for being in the folder.
+        """
+        directory = self.directories().get(name)
+        with self._keeping:
+            kept = self._kept()
+            if directory is None or str(directory) not in kept:
+                return False
+            self._write([each for each in kept if each != str(directory)], self._read().get("last"))
+        return True
+
+    def _keep(self, project: Path, last: Path | None = None) -> None:
+        with self._keeping:
+            # An earlier one of this name that has since gone would otherwise hide this one.
+            kept = [each for each in self._kept() if Path(each).name != project.name]
+            self._write([*kept, str(project)], str(last) if last else self._read().get("last"))
+
+    def _kept(self) -> list[str]:
+        found = self._read().get("projects")
+        return [each for each in found if isinstance(each, str)] if isinstance(found, list) else []
+
+    def _read(self) -> dict[str, object]:
+        if self.saved is None:
+            return {}
+        try:
+            found = json.loads(self.saved.read_text("utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return found if isinstance(found, dict) else {}
+
+    def _write(self, projects: list[str], last: object) -> None:
+        if self.saved is None:
+            return
+        self.saved.parent.mkdir(parents=True, exist_ok=True)
+        data = json.dumps({"projects": projects, "last": last}, indent=2) + "\n"
+        if not self.saved.exists():
+            self.saved.touch()
+        _replace(self.saved, data.encode())
 
     def read(self, path: Path) -> Source | None:
         """A listed file, or None if it isn't UTF-8 text."""
@@ -88,7 +193,7 @@ class Workspace:
         """The file's path, what it holds now, and what `text` would put there."""
         path = self.projects().get(project, {}).get(file)
         if path is None:
-            raise Refused("There is no such file in the pipeline folder.")
+            raise Refused("There is no such file in your projects.")
         current = path.read_bytes()
         text = text.replace("\r\n", "\n")
         if b"\r\n" in current:  # keep the file's own line endings
@@ -97,7 +202,8 @@ class Workspace:
 
     def violations(self, path: Path, data: bytes) -> list[allowlist.Violation]:
         """What the allowlist says of `path`'s package if that file held `data`."""
-        package = {p.name: p.read_bytes() for p in path.parent.glob("*.py") if self._inside(p)}
+        root = path.parents[2]  # the project's folder, above `src/package`
+        package = {p.name: p.read_bytes() for p in path.parent.glob("*.py") if _inside(p, root)}
         package[path.name] = data
         return allowlist.check(package, path.parent.name)
 
@@ -124,6 +230,33 @@ class Workspace:
                 raise Refused("This uses what pipeline code may not.", found)
             _replace(path.resolve(), data)
             return digest(data)
+
+
+def _files(project: Path, root: Path) -> dict[str, Path]:
+    """The project's files that may be edited: each still in `root` once its links are followed.
+    Empty if this isn't a project.
+    """
+    if not (project / "pyproject.toml").is_file():
+        return {}
+    return {
+        f"{path.parent.name}/{path.name}": path
+        for path in sorted(project.glob("src/*/*.py"))
+        if path.is_file() and _inside(path, root)
+    }
+
+
+def _inside(path: Path, root: Path) -> bool:
+    return path.resolve().is_relative_to(root)
+
+
+def _distribution(project: Path) -> str | None:
+    """The name of what the project builds."""
+    try:
+        settings = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))
+        found = settings["project"]["name"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return _normalised(found) if isinstance(found, str) else None
 
 
 def worth_showing(files: Iterable[str], paths: dict[str, Path]) -> list[str]:

@@ -21,18 +21,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--installed",
         action="store_true",
-        help="run the installed pipelines, not made-up data, though no folder of images is given",
+        help="no longer needed: the installed pipelines are always run",
     )
     parser.add_argument(
         "--pipelines",
         type=Path,
         metavar="FOLDER",
-        help="a folder of pipeline projects whose source may be edited and saved",
+        help="also list every pipeline project in this folder, and offer it for new ones",
     )
     parser.add_argument(
         "--label",
         action="store_true",
-        help="save labels in a pipeline's image folder, made by correcting what it saw",
+        help="no longer needed: on 127.0.0.1 labels can always be saved",
     )
     args = parser.parse_args(argv)
     if args.label and args.host != "127.0.0.1":
@@ -41,11 +41,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(f"{args.pipelines} is not a folder. Make it first; an empty one is fine")
     if args.pipelines and args.host != "127.0.0.1":
         parser.error("--pipelines saves code, so it only works on 127.0.0.1")
-    # Real pipelines rather than made-up data. On this machine each gets its own image folder,
-    # chosen in the app; further off none can be chosen, so they all use --frames, or without it
-    # the images each one ships.
-    real = args.installed or args.frames is not None or args.pipelines or args.label
-    choosing = bool(real) and args.host == "127.0.0.1"
+    # On this machine the app runs the installed pipelines and may write: each gets its own image
+    # folder, chosen in the app, and code and labels can be saved. Further off nothing is written,
+    # and they all use --frames, or without it the images each one ships.
+    choosing = args.host == "127.0.0.1"
     if choosing and args.frames is not None and args.frames.is_file():
         parser.error("--frames needs a folder")
     secret = secrets.token_urlsafe(24) if choosing else ""
@@ -62,9 +61,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.pipelines,
             secret,
             frames=args.frames,
-            label=args.label,
+            label=choosing,
             chosen=chosen,
-            installed=args.installed,
         )
     except ModuleNotFoundError as error:
         print(f"{error.name} is missing: install vision-workbench[app]", file=sys.stderr)
@@ -79,14 +77,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
     address = f"http://127.0.0.1:{args.port}"
-    if args.pipelines:
-        print(f"Edit code at {address}/code", flush=True)
-    if args.label:
-        print(f"Label frames at {address}/pipelines", flush=True)
-    elif choosing:
-        print(f"Choose image folders at {address}/pipelines", flush=True)
-    elif args.installed:  # uvicorn names 0.0.0.0, which is no address to open
-        print(f"Open {address}/pipelines", flush=True)
+    print(f"Open {address}/pipelines", flush=True)  # uvicorn names 0.0.0.0, no address to open
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
 

@@ -30,6 +30,20 @@ Done when an application gets the same results through Vision Workbench as from 
 - [ ] **(lead)** Decide whether a session needs finish()
 - [ ] **(lead)** Freeze contract major 1
 
+## Phase 7: Self-hosting
+
+The app on another device, such as a home server. After v1, which is local first, and only once Matt says to start.
+Requirement: avoid hosting the user's data. Open question: how to reach it. One option is that a browser reads a folder
+the user picks without uploading it to storage, though support differs between browsers.
+
+Done when someone signs in to the app on another device and runs their own pipelines on their own images, without the server keeping either.
+
+- [ ] **(lead)** Users and sign-in (blocked: after v1, and waits for Matt's go-ahead)
+- [ ] **(lead)** A database for the app's own records (blocked: after v1, and waits for Matt's go-ahead)
+- [ ] **(lead)** Reach images and code that stay on the user's device (blocked: after v1, and waits for Matt's go-ahead)
+- [ ] **(lead)** Run pipeline code safely on a shared server (blocked: after v1, and waits for Matt's go-ahead)
+- [ ] **(lead)** Deploy on a home server (blocked: after v1, and waits for Matt's go-ahead)
+
 ## Later
 
 Ideas that wait for a real need.
