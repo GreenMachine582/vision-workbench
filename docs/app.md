@@ -4,9 +4,9 @@
 
 The browser app is at an early stage. Given a folder of images, it runs the installed pipelines on them and draws
 what they see, you can [label frames](#labelling-frames) by correcting it, and it can
-[edit and save the source](#editing-code) of your pipeline projects. The config, stages,
-evaluation and code tabs of a pipeline have no backend yet: without a folder of images, the app shows them with
-**made-up data**. They come with the app phase of the [roadmap](roadmap.md).
+[edit and save the source](#editing-code) of your pipeline projects, and see a pipeline's
+[scores](#evaluation) on your labels. Without a folder of images, the app shows its pages with **made-up data**.
+The rest comes with the app phase of the [roadmap](roadmap.md).
 
 ## Run it
 
@@ -98,9 +98,22 @@ With `--frames`, a pipeline has one page.
 - **Config** shows each setting of the pipeline's config model, with what its docstring says (the model needs
   `use_attribute_docstrings=True`). **Apply** runs the frames with those values until the app stops. Nothing is written.
 
+## Evaluation
+
+With `--frames`, **Evaluation** on a pipeline's page scores it against the reviewed [labels](#labelling-frames) in
+that folder. No report file is needed, and nothing is written.
+
+- It shows precision, recall, abstentions and refusals, a bar for each label, and a table of what was said instead
+  of what you labelled. Every number, bar and box lists the items behind it.
+- Each item shows a cut-out of the frame, with your label dashed and what the pipeline saw solid, and links to the
+  frame and, with `--label`, to its labels.
+- **Match by key** and **Match by box** pair labels with observations as `vision evaluate`'s `--match` does.
+- It scores the results the frames page shows, run in one session. `vision evaluate` gives each session of the
+  dataset its own, so a pipeline that remembers earlier frames may score a little differently there.
+
 ## Pages
 
-With `--frames`, each pipeline has that page only. The preview without it has all of these.
+With `--frames`, each pipeline has that page, Evaluation and Label. The preview without it has these.
 
 The app manages every installed pipeline. The list is the home page, and each pipeline has its own tabs, because
 config, stages, scores and source belong to one pipeline.

@@ -104,11 +104,15 @@ def create_app(
         _add_sample_pages(app, page)
     else:
         add_pages(app, page, live, workspace)
+        from vision_workbench.app.evaluation import add_evaluation_pages
+        from vision_workbench.app.labels import LabelStore
+
+        store = LabelStore(live.folder)
+        add_evaluation_pages(app, page, live, store)  # reads the labels, and writes nothing
         if label and secret:
             from vision_workbench.app.label_pages import add_label_pages
-            from vision_workbench.app.labels import LabelStore
 
-            add_label_pages(app, page, live, LabelStore(live.folder), secret)
+            add_label_pages(app, page, live, store, secret)
     _add_code_pages(app, page, workspace, secret, ran)
     return app
 
