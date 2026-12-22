@@ -1,4 +1,4 @@
-"""The app's pages for installed pipelines and a folder of real frames.
+"""The app's pages for installed pipelines, each over its own folder of real frames.
 
 Each pipeline runs in its own worker process, which refuses code outside the allowlist. A folder's
 frames go through one session in `vision run`'s order, and the results are kept until a reload, so
@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from PIL import Image
 
 from vision_workbench.app import forms
+from vision_workbench.app.folders import Folders
 from vision_workbench.app.workspace import Workspace, used_by
 from vision_workbench.colors import label_colors
 from vision_workbench.contracts import Frame, Result
@@ -57,11 +58,13 @@ class _Pipeline:
         self.worker = Worker(name, checked=True)
         self.lock = threading.Lock()
         self.run: Run | None = None
+        self._ran_on: Path | None = None
 
-    def results(self, folder: Path) -> Run:
+    def results(self, folder: Path | None) -> Run:
         with self.lock:
-            if self.run is None:
+            if self.run is None or self._ran_on != folder:
                 self.run = _run(self.worker, folder)
+                self._ran_on = folder
             return self.run
 
     def reload(self) -> None:
@@ -88,8 +91,8 @@ class _Pipeline:
 
 
 class Live:
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder
+    def __init__(self, folders: Folders) -> None:
+        self.folders = folders
         self._pipelines: dict[str, _Pipeline] = {}
         self._lock = threading.Lock()
 
@@ -106,10 +109,11 @@ class Live:
             pipeline.reload()
 
 
-def _run(worker: Worker, folder: Path) -> Run:
+def _run(worker: Worker, folder: Path | None) -> Run:
+    """Without a folder the pipeline is loaded, for its settings and code, and runs on nothing."""
     try:
         info = worker.start()
-        images = find_images(folder)
+        images = find_images(folder) if folder else {}
     except (WorkerError, ImageError) as error:
         return Run(error=str(error), traceback=getattr(error, "traceback", ""))
     frames: dict[str, Shown] = {}
@@ -169,7 +173,8 @@ def add_pages(
             (name, [entry.dist for entry in entries if entry.dist])
             for name, entries in discover().items()
         ]
-        return page(request, "pages/live_pipelines.html", pipelines=found, folder=live.folder)
+        folders = {name: live.folders.of(name) for name, _ in found}
+        return page(request, "pages/live_pipelines.html", pipelines=found, folders=folders)
 
     @app.get("/pipelines/{name}")
     def pipeline_home(name: str) -> RedirectResponse:
@@ -178,8 +183,16 @@ def add_pages(
 
     @app.get("/pipelines/{name}/frames")
     def frames(request: Request, name: str, frame: str = "") -> HTMLResponse:
-        run = live.pipeline(name).results(live.folder)
-        context: dict[str, Any] = {"pipeline": name, "run": run, "folder": live.folder}
+        pipeline = live.pipeline(name)
+        folder = live.folders.of(name)
+        run = pipeline.results(folder)
+        context: dict[str, Any] = {
+            "pipeline": name,
+            "run": run,
+            "folder": folder,
+            "choosing": live.folders.choosing,
+            "suggested": live.folders.shared,
+        }
         if run.info:
             context |= settings(name, run.info) | source(name, run.info)
             context["has_workspace"] = workspace is not None
@@ -205,7 +218,7 @@ def add_pages(
     async def configure(request: Request, name: str) -> HTMLResponse:
         pipeline = live.pipeline(name)
         posted = {key: str(value) for key, value in (await request.form()).items()}
-        run = await run_in_threadpool(pipeline.results, live.folder)
+        run = await run_in_threadpool(pipeline.results, live.folders.of(name))
         if run.info is None:
             raise HTTPException(409, "the pipeline didn't run")
         schema = run.info.config_schema
@@ -227,10 +240,13 @@ def add_pages(
         return RedirectResponse(f"/pipelines/{name}/frames", status_code=303)
 
     @app.get("/frame-image")
-    def frame_image(frame: str) -> Response:
+    def frame_image(frame: str, pipeline: str = "") -> Response:
         """The pixels as the pipeline gets them, so outlines sit where it put them."""
+        folder = live.folders.of(pipeline)
+        if folder is None:
+            raise HTTPException(404, "no such frame")
         try:
-            path = find_images(live.folder)[frame]  # only ever a file that was found there
+            path = find_images(folder)[frame]  # only ever a file that was found there
             pixels = read_image(path)
         except (KeyError, ImageError) as error:
             raise HTTPException(404, "no such frame") from error

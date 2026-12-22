@@ -8,6 +8,7 @@ the whole frame for anything missed.
 import json
 import secrets
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, Request
@@ -26,24 +27,33 @@ def add_label_pages(
     app: FastAPI,
     page: Callable[..., HTMLResponse],
     live: Live,
-    store: LabelStore,
     secret: str,
 ) -> None:
+    stores: dict[Path, LabelStore] = {}
+
+    def store_of(folder: Path) -> LabelStore:
+        """One for each folder, so that two saves in it take turns."""
+        root = folder.resolve(strict=True)
+        return stores.setdefault(root, LabelStore(root))
+
     @app.get("/pipelines/{name}/label")
     def label(request: Request, name: str, frame: str = "", start: str = "") -> HTMLResponse:
-        run = live.pipeline(name).results(live.folder)
-        context: dict[str, Any] = {"pipeline": name, "run": run, "folder": live.folder}
-        if run.frames:
+        pipeline = live.pipeline(name)
+        folder = live.folders.of(name)
+        run = pipeline.results(folder)
+        context: dict[str, Any] = {"pipeline": name, "run": run, "folder": folder}
+        if folder and run.frames:
             assert run.info is not None
             if frame not in run.frames:
                 frame = next(iter(run.frames))
             shown = run.frames[frame]
             context.update(current=frame, shown=shown, problem="", items=[], states={})
             try:
+                store = store_of(folder)
                 context["states"] = store.reviewed(name)
                 stored = store.load(name, frame)
                 if shown.size:
-                    context["image_hash"] = file_hash(find_images(live.folder)[frame])
+                    context["image_hash"] = file_hash(find_images(folder)[frame])
             except (NotSaved, ImageError, KeyError, OSError) as error:
                 context["problem"] = str(error)
             else:
@@ -79,9 +89,13 @@ def add_label_pages(
         form = await request.form()
         frame = str(form.get("frame", ""))
         reviewed = form.get("review") == "reviewed"
+        folder = live.folders.of(name)
         try:
-            image = find_images(live.folder)[frame]  # only ever a file that was found there
-        except (KeyError, ImageError):
+            if folder is None:
+                raise KeyError(frame)
+            image = find_images(folder)[frame]  # only ever a file that was found there
+            store = store_of(folder)
+        except (KeyError, ImageError, OSError):
             return answer(404, "Not saved. That frame isn't in the folder.")
         if reviewed and form.get("looked") != "yes":
             return answer(

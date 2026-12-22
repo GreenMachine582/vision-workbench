@@ -7,7 +7,7 @@ its components with made-up data.
 import secrets
 import threading
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -21,9 +21,11 @@ from greentechhub_ui.theme import brand_context
 
 from vision_workbench import allowlist
 from vision_workbench.app import forms, new_pipeline, sample, syntax
+from vision_workbench.app.folders import Folders, parse
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
 from vision_workbench.app.workspace import Refused, Workspace
 from vision_workbench.colors import label_colors
+from vision_workbench.images import ImageError
 from vision_workbench.runtime import discover
 
 HERE = Path(__file__).parent
@@ -37,21 +39,25 @@ def create_app(
     *,
     frames: Path | None = None,
     label: bool = False,
+    chosen: Path | None = None,
 ) -> FastAPI:
     """`folder` is a folder of pipeline projects whose source may be edited, by whoever sends
-    `secret`. `frames` is a folder of images to run the installed pipelines on; without it the
-    pipeline pages show made-up data. With `label` as well, labels may be saved in that folder,
-    again by whoever sends `secret`. Without one of these two, the app writes nothing.
+    `secret`. `frames` is a folder of images to run the installed pipelines on. With `chosen` as
+    well as `secret`, whoever sends it may give each pipeline its own folder instead: the choices
+    are kept in the file `chosen`, and `frames` is only offered as one. With neither `frames` nor
+    that, the pipeline pages show made-up data. With `label`, labels may be saved in a pipeline's
+    folder, again by whoever sends `secret`. Without one of these, the app writes nothing.
     """
     workspace = Workspace(folder) if folder and secret else None
     nav = [*NAV]
     if workspace:
         nav.append({"label": "Code", "url": "/code", "icon": "code-slash"})
     live = None
-    if frames is not None:
+    folders = Folders(chosen if secret else None, frames)
+    if frames is not None or folders.choosing:
         from vision_workbench.app.live import Live, add_pages  # needs Pillow
 
-        live = Live(frames)
+        live = Live(folders)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -92,16 +98,17 @@ def create_app(
         return RedirectResponse("/pipelines")
 
     ran = live.close if live else lambda: None  # so that frames are run again, with new code
-    _add_new_pipeline_pages(app, page, workspace, secret, ran)  # before /pipelines/{name}
+    _add_new_pipeline_pages(app, page, workspace, secret, ran, folders)  # before /pipelines/{name}
     if live is None:
         _add_sample_pages(app, page)
     else:
         add_pages(app, page, live, workspace)
+        if folders.choosing:
+            _add_folder_pages(app, page, live.pipeline, folders, secret)
         if label and secret:
             from vision_workbench.app.label_pages import add_label_pages
-            from vision_workbench.app.labels import LabelStore
 
-            add_label_pages(app, page, live, LabelStore(live.folder), secret)
+            add_label_pages(app, page, live, secret)
     _add_code_pages(app, page, workspace, secret, ran)
     return app
 
@@ -229,6 +236,42 @@ def _add_sample_pages(app: FastAPI, page: Callable[..., HTMLResponse]) -> None:
         )
 
 
+def _add_folder_pages(
+    app: FastAPI,
+    page: Callable[..., HTMLResponse],
+    pipeline: Callable[[str], Any],
+    folders: Folders,
+    secret: str,
+) -> None:
+    """Give a pipeline its folder of images. It takes the key, as saving does, because it says
+    which files the app reads and serves.
+    """
+
+    @app.post("/pipelines/{name}/folder")
+    def choose(
+        request: Request, name: str, folder: str = Form(""), x_vw_key: str = Header("")
+    ) -> HTMLResponse:
+        def answer(status: int, message: str) -> HTMLResponse:
+            return page(request, "parts/folder_result.html", status, message=message)
+
+        if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
+            return answer(
+                403,
+                "Not changed. Open the address the app printed when it started, then try again.",
+            )
+        running = pipeline(name)  # 404 unless it is installed
+        try:
+            folders.choose(name, parse(folder))
+        except ImageError as error:
+            return answer(422, f"Not changed: {error}.")
+        except OSError as error:
+            return answer(409, f"Not changed. The choice couldn't be saved: {error.strerror}.")
+        running.reload()
+        response = answer(200, "Folder chosen.")
+        response.headers["HX-Redirect"] = f"/pipelines/{name}/frames"
+        return response
+
+
 def _installed(workspace: Workspace, project: str) -> bool:
     """Whether a pipeline of this project is installed beside the app."""
     return any(
@@ -244,6 +287,7 @@ def _add_new_pipeline_pages(
     workspace: Workspace | None,
     secret: str,
     installed: Callable[[], None],
+    folders: Folders,
 ) -> None:
     """Make a pipeline project in the workspace, and install one the app made. `installed` is
     called after each install."""
@@ -275,14 +319,31 @@ def _add_new_pipeline_pages(
 
     @app.get("/pipelines/new")
     def new_page(request: Request) -> HTMLResponse:
-        return page(request, "pages/new.html", folder=workspace and workspace.root)
+        return page(
+            request,
+            "pages/new.html",
+            folder=workspace and workspace.root,
+            choosing=folders.choosing,
+            suggested=folders.shared,
+        )
 
     @app.post("/pipelines/new")
-    def create(request: Request, name: str = Form(""), x_vw_key: str = Header("")) -> HTMLResponse:
+    def create(
+        request: Request,
+        name: str = Form(""),
+        frames: str = Form(""),
+        x_vw_key: str = Header(""),
+    ) -> HTMLResponse:
         if workspace is None:
             raise HTTPException(404, "the app wasn't started with --pipelines")
         if not keyed(x_vw_key):
             return result(request, 403, f"Not created. {no_key}")
+        images = None
+        if folders.choosing and frames.strip():
+            try:
+                images = parse(frames)  # before anything is written
+            except ImageError as error:
+                return result(request, 422, f"Not created. Image folder: {error}.")
         with busy:
             try:
                 if workspace.project_of(name) is not None:
@@ -294,6 +355,10 @@ def _add_new_pipeline_pages(
                 return result(request, 409, f"Not created. {name!r} is already in the folder.")
             except OSError as error:
                 return result(request, 409, f"Not created: {error.strerror}.")
+            if folders.choosing:
+                # With none given, forget what an earlier pipeline of this name had.
+                with suppress(OSError):  # the page then asks for a folder, or shows the old one
+                    folders.choose(name, images)
             file = f"?file={new_pipeline.main_file(name)}"
             return install(request, project, file, f"Created {name}")
 
