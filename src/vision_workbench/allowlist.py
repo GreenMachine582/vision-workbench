@@ -82,7 +82,7 @@ class Rules:
             "collections.abc": _names("Collection"),
             "dataclasses": _names("dataclass"),
             "vision_workbench.contracts": _names(
-                "CONTRACT_MAJOR Frame Observation Refusal Result Space"
+                "CONTRACT_MAJOR Frame Observation Refusal Result ShowStage Space"
             ),
         }
     )

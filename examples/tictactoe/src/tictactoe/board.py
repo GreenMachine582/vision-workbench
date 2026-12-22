@@ -13,6 +13,7 @@ from vision_workbench.contracts import (
     Observation,
     Refusal,
     Result,
+    ShowStage,
     Space,
 )
 
@@ -33,6 +34,7 @@ class NoConfig(BaseModel):
 
 class BoardPipeline:
     contract: ClassVar[int] = CONTRACT_MAJOR
+    stages: ClassVar[tuple[str, ...]] = ("foreground", "lines")
     labels: ClassVar[Collection[str]] = ("cell",)
     data_model: ClassVar[type[BaseModel]] = CellData
     config_model: ClassVar[type[BaseModel]] = NoConfig
@@ -43,10 +45,15 @@ class BoardPipeline:
 
 class _Session:
     def process(self, frame: Frame) -> Result:
+        return self.process_stages(frame, None)
+
+    def process_stages(self, frame: Frame, show: ShowStage | None) -> Result:
         mask = foreground(frame.pixels)
         if mask is None:
             return _refuse(frame, "no_background", "the border is not one plain colour")
-        board = _find_board(mask)
+        if show:
+            show("foreground", mask)
+        board = _find_board(mask, show)
         if board is None:
             return _refuse(frame, "no_board", "no two pairs of crossing lines that make a board")
         left, top, right, bottom = board
@@ -72,13 +79,20 @@ class _Session:
         pass
 
 
-def _find_board(mask: Mask) -> tuple[int, int, int, int] | None:
+def _find_board(mask: Mask, show: ShowStage | None) -> tuple[int, int, int, int] | None:
     """The board as (left, top, right, bottom), if the longest lines in the image make one."""
     across, down = _line_pair(mask), _line_pair(mask.T)
     if across is None or down is None:
         return None
     (left, right), rows = across
     (top, bottom), columns = down
+    if show:  # only now, so that nothing is drawn unless someone wants to see it
+        lines = np.zeros(mask.shape, np.bool_)
+        for row in rows:
+            lines[int(row), left:right] = True
+        for column in columns:
+            lines[top:bottom, int(column)] = True
+        show("lines", lines)
     if not (_at_thirds(rows, top, bottom) and _at_thirds(columns, left, right)):
         return None
     return left, top, right, bottom

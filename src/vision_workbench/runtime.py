@@ -1,6 +1,6 @@
 """Find installed pipelines, load them and check what they return."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from importlib.metadata import EntryPoint, entry_points
 from typing import cast
 
@@ -67,6 +67,11 @@ def load_pipeline(name: str) -> Pipeline:
     return cast(Pipeline, loaded)
 
 
+def declared_stages(pipeline: Pipeline) -> tuple[str, ...]:
+    """The names of the stages `pipeline` can show, in order. Empty when it has none."""
+    return tuple(getattr(pipeline, "stages", ()))
+
+
 def validate_result(pipeline: Pipeline, frame: Frame, result: object) -> Result:
     """Return `result` if it answers `frame` with only what `pipeline` declares, else raise."""
     if not isinstance(result, Result):
@@ -112,6 +117,14 @@ def _check_pipeline(name: str, loaded: object) -> None:
         or not all(isinstance(label, str) and label for label in labels)
     ):
         raise InvalidPipelineError(f"{name!r}: `labels` must be a collection of non-empty strings")
+    stages = getattr(loaded, "stages", ())
+    if (
+        isinstance(stages, str)
+        or not isinstance(stages, Sequence)
+        or not all(isinstance(stage, str) and stage for stage in stages)
+        or len(set(stages)) != len(stages)
+    ):
+        raise InvalidPipelineError(f"{name!r}: `stages` must be a sequence of different names")
     for member in ("data_model", "config_model"):
         model = getattr(loaded, member, None)
         if not (isinstance(model, type) and issubclass(model, BaseModel)):

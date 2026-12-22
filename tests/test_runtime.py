@@ -156,6 +156,14 @@ class NotLabels(Good):
     labels = None  # type: ignore[assignment]
 
 
+class StagesAsText(Good):
+    stages = "ab"
+
+
+class RepeatedStage(Good):
+    stages = ("a", "a")
+
+
 class BadData(Good):
     data_model = dict  # type: ignore[assignment]
 
@@ -172,6 +180,8 @@ class NoOpen(Good):
     ("bad", "message"),
     [
         (NoContract, "no integer `contract`"),
+        (StagesAsText, "`stages` must be"),
+        (RepeatedStage, "`stages` must be"),
         (BoolContract, "no integer `contract`"),
         (StrLabels, "`labels` must be a collection of non-empty strings"),
         (IntLabels, "`labels` must be a collection of non-empty strings"),
