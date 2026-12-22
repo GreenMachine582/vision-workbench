@@ -74,6 +74,11 @@ EXPECTED_ALLOWED: tuple[set[str], set[str]] = (
     STDLIB | {"numpy", "pydantic"},
 )
 
+EXPORT_ALLOWED: tuple[set[str], set[str]] = (
+    {"vision_workbench.runtime", "vision_workbench.scoring"},
+    STDLIB | {"pydantic"},
+)
+
 
 WORKER_ALLOWED: tuple[set[str], set[str]] = (
     {
@@ -93,6 +98,7 @@ WORKER_ALLOWED: tuple[set[str], set[str]] = (
         ("expected.py", EXPECTED_ALLOWED),
         ("allowlist.py", ALLOWLIST_ALLOWED),
         ("scoring.py", SCORING_ALLOWED),
+        ("export.py", EXPORT_ALLOWED),
         ("checked.py", WORKER_ALLOWED),
         ("worker.py", WORKER_ALLOWED),
         ("worker_child.py", WORKER_ALLOWED),
