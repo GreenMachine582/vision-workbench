@@ -1,0 +1,12 @@
+{#- What is kept of a pipeline's evaluation, and the button that keeps the one on the page. -#}
+<div id="vw-kept" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  {% if message %}<span class="text-danger" role="alert">{{ message }}</span>{% endif %}
+  {% if kept_at %}
+  <a class="btn btn-sm btn-primary" href="/pipelines/{{ pipeline|urlencode }}/evaluation/compare"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Compare with the kept one</a>
+  <span class="small text-body-secondary">Kept {{ kept_at.astimezone().strftime("%d %b %Y, %H:%M") }}</span>
+  {% endif %}
+  {% if can_keep %}
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-key hx-post="/pipelines/{{ pipeline|urlencode }}/evaluation/keep" hx-vals='{"match": "{{ match }}"}' hx-target="#vw-kept" hx-swap="outerHTML"
+    title="{{ 'Replaces the kept one' if kept_at else 'To compare against after you change the code or the settings' }}"><i class="bi bi-bookmark" aria-hidden="true"></i> {{ "Keep this one instead" if kept_at else "Keep this evaluation" }}</button>
+  {% endif %}
+</div>

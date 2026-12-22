@@ -64,11 +64,10 @@ For another port, change both numbers and tell the app: `-p 127.0.0.1:9000:9000 
 `0.0.0.0` to be reached at all, so what limits who can use it is how the port is published. `-p 8790:8790` would offer
 it to your whole network. Other containers on the same Docker network can reach it however it is published.
 
-**In a container you can look, but not save.** `--label` and `--pipelines` are refused, and no image folder can be
-chosen, because each needs the app to listen on 127.0.0.1. So labelling, editing code, new pipelines, saved
-settings and saved folder choices need [the app run directly](#run-it). Evaluation reads any reviewed labels in the folder you mount, and
-settings applied on a pipeline's page last until the container stops. To use your own pipeline, install it in an image
-built `FROM vision-workbench-app`, as [the standalone guide](standalone.md#use-a-container) does for `vision`.
+**In a container, you can inspect but not save.** The `--label` and `--pipelines` options are unavailable, and you cannot choose an image folder, because these operations require the app to listen on `127.0.0.1`.
+Labelling, code editing, creating pipelines, choosing saved folders, and retaining evaluations therefore require [running the app directly](#run-it).
+Evaluation can still read reviewed labels from a mounted folder. Settings configured on a pipeline's page persist only for the lifetime of the container.
+To use a custom pipeline, install it in an image built `FROM vision-workbench-app`, as demonstrated for `vision` in the [standalone guide](standalone.md#use-a-container).
 
 ## Your frames
 
@@ -173,6 +172,11 @@ that folder. No report file is needed, and nothing is written.
 - Each item shows a cut-out of the frame, with your label dashed and what the pipeline saw solid, and links to the
   frame and, with `--label`, to its labels.
 - **Match by key** and **Match by box** pair labels with observations as `vision evaluate`'s `--match` does.
+- **Keep this evaluation**, then change the code or the settings and reload: **Compare with the kept one** shows each
+  score then and now, and lists what got worse, what got better and what only changed, with links to the frames. It is
+  written to `<pipeline>.kept.json` in the image folder, one for each pipeline, and keeping again replaces it.
+- A frame is compared only if its image and labels are the same both times. The others are named, with why, and are
+  in none of the numbers.
 - It scores the results the frames page shows, run in one session. `vision evaluate` gives each session of the
   dataset its own, so a pipeline that remembers earlier frames may score a little differently there.
 
