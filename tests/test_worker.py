@@ -342,3 +342,89 @@ def test_the_process_ends_when_the_host_has_gone(worker: Worker) -> None:
     process.stdin.close()  # as the operating system does for a host that dies
 
     assert process.wait(10) == 0
+
+
+# The same pipeline with stages: the frame's name says what it shows.
+STAGED = (
+    MODULE
+    + """
+import numpy as np
+
+
+class Staged(Session):
+    def process_stages(self, frame, show):
+        image = frame.pixels.copy()
+        match frame.frame_id:
+            case "unknown":
+                show("other", image)
+            case "twice":
+                show("colour", image)
+                show("colour", image)
+            case "floats":
+                show("colour", image / 2)
+            case "early":
+                show("mask", image[:, :, 0] > 0)
+            case _:
+                show("grey", image[:1, :2, 0])
+                show("colour", image)
+                image[:] = 9  # after it was shown, so the host doesn't see this
+                show("mask", image[:, :, 0] > 0)
+        return self.process(frame)
+
+
+class StagedPipeline(Pipeline):
+    stages = ("colour", "grey", "mask")
+
+    def open(self, config=None):
+        return Staged(config or Config())
+
+
+PIPELINE = StagedPipeline()
+"""
+)
+
+
+@pytest.fixture
+def staged(installed: Path) -> Iterator[Worker]:
+    write_pipeline(installed, "staged", STAGED)
+    with Worker("staged") as made:
+        yield made
+
+
+def test_stages_come_back_as_rgb_in_the_declared_order(staged: Worker) -> None:
+    assert staged.start().stages == ("colour", "grey", "mask")
+
+    result, images = staged.process_stages(frame("a"))
+
+    assert result.frame_id == "a"
+    assert [image.name for image in images] == ["colour", "grey", "mask"]
+    assert [image.pixels.shape for image in images] == [(2, 3, 3), (1, 2, 3), (2, 3, 3)]
+    assert [np.unique(image.pixels).tolist() for image in images] == [[1], [1], [255]]
+    assert staged.process(frame("b")).observations[0].data["seen"] == 2  # the same session
+
+
+def test_a_frame_may_reach_only_some_stages(staged: Worker) -> None:
+    assert [image.name for image in staged.process_stages(frame("early"))[1]] == ["mask"]
+
+
+def test_stages_are_not_shown_unless_asked_for(staged: Worker) -> None:
+    assert staged.process(frame("unknown")).status == "ok"  # `process_stages` wasn't called
+
+
+def test_a_pipeline_without_stages_has_none_to_show(worker: Worker) -> None:
+    assert worker.start().stages == ()
+    result, images = worker.process_stages(frame("a"))
+    assert result.status == "ok" and images == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("unknown", "stage 'other' is not declared"),
+        ("twice", "stage 'colour' is shown twice"),
+        ("floats", "not float64"),
+    ],
+)
+def test_a_wrong_stage_is_reported(staged: Worker, name: str, message: str) -> None:
+    with pytest.raises(PipelineFailedError, match=message):
+        staged.process_stages(frame(name))

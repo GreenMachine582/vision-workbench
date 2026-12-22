@@ -5,7 +5,7 @@ anything that runs or displays pipelines.
 """
 
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any, Literal, Protocol, Self
@@ -21,6 +21,8 @@ type Point = tuple[FiniteFloat, FiniteFloat]
 type Row = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
 type Homography = tuple[Row, Row, Row]
 type Name = Annotated[str, Field(min_length=1)]
+type ShowStage = Callable[[str, NDArray[np.uint8] | NDArray[np.bool_]], None]
+"""Takes a stage's name and its image: RGB or grey as uint8, or a mask as bool, of any size."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -156,4 +158,25 @@ class Pipeline(Protocol):
     # Any: each pipeline takes its own config_model, which a shared parameter type can't express.
     def open(self, config: Any = None) -> Session:
         """Start a session. `config` is a `config_model` instance, or None for the defaults."""
+        ...
+
+
+class StagedSession(Session, Protocol):
+    """A session that can also show the images it works from. Optional, with `StagedPipeline`."""
+
+    def process_stages(self, frame: Frame, show: ShowStage) -> Result:
+        """Do what `process` does, and call `show` with the image of each stage it reaches.
+
+        A host calls this in place of `process` when it wants the images. The host copies each
+        image at once, so the pipeline may go on to change it.
+        """
+        ...
+
+
+class StagedPipeline(Pipeline, Protocol):
+    """A pipeline whose sessions are `StagedSession`s. A pipeline with no stages leaves this out."""
+
+    @property
+    def stages(self) -> Sequence[str]:
+        """The name of every stage, in order. A frame may stop before reaching them all."""
         ...

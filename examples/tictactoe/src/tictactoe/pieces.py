@@ -8,7 +8,14 @@ from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict, Field
 
 from tictactoe.pixels import Mask, foreground, longest_run, runs
-from vision_workbench.contracts import CONTRACT_MAJOR, Frame, Observation, Refusal, Result
+from vision_workbench.contracts import (
+    CONTRACT_MAJOR,
+    Frame,
+    Observation,
+    Refusal,
+    Result,
+    ShowStage,
+)
 
 
 class NoData(BaseModel):
@@ -28,6 +35,7 @@ class PiecesConfig(BaseModel):
 
 class PiecesPipeline:
     contract: ClassVar[int] = CONTRACT_MAJOR
+    stages: ClassVar[tuple[str, ...]] = ("foreground", "shapes")
     labels: ClassVar[Collection[str]] = ("X", "O")
     data_model: ClassVar[type[BaseModel]] = NoData
     config_model: ClassVar[type[BaseModel]] = PiecesConfig
@@ -41,15 +49,23 @@ class _Session:
         self._config = config
 
     def process(self, frame: Frame) -> Result:
+        return self.process_stages(frame, None)
+
+    def process_stages(self, frame: Frame, show: ShowStage | None) -> Result:
         mask = foreground(frame.pixels)
         if mask is None:
             refusal = Refusal(code="no_background", detail="the border is not one plain colour")
             return Result(frame_id=frame.frame_id, status="refused", refusal=refusal)
+        if show:
+            show("foreground", mask)
+        kept = np.zeros(mask.shape, np.bool_) if show else None
         seen: list[Observation] = []
         for left, top, shape in _shapes(mask):
             height, width = shape.shape
             if min(height, width) < self._config.min_size or _is_ruled(shape):
                 continue
+            if kept is not None:
+                kept[top : top + height, left : left + width] |= shape
             scores = _scores(shape)
             label = max(scores, key=lambda mark: scores[mark])
             seen.append(
@@ -66,6 +82,8 @@ class _Session:
                     ),
                 )
             )
+        if show and kept is not None:
+            show("shapes", kept)
         return Result(frame_id=frame.frame_id, status="ok", observations=tuple(seen))
 
     def close(self) -> None:
