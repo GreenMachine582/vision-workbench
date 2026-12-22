@@ -165,6 +165,7 @@ phase = "p2-tictactoe"
 owner = "lead"
 priority = 1
 size = "s"
+status = "done"
 acceptance = [
   "The same seed gives the same RGB pixels and truth: the board's corners, each cell and each piece",
   "Position, size, colours, line thickness, pieces and light noise vary, and there are empty boards, full boards and images with no board",
@@ -179,6 +180,7 @@ phase = "p2-tictactoe"
 owner = "lead"
 size = "m"
 depends_on = ["tictactoe-generator"]
+status = "done"
 acceptance = [
   "It gives a board space with its homography, and nine cells with stable keys",
   "It refuses an image with no board",
@@ -192,6 +194,7 @@ phase = "p2-tictactoe"
 owner = "lead"
 size = "m"
 depends_on = ["tictactoe-generator"]
+status = "done"
 acceptance = [
   "It outlines each X and O, and abstains when it isn't sure which one it sees",
   "It is in the same wheel as the board pipeline, but doesn't import or call it",
@@ -205,6 +208,7 @@ phase = "p2-tictactoe"
 owner = "lead"
 size = "s"
 depends_on = ["tictactoe-board", "tictactoe-pieces"]
+status = "done"
 acceptance = [
   "Both are compared with the truth over many seeds, with some held back until the end, and the rates are reported",
   "A test rebuilds the whole position from the two results, and the docs show how",
@@ -220,6 +224,7 @@ owner = "lead"
 size = "s"
 depends_on = ["tictactoe-tests"]
 paths = ["docs/decisions.md"]
+status = "done"
 acceptance = [
   "docs/decisions.md says what this showed, including which work the pipelines repeat",
   "It says what evidence would justify passing one pipeline's result to another",

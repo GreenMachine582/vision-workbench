@@ -8,10 +8,11 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
 WORKDIR /src
-# The example's pyproject.toml is part of the uv workspace, so the lock check needs it. The example
-# itself is not installed.
+# The examples' pyproject.toml files are part of the uv workspace, so the lock check needs them. The
+# examples themselves are not installed.
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY examples/flat-boxes/pyproject.toml examples/flat-boxes/
+COPY examples/tictactoe/pyproject.toml examples/tictactoe/
 COPY src src
 RUN uv sync --locked --no-dev --no-editable
 

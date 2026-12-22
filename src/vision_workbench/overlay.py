@@ -8,6 +8,7 @@ import colorsys
 from collections import Counter
 from collections.abc import Collection, Iterator, Sequence
 from io import BytesIO
+from math import dist
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -59,8 +60,10 @@ def draw_overlay(frame: Frame, result: Result, labels: Collection[str]) -> Image
             continue
         box = (max(xs) - min(xs), max(ys) - min(ys))
         points = [(_near(x), _near(y)) for x, y in seen.polygon]
-        _outline(draw, points, None if seen.label is None else colors[seen.label], min(box))
-        wanted, area = _texts(seen), _area(points)
+        line = 1 if min(box) < _SMALL else 2
+        color = None if seen.label is None else colors[seen.label]
+        _outline(draw, _inset(points, (line + 1) / 2), color, line)
+        wanted, area = _texts(seen), abs(_signed_area(points))
         text = next((t for t in wanted if _fits(t, box, area)), None)
         without_text += text != wanted[0]
         if text is not None:
@@ -79,7 +82,7 @@ def draw_overlay(frame: Frame, result: Result, labels: Collection[str]) -> Image
         x, y = _MARGIN, height + _MARGIN + index * _ROW
         if swatch is not None:
             corners = [(x, y + 2), (x + 13, y + 2), (x + 13, y + 14), (x, y + 14)]
-            _outline(draw, corners, None if swatch == WHITE else swatch, 0, width=2)
+            _outline(draw, corners, None if swatch == WHITE else swatch, 2)
             x += _SWATCH + _MARGIN
         draw.text((x, y + _ROW / 2), text, color, _FONT, anchor="lm")
     return canvas
@@ -133,15 +136,9 @@ def _panel(
 
 
 def _outline(
-    draw: ImageDraw.ImageDraw,
-    points: Sequence[XY],
-    color: Color | None,
-    size: float,
-    width: int | None = None,
+    draw: ImageDraw.ImageDraw, points: Sequence[XY], color: Color | None, width: int
 ) -> None:
     """Draw a closed outline: solid in `color`, or black and white dashes for an abstention."""
-    if width is None:
-        width = 1 if size < _SMALL else 2
     closed = [*points, points[0]]
     if color is not None:
         draw.line(closed, color, width)
@@ -153,6 +150,31 @@ def _outline(
             a, b = start / length, min(start + 3, length) / length
             dash = [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in (a, b)]
             draw.line(dash, WHITE, width)
+
+
+def _inset(points: Sequence[XY], by: float) -> list[XY]:
+    """Move an outline inwards, so that it and a touching neighbour's don't cover each other.
+
+    Tiny and thin shapes move less, so that they don't turn inside out.
+    """
+    corners = [p for p, before in zip(points, [points[-1], *points], strict=False) if p != before]
+    around = [*corners[1:], *corners[:1]]
+    area = _signed_area(corners)
+    if area == 0:
+        return list(points)
+    by = min(by, abs(area) / sum(map(dist, corners, around)))
+    side = by if area > 0 else -by
+    # Each edge's unit normal, pointing inwards and `by` long.
+    normals = [
+        (-(y1 - y0) * side / dist((x0, y0), (x1, y1)), (x1 - x0) * side / dist((x0, y0), (x1, y1)))
+        for (x0, y0), (x1, y1) in zip(corners, around, strict=True)
+    ]
+    moved = []
+    for (x, y), (x1, y1), (x2, y2) in zip(corners, [normals[-1], *normals], normals, strict=False):
+        # Where the two moved edges meet. The limit keeps a sharp corner from shooting off.
+        reach = 1 / max(1 + (x1 * x2 + y1 * y2) / side**2, 0.25)
+        moved.append((x + (x1 + x2) * reach, y + (y1 + y2) * reach))
+    return moved
 
 
 def _texts(seen: Observation) -> list[str]:
@@ -168,9 +190,9 @@ def _fits(text: str, box: tuple[float, float], area: float) -> bool:
     return width + 6 <= box[0] and height + 6 <= box[1] and width * height <= area / 4
 
 
-def _area(points: Sequence[XY]) -> float:
-    pairs = zip(points, [*points[1:], points[0]], strict=True)
-    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in pairs)) / 2
+def _signed_area(points: Sequence[XY]) -> float:
+    pairs = zip(points, [*points[1:], *points[:1]], strict=True)
+    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in pairs) / 2
 
 
 def _wrap(text: str, width: int) -> list[str]:

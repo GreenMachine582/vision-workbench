@@ -31,6 +31,36 @@ light base install.
 Rejected: separate packages for contracts, runtime and app. They would need separate versions and
 releases for no benefit at this size.
 
+## Pipelines don't pass results to each other
+
+A consumer may run several pipelines on one frame, one for each kind of thing it looks for. Each gets
+the frame and nothing else, and the consumer puts the results together. `examples/tictactoe` tries
+this with one pipeline for the board and one for the pieces.
+
+What it showed:
+
+- The contract needed no change. Outlines are in image pixels, which every pipeline shares, and the
+  board's `Space` turns them into cells. Putting the two together is a few lines in the consumer.
+- One pipeline can refuse a frame that another reads: the pieces are found with or without a board.
+  The consumer decides what that means.
+- Shared work is repeated. Both pipelines separate the image from its background, which is about a
+  fifth of the time each takes. That is cheap here. An expensive step, such as calibrating a board
+  seen at an angle, would be repeated by every pipeline that needs it.
+- The contract doesn't say what a space's units are. The board's are cells, and only its README says
+  so.
+- An observation with nothing to name still needs a label, because having none means abstaining. So
+  the board's cells carry the label `cell`, the same as their kind.
+
+Rejected for now: letting one pipeline take another's result. It would add an order to run them in,
+and a refusal in one would spread to the others. Pipelines in the same wheel can already share code,
+and two that always need the same expensive step can be one pipeline. A real consumer would justify
+it by showing one of these, where neither of those is enough:
+
+- timings where the repeated step makes it too slow for its use;
+- wrong answers because two pipelines worked out the same thing differently.
+
+Generated images can't show either.
+
 ## Notes
 
 - Contract major 0 may change in any release. A pipeline is loaded only when its `contract` equals
