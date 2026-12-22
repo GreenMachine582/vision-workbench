@@ -34,7 +34,7 @@ def test_runtime_loads_neither_cli_nor_app() -> None:
     assert not [m for m in modules if m.startswith("vision_workbench.app")]
 
 
-@pytest.mark.parametrize("module", ["contracts", "runtime", "cli"])
+@pytest.mark.parametrize("module", ["contracts", "runtime", "cli", "worker"])
 def test_only_reading_images_loads_pillow(module: str) -> None:
     assert "PIL" not in loaded_after(f"import vision_workbench.{module}")
     assert "PIL" in loaded_after("import vision_workbench.images")  # so the check can fail
@@ -74,6 +74,12 @@ EXPECTED_ALLOWED: tuple[set[str], set[str]] = (
 )
 
 
+WORKER_ALLOWED: tuple[set[str], set[str]] = (
+    {f"vision_workbench.{name}" for name in ("contracts", "runtime", "worker_child")},
+    STDLIB | {"numpy"},
+)
+
+
 @pytest.mark.parametrize(
     ("file", "allowed"),
     [
@@ -82,6 +88,8 @@ EXPECTED_ALLOWED: tuple[set[str], set[str]] = (
         ("dataset.py", DATASET_ALLOWED),
         ("expected.py", EXPECTED_ALLOWED),
         ("scoring.py", SCORING_ALLOWED),
+        ("worker.py", WORKER_ALLOWED),
+        ("worker_child.py", WORKER_ALLOWED),
     ],
 )
 def test_modules_import_only_what_is_allowed(file: str, allowed: tuple[set[str], set[str]]) -> None:

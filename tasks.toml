@@ -303,63 +303,12 @@ acceptance = [
 ]
 
 # ---------------------------------------------------------------------------
-# Phase 4: Export
+# Phase 4: App
 # ---------------------------------------------------------------------------
 
-[phases.p4-export]
-title = "Phase 4: Export"
+[phases.p4-app]
+title = "Phase 4: App"
 order = 4
-done_when = "one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't."
-
-[[tasks]]
-id = "vision-export"
-title = "`vision export` builds a wheel only after its checks pass"
-type = "feat"
-phase = "p4-export"
-owner = "lead"
-priority = 1
-size = "l"
-depends_on = ["vision-test", "vision-evaluate"]
-acceptance = [
-  "It runs validate, test and evaluate, and builds nothing if any fails or accuracy is under the pipeline's own threshold",
-  "It refuses a source tree with uncommitted changes",
-  "The checks run against the built wheel in a clean environment, not only the source",
-]
-
-[[tasks]]
-id = "vision-json"
-title = "Generate vision.json inside the wheel"
-type = "feat"
-phase = "p4-export"
-owner = "lead"
-size = "m"
-depends_on = ["vision-export"]
-acceptance = [
-  "It holds the contract major, labels, schemas, source commit, model checksums and the evaluation report",
-  "It is always generated, never edited by hand, and can be read without importing the pipeline",
-]
-
-[[tasks]]
-id = "model-files"
-title = "Fetch model files by URL and checksum"
-type = "feat"
-phase = "p4-export"
-owner = "lead"
-size = "m"
-depends_on = ["vision-json"]
-acceptance = [
-  "A pipeline declares each model file's URL and SHA-256, and the wheel doesn't contain the file",
-  "A file is checked before it is used, and a wrong checksum is an error",
-  "Files are cached, so later runs work offline, and in a container the cache can be a mounted folder",
-]
-
-# ---------------------------------------------------------------------------
-# Phase 5: App
-# ---------------------------------------------------------------------------
-
-[phases.p5-app]
-title = "Phase 5: App"
-order = 5
 summary = """
 The app has no login, so it listens on 127.0.0.1 by default. In a container it has to listen on 0.0.0.0, and the docs
 publish its port on the host's 127.0.0.1 only.
@@ -370,11 +319,12 @@ done_when = "a pipeline can be tuned in the browser: change its config or code, 
 id = "pipeline-worker"
 title = "Run pipelines in a worker process with reload and timeout"
 type = "feat"
-phase = "p5-app"
+phase = "p4-app"
 owner = "lead"
 priority = 1
 size = "l"
 depends_on = ["vision-evaluate"]
+status = "done"
 acceptance = [
   "A crash or a timeout in a pipeline is reported, and the next frame still runs in a new worker",
   "Reload picks up changed pipeline code without restarting the app",
@@ -385,7 +335,7 @@ acceptance = [
 id = "app-frame-viewer"
 title = "App extra with a frame viewer"
 type = "feat"
-phase = "p5-app"
+phase = "p4-app"
 owner = "lead"
 size = "l"
 depends_on = ["pipeline-worker", "result-overlays"]
@@ -400,7 +350,7 @@ acceptance = [
 id = "app-config-form"
 title = "Config form generated from config_model"
 type = "feat"
-phase = "p5-app"
+phase = "p4-app"
 owner = "lead"
 size = "m"
 depends_on = ["app-frame-viewer"]
@@ -413,7 +363,7 @@ acceptance = [
 id = "app-code-editor"
 title = "Define and update a pipeline's code in the app"
 type = "feat"
-phase = "p5-app"
+phase = "p4-app"
 owner = "lead"
 size = "l"
 depends_on = ["app-frame-viewer"]
@@ -427,10 +377,24 @@ acceptance = [
 ]
 
 [[tasks]]
+id = "app-label-correction"
+title = "Label real images by correcting a pipeline's results"
+type = "feat"
+phase = "p4-app"
+owner = "lead"
+size = "l"
+depends_on = ["app-frame-viewer"]
+acceptance = [
+  "Corrections are saved in the label format that `vision evaluate` reads",
+  "Labels stay `unreviewed` until a person marks the frame reviewed",
+  "Reviewing a frame prompts for missed items",
+]
+
+[[tasks]]
 id = "app-stage-inspector"
 title = "Inspect the stages inside a pipeline"
 type = "feat"
-phase = "p5-app"
+phase = "p4-app"
 owner = "lead"
 size = "m"
 depends_on = ["app-frame-viewer"]
@@ -443,7 +407,7 @@ acceptance = [
 id = "app-evaluation-view"
 title = "Evaluation view"
 type = "feat"
-phase = "p5-app"
+phase = "p4-app"
 owner = "lead"
 size = "m"
 depends_on = ["app-frame-viewer"]
@@ -456,7 +420,7 @@ acceptance = [
 id = "app-container"
 title = "Run the app in a container"
 type = "feat"
-phase = "p5-app"
+phase = "p4-app"
 owner = "lead"
 size = "s"
 depends_on = ["app-frame-viewer", "docker-image"]
@@ -464,6 +428,57 @@ acceptance = [
   "The image with the app listens on 0.0.0.0 inside the container, as an explicit setting",
   "Every documented command publishes the port as 127.0.0.1:PORT:PORT, and the docs say why",
   "CI starts it and loads the page",
+]
+
+# ---------------------------------------------------------------------------
+# Phase 5: Export
+# ---------------------------------------------------------------------------
+
+[phases.p5-export]
+title = "Phase 5: Export"
+order = 5
+done_when = "one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't."
+
+[[tasks]]
+id = "vision-export"
+title = "`vision export` builds a wheel only after its checks pass"
+type = "feat"
+phase = "p5-export"
+owner = "lead"
+priority = 1
+size = "l"
+depends_on = ["vision-test", "vision-evaluate"]
+acceptance = [
+  "It runs validate, test and evaluate, and builds nothing if any fails or accuracy is under the pipeline's own threshold",
+  "It refuses a source tree with uncommitted changes",
+  "The checks run against the built wheel in a clean environment, not only the source",
+]
+
+[[tasks]]
+id = "vision-json"
+title = "Generate vision.json inside the wheel"
+type = "feat"
+phase = "p5-export"
+owner = "lead"
+size = "m"
+depends_on = ["vision-export"]
+acceptance = [
+  "It holds the contract major, labels, schemas, source commit, model checksums and the evaluation report",
+  "It is always generated, never edited by hand, and can be read without importing the pipeline",
+]
+
+[[tasks]]
+id = "model-files"
+title = "Fetch model files by URL and checksum"
+type = "feat"
+phase = "p5-export"
+owner = "lead"
+size = "m"
+depends_on = ["vision-json"]
+acceptance = [
+  "A pipeline declares each model file's URL and SHA-256, and the wheel doesn't contain the file",
+  "A file is checked before it is used, and a wrong checksum is an error",
+  "Files are cached, so later runs work offline, and in a container the cache can be a mounted folder",
 ]
 
 # ---------------------------------------------------------------------------

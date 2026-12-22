@@ -5,28 +5,28 @@ Done when someone with only this repo can run a pipeline on a folder of images, 
 
 - [ ] **(you)** Release Phase 1 and make the GHCR package public
 
-## Phase 4: Export
-
-Done when one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't.
-
-- [ ] **(lead)** `vision export` builds a wheel only after its checks pass
-- [ ] **(lead)** Generate vision.json inside the wheel
-- [ ] **(lead)** Fetch model files by URL and checksum
-
-## Phase 5: App
+## Phase 4: App
 
 The app has no login, so it listens on 127.0.0.1 by default. In a container it has to listen on 0.0.0.0, and the docs
 publish its port on the host's 127.0.0.1 only.
 
 Done when a pipeline can be tuned in the browser: change its config or code, see the frame again, and compare the evaluation, with a crash or hang in the pipeline leaving the app running.
 
-- [ ] **(lead)** Run pipelines in a worker process with reload and timeout
 - [ ] **(lead)** App extra with a frame viewer
 - [ ] **(lead)** Config form generated from config_model
 - [ ] **(lead)** Define and update a pipeline's code in the app
+- [ ] **(lead)** Label real images by correcting a pipeline's results
 - [ ] **(lead)** Inspect the stages inside a pipeline
 - [ ] **(lead)** Evaluation view
 - [ ] **(lead)** Run the app in a container
+
+## Phase 5: Export
+
+Done when one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't.
+
+- [ ] **(lead)** `vision export` builds a wheel only after its checks pass
+- [ ] **(lead)** Generate vision.json inside the wheel
+- [ ] **(lead)** Fetch model files by URL and checksum
 
 ## Phase 6: First real consumer
 
