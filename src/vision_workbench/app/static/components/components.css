@@ -103,3 +103,16 @@
   .vw-panels.vw-no-left.vw-no-right { grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; }
   .vw-panels > :last-child { grid-column: auto; }
 }
+/* Scores, their bars and the items behind them. */
+.vw-cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.vw-card:hover { border-color: var(--gth-accent); }
+.vw-bar-name { width: 5rem; flex: none; }
+.vw-bar { display: flex; flex: 1; flex-wrap: wrap; gap: 2px; }
+.vw-bar-part { flex-basis: 0; min-width: 7rem; border-radius: var(--bs-border-radius-sm); padding: 0.4rem 0.5rem; text-decoration: none; white-space: nowrap; }
+.vw-bar-part:hover { filter: brightness(1.15); }
+.vw-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; border-top: 1px solid var(--bs-border-color); padding: 0.6rem 0; }
+.vw-item-text { flex: 1 1 16rem; }
+.vw-crop { width: 6rem; height: 6rem; flex: none; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
+.vw-crop polygon { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.vw-crop .vw-seen { stroke: #d63384; filter: drop-shadow(0 0 1px #000); }
+.vw-crop .vw-expected { stroke: #fff; stroke-dasharray: 5 4; filter: drop-shadow(0 0 2px #000); }

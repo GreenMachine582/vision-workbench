@@ -179,3 +179,39 @@ def test_one_file_to_edit_is_shown_without_a_list(client: TestClient, folder: Pa
     page = client.get("/code/demo").text
     assert "?file=" not in page
     assert "x = LIMIT" in page
+
+
+def test_the_apps_pages_can_get_the_key(client: TestClient) -> None:
+    reply = client.get("/key", headers={"Sec-Fetch-Site": "same-origin"})
+    assert reply.text == KEY
+    assert reply.headers["Cache-Control"] == "no-store"
+    assert "access-control-allow-origin" not in reply.headers
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors"},
+        {"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "no-cors"},
+        {"Origin": "http://127.0.0.1:3000"},
+        {"Origin": "https://example.com"},
+        {"Origin": "null"},
+        {"Host": "example.com:8790"},
+    ],
+)
+def test_another_site_can_neither_get_the_key_nor_save(
+    client: TestClient, folder: Path, headers: dict[str, str]
+) -> None:
+    assert client.get("/key", headers=headers).status_code == 403
+    reply = client.post(
+        "/code/demo/save",
+        data={"source": "x = 2\n", "file": "demo/board.py", "digest": digest(ORIGINAL)},
+        headers={**headers, "X-VW-Key": KEY},  # refused even if it had the key
+    )
+    assert reply.status_code == 403
+    assert board(folder).read_bytes() == ORIGINAL
+
+
+def test_there_is_no_key_to_get_when_nothing_is_written() -> None:
+    client = TestClient(create_app(), base_url="http://127.0.0.1:8790")
+    assert client.get("/key").status_code == 404
