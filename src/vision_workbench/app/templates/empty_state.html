@@ -1,0 +1,12 @@
+{#
+  Stands in for greentechhub-ui's empty_state.html, which writes `icon` out as text, so that a name
+  such as "lock" showed as a word. Here it is a Bootstrap icon's name, as this app and
+  greentechhub-ui's own pages pass it. Remove this once greentechhub-ui draws it.
+#}
+{% macro gth_empty_state(message, icon=None, empty_class="") %}
+<div class="text-center text-secondary py-4 gth-empty-state {{ empty_class }}">
+  {% if icon %}<div class="gth-empty-state-icon mb-2" style="font-size:2rem" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></div>{% endif %}
+  <p class="mb-0 gth-empty-state-message">{{ message }}</p>
+  {% if caller %}<div class="gth-empty-state-action mt-2">{{ caller() }}</div>{% endif %}
+</div>
+{% endmacro %}
