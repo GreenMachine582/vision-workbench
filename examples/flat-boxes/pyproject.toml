@@ -1,0 +1,17 @@
+[project]
+name = "flat-boxes"
+version = "0.0.0"
+description = "Example vision pipeline: finds flat-coloured boxes on a plain background"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2", "vision-workbench"]
+
+[project.entry-points."vision.pipelines"]
+flat-boxes = "flat_boxes.pipeline:pipeline"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/flat_boxes"]
