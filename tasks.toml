@@ -248,6 +248,7 @@ owner = "lead"
 priority = 1
 size = "m"
 depends_on = ["several-pipelines"]
+status = "done"
 acceptance = [
   "Each entry has a path, content hash, session, split, label file and review status",
   "A session belongs to exactly one split, and an index that breaks this is refused",
