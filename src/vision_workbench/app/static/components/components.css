@@ -40,6 +40,7 @@
 .vw-narrow { max-width: 32rem; }
 .vw-strip { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
 .vw-strip .vw-current { border-color: var(--gth-accent); box-shadow: 0 0 0 2px var(--gth-accent); }
+.vw-stage-image { display: block; max-width: 100%; max-height: 75vh; image-rendering: pixelated; }
 .vw-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
 .vw-editor { display: flex; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 .vw-gutter, .vw-source { font: 0.875rem/1.5 var(--bs-font-monospace); margin: 0; padding: 0.5rem 0; }

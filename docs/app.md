@@ -97,6 +97,9 @@ With `--frames`, a pipeline has one page.
   The top bar's **Code** page has every file. A save runs the frames again.
 - **Config** shows each setting of the pipeline's config model, with what its docstring says (the model needs
   `use_attribute_docstrings=True`). **Apply** runs the frames with those values until the app stops. Nothing is written.
+- **Stages** shows the [images a pipeline works from](architecture.md#stages) on the frame on show. A second session
+  runs that frame on its own, so the results above don't change, and a stage that depends on earlier frames can
+  differ. For a pipeline with no stages it says how to add them.
 
 ## Pages
 

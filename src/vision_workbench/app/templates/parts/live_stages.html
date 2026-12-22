@@ -1,0 +1,27 @@
+{#- One frame's stages, in the Stages tab. The links stay inside the tab. -#}
+{% from "components/stage_strip.html" import vw_stage_strip %}
+{% set base = "/pipelines/" ~ (pipeline|urlencode) %}
+{% set query = "?frame=" ~ (frame|urlencode) ~ "&stage=" %}
+<div data-vw-stage="{{ stage }}" hx-boost="true" hx-target="[data-vw-stages]" hx-swap="innerHTML" hx-push-url="false">
+  {% if drawn.error %}
+  <div class="alert alert-danger" role="alert">
+    <strong>The stages of {{ frame }} couldn't be drawn.</strong>
+    <div style="white-space: pre-wrap">{{ drawn.error }}</div>
+    {% if drawn.traceback %}<details class="mt-2"><summary>Traceback</summary><pre class="small mb-0">{{ drawn.traceback }}</pre></details>{% endif %}
+  </div>
+  {% else %}
+  {% set items = [] %}
+  {% for name in names %}{% set _ = items.append((name, name)) %}{% endfor %}
+  {% call(i) vw_stage_strip(items, names.index(stage) if stage else -1, base ~ "/stages" ~ query) %}
+    {% if names[i] in drawn.images %}<img class="card-img-top" src="{{ base }}/stage-image{{ query }}{{ names[i]|urlencode }}" alt="">
+    {% else %}<span class="card-img-top small text-body-secondary p-2">Not reached on this frame</span>{% endif %}
+  {% endcall %}
+  {% if stage in drawn.images %}
+  <img class="vw-stage-image mt-2" src="{{ base }}/stage-image{{ query }}{{ stage|urlencode }}" alt="Stage {{ stage }} of {{ frame }}">
+  {% elif stage %}
+  <p class="mt-2 mb-0">The pipeline stopped before <code>{{ stage }}</code> on {{ frame }}.</p>
+  {% else %}
+  <p class="mt-2 mb-0">The pipeline showed none of its stages for {{ frame }}.</p>
+  {% endif %}
+  {% endif %}
+</div>
