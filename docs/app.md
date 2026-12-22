@@ -3,7 +3,8 @@
 # 🖥️ The app
 
 The browser app is at an early stage. Given a folder of images, it runs the installed pipelines on them and draws
-what they see, and it can [edit and save the source](#editing-code) of your pipeline projects. The config, stages,
+what they see, you can [label frames](#labelling-frames) by correcting it, and it can
+[edit and save the source](#editing-code) of your pipeline projects. The config, stages,
 evaluation and code tabs of a pipeline have no backend yet: without a folder of images, the app shows them with
 **made-up data**. They come with the app phase of the [roadmap](roadmap.md).
 
@@ -27,11 +28,18 @@ uv run python -m vision_workbench.app --pipelines path/to/folder
 
 Then open the address it prints, which carries the key that saving needs.
 
-Both options work together.
+To label the frames of a folder, add `--label`, and open the address it prints:
+
+```sh
+uv run python -m vision_workbench.app --frames my-frames --label
+```
+
+The options work together.
 
 There is no login, so it listens on 127.0.0.1 unless `--host` says otherwise. It also refuses requests that name
 another host, and requests that other sites make your browser send. Neither check stops someone who can reach another
-address you listen on, so only use `--host` behind something that limits who can. It can't be combined with `--pipelines`.
+address you listen on, so only use `--host` behind something that limits who can. It can't be combined with `--pipelines`
+or `--label`.
 
 ## Your frames
 
@@ -48,6 +56,32 @@ drawn with their outlines, abstentions and refusals.
 - A pipeline that uses something outside [the allowlist](#what-the-code-may-use) isn't run, and the page says where.
   `vision run` in a terminal still runs it.
 
+## Labelling frames
+
+With `--label`, a frame's page has **Label this frame**. It lists what the pipeline saw, or what you saved before:
+
+- Fix a wrong label or key, and untick an item that isn't there.
+- Drag on the frame to add a missed item with a box round it, or **Add without outline**. An added item gets a key such
+  as `added-1`. Change it to the key the pipeline would use, if you match [by key](datasets.md#measuring-accuracy).
+- An item the pipeline wouldn't name needs a label, or removing.
+
+**Save draft** keeps the labels `unreviewed`, so what a pipeline guessed never counts as truth. **Mark reviewed** is
+accepted only once you tick that you looked over the whole frame for anything missed. Saving a draft of a reviewed
+frame makes it `unreviewed` again.
+
+Each pipeline has its own [dataset](datasets.md) in the folder of frames: `<pipeline>.index.json`, with label files
+under `labels/<pipeline>/`. Score it with:
+
+```sh
+vision evaluate tictactoe-pieces my-frames/tictactoe-pieces.index.json report.json --match box
+```
+
+The index lists only the frames you have saved. A frame's session is its subfolder, or else the folder's name, and a
+new session goes in the split `test`. Edit the index to change a split.
+
+Saving writes only those files, and needs the key made at this start, as [saving code](#editing-code) does. It is
+refused if the image or the label file changed on disk since the page was opened.
+
 ## Pages
 
 With `--frames`, each pipeline has its Frames page only. The preview without it has all of these.
@@ -60,6 +94,7 @@ config, stages, scores and source belong to one pipeline.
 | Pipelines | Each pipeline, its package and labels, and whether it has been scored |
 | New pipeline | A name, and the source a new pipeline starts from. Nothing is created yet |
 | Frames | A folder's frames, one with its outlines, and its observations. Try `game-002` on each pipeline |
+| Label | With `--label`, one frame's items to correct, and which frames are reviewed |
 | Config | A form made from that pipeline's config model. On `tictactoe-pieces`, try a threshold of 2 |
 | Stages | The named intermediate images a pipeline may offer. `tictactoe-pieces` offers none |
 | Evaluation | Counts by label and split, and the frames that weren't right. `tictactoe-board` has no report |
@@ -133,8 +168,9 @@ The pages are thin: they hand data to the macros in
 | `vw_pipeline_tabs` | The sections of one pipeline, as links |
 | `vw_code_editor` | A plain editor with line numbers and a check of the code, without highlighting |
 | `vw_filter_links` | A one-of-many filter, each choice with its own address |
+| `vw_label_editor`, `vw_label_state` | A frame's items to correct, with boxes drawn by dragging; a frame's review state |
 
-The files of your folder are read and written by `app/workspace.py`.
+The files of your folder are read and written by `app/workspace.py`, and labels by `app/labels.py`.
 
 A component knows nothing about any one pipeline or page, so that it can move to a shared package later. Their styles
 and script are in [`app/static/components`](../src/vision_workbench/app/static/components). Keep made-up data in

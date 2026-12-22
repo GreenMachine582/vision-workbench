@@ -19,6 +19,15 @@
 .vw-swatch { width: 0.9rem; height: 0.9rem; flex: none; border: 3px solid var(--vw-colour); }
 .vw-swatch.vw-abstained { border: 2px dashed currentColor; }
 .vw-observations { max-height: 70vh; overflow: auto; }
+/* The labelling page: its list of frames, then the frame beside its items. */
+@media (min-width: 768px) {
+  .vw-workspace.vw-labelling { grid-template-columns: 14rem minmax(0, 1fr); }
+  .vw-workspace.vw-labelling > :last-child { grid-column: auto; }
+}
+.vw-label-layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1200px) { .vw-label-layout { grid-template-columns: minmax(0, 1fr) 22rem; } }
+.vw-drawable { cursor: crosshair; touch-action: none; user-select: none; }
+.vw-drawable [data-vw-shapes] { pointer-events: none; }
 .vw-observations .list-group-item { border-width: 0 0 1px; border-radius: 0; }
 .vw-observations [aria-pressed="true"] { background: var(--gth-brand-subtle-bg); }
 .vw-score { width: 2.5rem; text-align: right; }

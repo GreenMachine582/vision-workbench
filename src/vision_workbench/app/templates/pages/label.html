@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% set page_title = "Label: " ~ pipeline %}
+{% set page_subtitle = folder|string %}
+{% from "toast.html" import gth_alert %}
+{% from "components/label_editor.html" import vw_label_editor %}
+{% from "components/label_state.html" import vw_label_state %}
+
+{% block header_actions %}
+<a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/frames{% if current %}?frame={{ current|urlencode }}{% endif %}">Back to results</a>
+{% endblock %}
+
+{% block body %}
+{% if not run.info %}
+{{ gth_alert("This pipeline didn't run: " ~ run.error, kind="danger") }}
+{% elif run.frames %}
+{% set base = "/pipelines/" ~ pipeline|urlencode ~ "/label" %}
+<p>
+  {% set done = [] %}{% set todo = [] %}
+  {% for name in run.frames %}
+    {% if states.get(name) %}{% set _ = done.append(name) %}{% elif name != current %}{% set _ = todo.append(name) %}{% endif %}
+  {% endfor %}
+  {{ done|length }} of {{ run.frames|length }} frames reviewed.
+  {% if todo %}<a href="{{ base }}?frame={{ todo[0]|urlencode }}">Next frame to review</a>{% endif %}
+</p>
+<div class="vw-workspace vw-labelling">
+  <nav class="list-group vw-observations" aria-label="Frames">
+    {% for name in run.frames %}
+    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2{% if name == current %} active{% endif %}"
+       href="{{ base }}?frame={{ name|urlencode }}"{% if name == current %} aria-current="true"{% endif %}>
+      <span>{{ name }}</span><span{% if name == current %} id="vw-label-state"{% endif %}>{{ vw_label_state(states.get(name)) }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+  <section aria-label="Frame {{ current }}">
+    {% if problem %}
+      {{ gth_alert(problem, kind="danger") }}
+    {% elif not shown.size %}
+      {{ gth_alert("This frame can't be labelled: " ~ shown.error, kind="warning") }}
+    {% else %}
+      {% if from_file %}
+        <p class="small">These are the saved labels. <a href="{{ base }}?frame={{ current|urlencode }}&amp;start=pipeline">Start again from what the pipeline saw</a></p>
+      {% elif not shown.result %}
+        {{ gth_alert("The pipeline gave no result, so add each item yourself.", kind="warning") }}
+      {% elif shown.result.refusal %}
+        {{ gth_alert("The pipeline refused this frame, so add each item yourself.", kind="warning") }}
+      {% else %}
+        <p class="small">These are what the pipeline saw. Correct them: nothing counts until you mark the frame reviewed.</p>
+      {% endif %}
+      {% call vw_label_editor(items, labels, colors, shown.size[0], shown.size[1], base,
+                              {"frame": current, "image": image_hash, "digest": digest}) %}
+        <image href="/frame-image?frame={{ current|urlencode }}" x="-0.5" y="-0.5" width="{{ shown.size[0] }}" height="{{ shown.size[1] }}"/>
+      {% endcall %}
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}<script src="/static/components/labeller.js"></script>{% endblock %}

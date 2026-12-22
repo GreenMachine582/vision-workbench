@@ -80,6 +80,8 @@ index = Index(version=1, entries=tuple(entries))
 Path("index.json").write_text(index.model_dump_json(indent=2) + "\n", encoding="utf-8")
 ```
 
+[The app](app.md#labelling-frames) can write a dataset for you, from your corrections to what a pipeline saw.
+
 ## Testing against saved results
 
 `vision test` tells you when a change to a pipeline changes what it says. It needs the `images`

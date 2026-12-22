@@ -19,7 +19,7 @@ something unnamed, or refuse a frame it can't read, instead of guessing.
 
 > [!NOTE]
 > **Status: pre-alpha.** Listing, checking, running, testing and scoring pipelines work today, natively and in a container you build
-> yourself. An early [app](docs/app.md) shows pipelines' results on a folder of images. The contract is at major 0, so it
+> yourself. An early [app](docs/app.md) shows pipelines' results on a folder of images, and saves your corrections as labels. The contract is at major 0, so it
 > may change in any release. The rest of the app and export are planned: see the [roadmap](docs/roadmap.md).
 
 ## 🧩 Scope

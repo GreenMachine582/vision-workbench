@@ -386,6 +386,7 @@ phase = "p4-app"
 owner = "lead"
 size = "l"
 depends_on = ["app-frame-viewer"]
+status = "done"
 acceptance = [
   "Corrections are saved in the label format that `vision evaluate` reads",
   "Labels stay `unreviewed` until a person marks the frame reviewed",

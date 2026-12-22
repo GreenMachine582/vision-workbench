@@ -5,6 +5,10 @@
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
 {% block header_actions %}
+{% if labelling and run.frames %}
+<a class="btn btn-primary" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ current|urlencode }}">
+  <i class="bi bi-tags" aria-hidden="true"></i> Label this frame</a>
+{% endif %}
 <form method="post" action="/pipelines/{{ pipeline|urlencode }}/reload">
   <button class="btn btn-outline-secondary" title="Read the code and the folder again, and run every frame">
     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reload</button>
