@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from vision_workbench import cli
 from vision_workbench.contracts import Frame, Observation, Refusal, Result
-from vision_workbench.scoring import Labels
+from vision_workbench.scoring import Labels, Report
 
 DOC = Path(__file__).resolve().parent.parent / "docs" / "datasets.md"
 
@@ -132,6 +132,48 @@ def test_the_report_records_the_pipelines_version_and_the_datasets_hash(tmp_path
     assert digest() == first
     (tmp_path / "1.png.json").write_text('{"observations": []}', encoding="utf-8")
     assert digest() != first
+
+
+def test_every_count_can_be_traced_to_frames_and_items(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    index, report = write_dataset(tmp_path), tmp_path / "report.json"
+
+    assert evaluate(monkeypatch, Reader(refuse={"4.png"}), index, report) == 0
+
+    found = Report.model_validate_json(report.read_bytes())
+    assert (found.version, found.unreviewed) == (2, ("3.png",))
+    wrong, refused = found.splits["test"].per_frame
+    assert (wrong.path, wrong.refusal) == ("2.png", None)
+    (item,) = wrong.items
+    assert (item.outcome, item.label) == ("wrong", "O")
+    assert item.expected is not None and item.seen is not None
+    assert (item.expected.label, item.seen.label, item.seen.key) == ("O", "X", "a")
+    assert refused.path == "4.png"
+    assert refused.refusal is not None and refused.refusal.code == "dark"
+    assert [(each.outcome, each.seen) for each in refused.items] == [("refused", None)]
+
+
+def test_a_version_1_report_can_still_be_read() -> None:
+    counts = {"correct": 1, "wrong": 0, "missed": 0, "extra": 0, "abstained": 0}
+    shares = {"precision": 1.0, "recall": 1.0}
+    split = {"frames": 1, "refused": 0, "labelled_on_refused": 0}
+    old = {
+        "version": 1,
+        "pipeline": "p",
+        "package": None,
+        "pipeline_version": None,
+        "dataset_hash": "0",
+        "match": "key",
+        "threshold": None,
+        "left_out": 0,
+        "splits": {"test": {**split, "total": counts | shares, "labels": {}}},
+    }
+
+    found = Report.model_validate_json(json.dumps(old))
+
+    assert found.splits["test"].total.precision == 1.0
+    assert (found.unreviewed, found.splits["test"].per_frame) == ((), ())
 
 
 @pytest.mark.parametrize(

@@ -4,9 +4,11 @@ from typing import Any
 
 import pytest
 
-from vision_workbench.contracts import Observation
+from vision_workbench.contracts import Observation, Refusal
 from vision_workbench.scoring import (
     Counts,
+    FrameReport,
+    Item,
     Labels,
     Truth,
     box_overlap,
@@ -14,8 +16,13 @@ from vision_workbench.scoring import (
     missing_for,
     score_by_box,
     score_by_key,
+    score_refused,
     split_report,
 )
+
+
+def scores(items: list[Item]) -> list[tuple[str, str | None]]:
+    return [(item.outcome, item.label) for item in items]
 
 
 def square(left: float, top: float = 0, size: float = 10) -> tuple[tuple[float, float], ...]:
@@ -37,7 +44,7 @@ def test_matching_by_key_gives_each_outcome_once() -> None:
         seen("shrug", None),
     ]
 
-    assert sorted(score_by_key(truths, observations), key=str) == sorted(
+    assert sorted(scores(score_by_key(truths, observations)), key=str) == sorted(
         [
             ("correct", "X"),
             ("wrong", "X"),
@@ -71,8 +78,8 @@ def test_the_threshold_decides_whether_boxes_match() -> None:
     truths = [Truth(label="X", polygon=square(0))]
     observations = [seen("a", "X", polygon=square(2))]
 
-    assert score_by_box(truths, observations, 0.6) == [("correct", "X")]
-    assert score_by_box(truths, observations, 0.7) == [("missed", "X"), ("extra", "X")]
+    assert scores(score_by_box(truths, observations, 0.6)) == [("correct", "X")]
+    assert scores(score_by_box(truths, observations, 0.7)) == [("missed", "X"), ("extra", "X")]
 
 
 def test_the_best_overlap_is_matched_first_and_each_side_once() -> None:
@@ -80,21 +87,21 @@ def test_the_best_overlap_is_matched_first_and_each_side_once() -> None:
     # `near` overlaps both truths, the second one better. `far` only reaches the first.
     near, far = seen("near", "O", polygon=square(2)), seen("far", "X", polygon=square(-1))
 
-    assert score_by_box(truths, [near, far]) == [("correct", "X"), ("correct", "O")]
-    assert score_by_box(truths, [near]) == [("missed", "X"), ("correct", "O")]
+    assert scores(score_by_box(truths, [near, far])) == [("correct", "X"), ("correct", "O")]
+    assert scores(score_by_box(truths, [near])) == [("missed", "X"), ("correct", "O")]
 
 
 def test_between_equal_overlaps_the_right_label_wins() -> None:
     truths = [Truth(label="X", polygon=square(0))]
     observations = [seen("a", "O", polygon=square(0)), seen("b", "X", polygon=square(0))]
 
-    assert score_by_box(truths, observations) == [("correct", "X"), ("extra", "O")]
+    assert scores(score_by_box(truths, observations)) == [("correct", "X"), ("extra", "O")]
 
 
 def test_an_observation_without_an_outline_matches_no_box() -> None:
     truths = [Truth(label="X", polygon=square(0))]
 
-    assert score_by_box(truths, [seen("a", "X")]) == [("missed", "X"), ("extra", "X")]
+    assert scores(score_by_box(truths, [seen("a", "X")])) == [("missed", "X"), ("extra", "X")]
 
 
 def test_precision_and_recall_leave_abstentions_out() -> None:
@@ -112,10 +119,20 @@ def test_precision_and_recall_leave_abstentions_out() -> None:
 
 
 def test_a_split_counts_each_label_and_refusals_apart() -> None:
-    scored = [("correct", "X"), ("extra", "O"), ("abstained", None)]
-    report = split_report(4, [2, 0], scored)  # type: ignore[arg-type]
+    scored = score_by_key(
+        [Truth(key="a", label="X")], [seen("a", "X"), seen("b", "O"), seen("c", None)]
+    )
+    dark = Refusal(code="dark", detail="")
+    refused = score_refused([Truth(label="X"), Truth(label="Z")])
+    report = split_report(
+        [
+            FrameReport(path="1.png", items=tuple(scored)),
+            FrameReport(path="2.png", refusal=dark, items=tuple(refused)),
+            FrameReport(path="3.png", refusal=dark, items=()),
+        ]
+    )
 
-    assert (report.frames, report.refused, report.labelled_on_refused) == (4, 2, 2)
+    assert (report.frames, report.refused, report.labelled_on_refused) == (3, 2, 2)
     assert report.total == Counts(correct=1, extra=1, abstained=1)
     assert report.labels == {"O": Counts(extra=1), "X": Counts(correct=1)}
 

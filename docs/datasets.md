@@ -178,4 +178,14 @@ The others still run, because a pipeline may keep what it saw on them. The repor
 pipeline's package and version, and one hash for the index and its label files, so two reports can
 be told apart.
 
+**Behind the counts**, each split's `per_frame` lists its reviewed frames in the order they ran:
+the image's `path`, its `refusal` if the pipeline refused it, and its `items`. An item has an
+`outcome`, the `label` it counts under, what was `expected` (the labelled thing, or null) and what
+was `seen` (the observation's key, kind, label, score and polygon, or null). Each count is the
+number of items with that outcome and label. The things labelled on a refused frame have the
+outcome `refused`, and are in no count. `unreviewed` names the frames that were left out.
+
+This is version 2 of the report. It keeps every field of version 1, and adds `per_frame` and
+`unreviewed`.
+
 Exit codes: 0, the report was written; 1, an image or the pipeline failed; 2, nothing was run.

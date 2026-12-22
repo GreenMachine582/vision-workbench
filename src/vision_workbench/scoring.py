@@ -1,20 +1,22 @@
-"""Score a pipeline's observations against labels, and put the counts in a report.
+"""Score a pipeline's observations against labels, and put the results in a report.
 
 An observation counts as correct, wrong, missed, extra or abstained. Naming nothing isn't a
 mistake, so abstentions are counted apart, and so are the frames a pipeline refuses.
+
+The report keeps every item behind its counts, and each count is made from those items.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, computed_field, field_validator, model_validator
 
-from vision_workbench.contracts import Name, Observation, Point
+from vision_workbench.contracts import Name, Observation, Point, Refusal
 
 type Match = Literal["key", "box"]
-type Outcome = Literal["correct", "wrong", "missed", "extra", "abstained"]
-type Scored = tuple[Outcome, str | None]
-"""An outcome and the label it counts under. None for an abstention that matched nothing."""
+type Outcome = Literal["correct", "wrong", "missed", "extra", "abstained", "refused"]
+"""`refused` is something labelled on a frame the pipeline refused. It is in none of the counts."""
 
 
 class _Model(BaseModel):
@@ -51,6 +53,36 @@ class Labels(_Model):
         return self
 
 
+class Seen(_Model):
+    """What an observation said, without its pipeline-specific `data`."""
+
+    key: Name
+    kind: Name
+    label: str | None
+    score: float | None
+    polygon: tuple[Point, ...]
+
+
+class Item(_Model):
+    """One labelled thing, one observation, or the two that were paired."""
+
+    outcome: Outcome
+    label: str | None
+    """The label it counts under: the expected one if there is one, else the one seen. None for
+    an abstention that matched nothing, which is only in a split's `total`."""
+    expected: Truth | None
+    seen: Seen | None
+
+
+class FrameReport(_Model):
+    """One reviewed frame, and everything on it that was labelled or seen."""
+
+    path: str
+    """The frame's image, as the dataset's index names it."""
+    refusal: Refusal | None = None
+    items: tuple[Item, ...]
+
+
 def missing_for(match: Match, labels: Labels) -> str | None:
     """What `labels` lacks to be matched this way, or None."""
     if match == "key" and any(truth.key is None for truth in labels.observations):
@@ -60,7 +92,7 @@ def missing_for(match: Match, labels: Labels) -> str | None:
     return None
 
 
-def score_by_key(truths: Sequence[Truth], seen: Sequence[Observation]) -> list[Scored]:
+def score_by_key(truths: Sequence[Truth], seen: Sequence[Observation]) -> list[Item]:
     """Match each truth to the observation with its key."""
     by_key = {observation.key: observation for observation in seen}
     pairs = [(truth, by_key.pop(truth.key or "", None)) for truth in truths]
@@ -69,7 +101,7 @@ def score_by_key(truths: Sequence[Truth], seen: Sequence[Observation]) -> list[S
 
 def score_by_box(
     truths: Sequence[Truth], seen: Sequence[Observation], threshold: float = 0.5
-) -> list[Scored]:
+) -> list[Item]:
     """Match by how far the boxes round two outlines overlap: intersection over union.
 
     The best overlaps are matched first, and each side is used once. Between equal overlaps the
@@ -110,20 +142,44 @@ def _area(box: tuple[float, float, float, float]) -> float:
     return max(box[2] - box[0], 0) * max(box[3] - box[1], 0)
 
 
+def score_refused(truths: Sequence[Truth]) -> list[Item]:
+    """What was labelled on a frame that the pipeline refused."""
+    return [_item("refused", truth, None) for truth in truths]
+
+
 def _outcomes(
     pairs: Iterable[tuple[Truth, Observation | None]], unmatched: Iterable[Observation]
-) -> list[Scored]:
-    scored: list[Scored] = []
+) -> list[Item]:
+    items: list[Item] = []
     for truth, observation in pairs:
         if observation is None:
-            scored.append(("missed", truth.label))
+            items.append(_item("missed", truth, None))
         elif observation.label is None:
-            scored.append(("abstained", truth.label))
+            items.append(_item("abstained", truth, observation))
         else:
-            scored.append(("correct" if observation.label == truth.label else "wrong", truth.label))
+            outcome: Outcome = "correct" if observation.label == truth.label else "wrong"
+            items.append(_item(outcome, truth, observation))
     for observation in unmatched:
-        scored.append(("abstained" if observation.label is None else "extra", observation.label))
-    return scored
+        outcome = "abstained" if observation.label is None else "extra"
+        items.append(_item(outcome, None, observation))
+    return items
+
+
+def _item(outcome: Outcome, truth: Truth | None, observation: Observation | None) -> Item:
+    seen = None
+    label = None
+    if observation is not None:
+        label = observation.label
+        seen = Seen(
+            key=observation.key,
+            kind=observation.kind,
+            label=observation.label,
+            score=observation.score,
+            polygon=observation.polygon,
+        )
+    if truth is not None:
+        label = truth.label
+    return Item(outcome=outcome, label=label, expected=truth, seen=seen)
 
 
 class Counts(_Model):
@@ -132,6 +188,14 @@ class Counts(_Model):
     missed: int = 0
     extra: int = 0
     abstained: int = 0
+
+    @model_validator(mode="before")
+    @classmethod
+    def _shares_are_worked_out_again(cls, value: object) -> object:
+        """A written report holds precision and recall, so reading one back has to drop them."""
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if k not in ("precision", "recall")}
+        return value
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -150,10 +214,9 @@ def _share(part: int, whole: int) -> float | None:
     return part / whole if whole else None
 
 
-def count(scored: Iterable[Scored]) -> Counts:
-    totals: dict[str, int] = {}
-    for outcome, _ in scored:
-        totals[outcome] = totals.get(outcome, 0) + 1
+def count(items: Iterable[Item]) -> Counts:
+    """How many items there are of each outcome. Refused ones aren't counted."""
+    totals = Counter(item.outcome for item in items if item.outcome != "refused")
     return Counts.model_validate(totals)
 
 
@@ -165,22 +228,27 @@ class SplitReport(_Model):
     """What was on the refused frames. It is in none of the counts."""
     total: Counts
     labels: dict[str, Counts]
+    per_frame: tuple[FrameReport, ...] = ()
+    """The reviewed frames, in the order they ran. Empty in a version 1 report."""
 
 
-def split_report(frames: int, refused: Sequence[int], scored: Sequence[Scored]) -> SplitReport:
-    """`refused` holds, for each refused frame, how many things were labelled on it."""
-    names = sorted({label for _, label in scored if label is not None})
+def split_report(per_frame: Sequence[FrameReport]) -> SplitReport:
+    refused = [frame for frame in per_frame if frame.refusal is not None]
+    scored = [item for frame in per_frame if frame.refusal is None for item in frame.items]
+    names = sorted({item.label for item in scored if item.label is not None})
     return SplitReport(
-        frames=frames,
+        frames=len(per_frame),
         refused=len(refused),
-        labelled_on_refused=sum(refused),
+        labelled_on_refused=sum(len(frame.items) for frame in refused),
         total=count(scored),
-        labels={name: count(item for item in scored if item[1] == name) for name in names},
+        labels={name: count(item for item in scored if item.label == name) for name in names},
+        per_frame=tuple(per_frame),
     )
 
 
 class Report(_Model):
-    version: Literal[1]
+    version: Literal[1, 2]
+    """2 is written now. It adds `unreviewed` and each split's `per_frame` to version 1."""
     pipeline: str
     package: str | None
     pipeline_version: str | None
@@ -190,6 +258,8 @@ class Report(_Model):
     """The box overlap needed, when matching by box."""
     left_out: int
     """Frames whose labels aren't reviewed."""
+    unreviewed: tuple[str, ...] = ()
+    """Those frames' images. They ran, but aren't scored."""
     splits: dict[str, SplitReport]
 
 
