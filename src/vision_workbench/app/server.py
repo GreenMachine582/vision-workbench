@@ -23,6 +23,7 @@ from vision_workbench import allowlist
 from vision_workbench.app import forms, new_pipeline, sample, syntax
 from vision_workbench.app.folders import Folders, parse
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
+from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.trail import trail
 from vision_workbench.app.workspace import Refused, Workspace, worth_showing
 from vision_workbench.colors import label_colors
@@ -48,7 +49,8 @@ def create_app(
     well as `secret`, whoever sends it may give each pipeline its own folder instead: the choices
     are kept in the file `chosen`, and `frames` is only offered as one. With `installed`, the
     installed pipelines are run even with neither, each on the images it ships; without it, the
-    pipeline pages then show made-up data. With `label`, labels may be saved in a pipeline's
+    pipeline pages then show made-up data. With `chosen` and `secret`, settings may be saved too,
+    in a `configs` folder beside that file. With `label`, labels may be saved in a pipeline's
     folder, again by whoever sends `secret`. Without one of these, the app writes nothing.
     """
     workspace = Workspace(folder) if folder and secret else None
@@ -60,7 +62,8 @@ def create_app(
     if frames is not None or folders.choosing or installed:
         from vision_workbench.app.live import Live, add_pages  # needs Pillow
 
-        live = Live(folders)
+        # Settings are kept beside the folder choices, and only by an app that may write.
+        live = Live(folders, SavedConfigs(chosen.parent / "configs") if chosen and secret else None)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -115,7 +118,7 @@ def create_app(
     if live is None:
         _add_sample_pages(app, page)
     else:
-        add_pages(app, page, live, workspace)
+        add_pages(app, page, live, workspace, secret)
         from vision_workbench.app.evaluation import add_evaluation_pages
         from vision_workbench.app.labels import LabelStore
 

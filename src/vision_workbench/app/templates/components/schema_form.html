@@ -8,8 +8,16 @@
 
 {#- With `live`, applying runs the pipeline with the settings: `applied` says it just did, and
     Reset posts `reset`. -#}
-{% macro vw_schema_form(fields, action, errors, saved=none, live=false, applied=false) %}
-<form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" novalidate>
+{% macro vw_schema_form(fields, action, errors, saved=none, live=false, applied=false, kept=none) %}
+<form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" novalidate{% if kept %} data-vw-key{% endif %}>
+  {% if kept %}
+  {% if kept.refused %}{{ gth_alert("The pipeline didn't open with the saved settings, so these are the defaults. The saved file is unchanged. " ~ kept.refused, kind="warning") }}{% endif %}
+  <p data-vw-config-state="{{ kept.state }}" role="status" class="{{ 'text-warning-emphasis fw-semibold' if kept.state == 'unsaved' else 'text-body-secondary' }}">
+    {%- if kept.state == "saved" %}Saved: these are your saved settings.
+    {%- elif kept.state == "defaults" %}Defaults: nothing is saved.
+    {%- else %}Unsaved: Save to keep these after the app stops.{% endif -%}
+  </p>
+  {% endif %}
   {% if errors %}{{ gth_alert(errors.get("") or "Fix the settings marked below.", kind="danger") }}{% endif %}
   {% for field in fields %}
   {% set problems = [errors[field.name]] if field.name in errors else none %}
@@ -34,6 +42,9 @@
   {% endfor %}
   <div class="d-flex gap-2">
     <button type="submit" class="btn btn-primary"{% if live %} title="Run every frame with these settings"{% endif %}>Apply</button>
+    {% if kept %}
+    <button type="button" class="btn btn-outline-primary" hx-post="{{ action }}" hx-vals='{"vw-save": "1"}' hx-target="closest form" title="Apply these settings and keep them">Save</button>
+    {% endif %}
     {% if live %}
     <button type="button" class="btn btn-outline-secondary" hx-post="{{ action }}" hx-vals='{"reset": "1"}' hx-target="closest form">Reset to defaults</button>
     {% else %}
@@ -44,6 +55,10 @@
   <div class="mt-3" role="status" data-vw-rerun>
     {{ gth_alert("Applied, and the frames were run again.", kind="success") }}
   </div>
+  {% endif %}
+  {% if kept and kept.path %}
+  <p class="small text-body-secondary mt-3 mb-0">Saved in <code>{{ kept.path }}</code>. To use it in a terminal, add
+    <code>--config "{{ kept.path }}"</code> to <code>vision run</code> or <code>vision evaluate</code>.</p>
   {% endif %}
   {% if saved is not none %}
   <div class="mt-3" role="status">

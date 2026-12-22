@@ -51,6 +51,14 @@
     }
   });
 
+  // Typing in a setting leaves what is in use, and what is saved, behind.
+  panel.addEventListener("input", (event) => {
+    const state = event.target.closest("form")?.querySelector("[data-vw-config-state]");
+    if (!state) return;
+    state.textContent = "Unsaved: Apply to try these, or Save to keep them.";
+    state.className = "text-warning-emphasis fw-semibold";
+  });
+
   // A save or new settings change what the pipeline sees: fetch the frame view again.
   panel.addEventListener("htmx:afterSettle", () => {
     const done = panel.querySelector("[data-vw-saved]:not([data-vw-seen]), [data-vw-rerun]:not([data-vw-seen])");

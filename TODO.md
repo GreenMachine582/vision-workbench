@@ -12,7 +12,6 @@ publish its port on the host's 127.0.0.1 only.
 
 Done when a pipeline can be tuned in the browser: change its config or code, see the frame again, and compare the evaluation, with a crash or hang in the pipeline leaving the app running.
 
-- [ ] **(lead)** Config form generated from config_model
 - [ ] **(lead)** Define and update a pipeline's code in the app
 - [ ] **(lead)** Evaluation view
 
