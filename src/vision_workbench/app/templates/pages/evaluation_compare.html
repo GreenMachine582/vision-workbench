@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% set page_title = pipeline %}
+{% set page_subtitle = "What got better or worse since the evaluation you kept." %}
+{% from "empty_state.html" import gth_empty_state %}
+{% from "components/scores.html" import vw_tones, vw_drill, vw_crop %}
+
+{% macro said(item) -%}
+{%- if item is none %}no extra
+{%- else %}{{ item.outcome }}{% if item.seen %}, saw <strong>{{ item.seen.label if item.seen.label is not none else "no label" }}</strong>{% endif %}
+{%- endif %}
+{%- endmacro %}
+
+{% block body %}
+<div id="vw-compare">
+{% if problem %}
+<div class="alert alert-danger" role="alert"><strong>They couldn't be compared.</strong> {{ problem }}</div>
+{% elif not kept %}
+{{ gth_empty_state("Nothing is kept yet. On the evaluation page, choose Keep this evaluation, then change the code or the settings.") }}
+{% else %}
+<p class="text-body-secondary">Kept {{ kept.kept_at.astimezone().strftime("%d %b %Y, %H:%M") }}, matched by {{ kept.match }}.
+  {% if settings %}Settings changed since:
+    {% for name, then, now in settings %}<code>{{ name }}</code> {{ then }} → {{ now }}{% if not loop.last %}; {% endif %}{% endfor %}.
+  {% else %}The settings are the same.{% endif %}
+</p>
+
+{% if splits|length > 1 %}
+<div class="btn-group btn-group-sm mb-3" role="group" aria-label="Split">
+  {% for each in splits %}
+  <a class="btn btn-outline-secondary{% if split == each %} active{% endif %}" href="?split={{ each|urlencode }}"{% if split == each %} aria-current="true"{% endif %}>{{ each }} split</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if found.apart %}
+<div class="alert alert-warning">
+  <strong>Not the same frames: {{ found.apart|length }} can't be compared and are in none of the numbers below.</strong>
+  <ul class="mb-0">{% for name, why in found.apart[:12] %}<li><a href="/pipelines/{{ pipeline|urlencode }}/frames?frame={{ name|urlencode }}">{{ name }}</a>: {{ why }}</li>{% endfor %}</ul>
+  {% if found.apart|length > 12 %}<div>and {{ found.apart|length - 12 }} more</div>{% endif %}
+</div>
+{% endif %}
+
+{% if not found.now.frames %}
+{{ gth_empty_state("No frame has the same image and labels both times, so there is nothing to compare.") }}
+{% else %}
+<div class="vw-cards mb-2">
+  {% for title, then, now, better in figures %}
+  <div class="card vw-card"><div class="card-body">
+    <span class="d-block fs-4 fw-bold">{{ then }} → {{ now }}</span>
+    <span class="d-block fw-semibold">{{ title }}</span>
+    <span class="badge text-bg-{{ 'success' if better > 0 else 'danger' if better < 0 else 'secondary' }}">{{ "better" if better > 0 else "worse" if better < 0 else "the same" }}</span>
+  </div></div>
+  {% endfor %}
+</div>
+<p class="small text-body-secondary">Over {{ found.now.frames }} frames with the same image and labels both times.</p>
+
+<nav class="d-flex flex-wrap gap-2 mb-2" aria-label="Which changes">
+  {% for value, text, number in choices %}
+  <a class="btn btn-sm btn-outline-{{ 'danger' if value == 'worse' else 'success' if value == 'better' else 'secondary' }}{% if show == value %} active{% endif %}" {{ vw_drill("?split=" ~ (split|urlencode) ~ "&show=" ~ value, "vw-compare") }}>{{ text }} ({{ number }})</a>
+  {% endfor %}
+</nav>
+<p class="small text-body-secondary mb-1">Dashed outline: your label. Solid: what the pipeline sees now, or saw then where it sees nothing now.</p>
+<ul class="list-unstyled">
+  {% for change in changes %}
+  {% set item = change.item %}
+  {% set name = change.frame %}
+  <li class="vw-item">
+    {{ vw_crop("/frame-image?frame=" ~ (name|urlencode) ~ "&pipeline=" ~ (pipeline|urlencode), sizes[name], views[loop.index0], item.expected, item.seen or (change.before.seen if change.before else none), "Part of " ~ name) }}
+    <div class="vw-item-text">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong>{{ name }}</strong>
+        <span class="badge text-bg-{{ 'success' if change.verdict == 'better' else 'danger' if change.verdict == 'worse' else 'secondary' }}">{{ change.verdict }}</span>
+      </div>
+      <div>{% if item.expected %}Expected <strong>{{ item.expected.label }}</strong>{% else %}Nothing is labelled here{% endif %}.
+        Then: {{ said(change.before) }}. Now: {{ said(change.now) }}.</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/frames?frame={{ name|urlencode }}">Open frame</a>
+      {% if labelling %}<a class="btn btn-sm btn-outline-secondary" title="If the label is what's wrong, correct it" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ name|urlencode }}">Check label</a>{% endif %}
+    </div>
+  </li>
+  {% else %}
+  <li class="py-2 text-body-secondary">Nothing came out differently{% if show %} in this list{% endif %}.</li>
+  {% endfor %}
+</ul>
+{% if total > changes|length %}<p class="small text-body-secondary">The first {{ changes|length }} are listed, worse ones first.</p>{% endif %}
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

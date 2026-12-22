@@ -124,7 +124,7 @@ def create_app(
             root = folder.resolve(strict=True)
             return stores.setdefault(root, LabelStore(root))
 
-        add_evaluation_pages(app, page, live, store_of)  # reads the labels, and writes nothing
+        add_evaluation_pages(app, page, live, store_of, secret)
         if folders.choosing:
             _add_folder_pages(app, page, live.pipeline, folders, secret)
         if label and secret:

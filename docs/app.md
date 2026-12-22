@@ -127,6 +127,11 @@ that folder. No report file is needed, and nothing is written.
 - Each item shows a cut-out of the frame, with your label dashed and what the pipeline saw solid, and links to the
   frame and, with `--label`, to its labels.
 - **Match by key** and **Match by box** pair labels with observations as `vision evaluate`'s `--match` does.
+- **Keep this evaluation**, then change the code or the settings and reload: **Compare with the kept one** shows each
+  score then and now, and lists what got worse, what got better and what only changed, with links to the frames. It is
+  written to `<pipeline>.kept.json` in the image folder, one for each pipeline, and keeping again replaces it.
+- A frame is compared only if its image and labels are the same both times. The others are named, with why, and are
+  in none of the numbers.
 - It scores the results the frames page shows, run in one session. `vision evaluate` gives each session of the
   dataset its own, so a pipeline that remembers earlier frames may score a little differently there.
 

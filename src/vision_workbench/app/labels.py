@@ -1,8 +1,9 @@
 """The labels a person saves for a folder of frames, as a dataset that `vision evaluate` reads.
 
 Each pipeline has its own, because labels say what one kind of pipeline should see on a frame. In
-the folder of frames, `<pipeline>.index.json` is the index and `labels/<pipeline>/` holds the label
-files. Nothing else in the folder is written, and nothing outside it.
+the folder of frames, `<pipeline>.index.json` is the index, `labels/<pipeline>/` holds the label
+files and `<pipeline>.kept.json` an evaluation kept to compare with. Nothing else in the folder is
+written, and nothing outside it.
 """
 
 import re
@@ -50,6 +51,17 @@ class LabelStore:
     def entries(self, pipeline: str) -> tuple[Entry, ...]:
         """Every frame the pipeline's index lists."""
         return self._index(self._index_file(pipeline)).entries
+
+    def read_kept(self, pipeline: str) -> bytes | None:
+        """The pipeline's kept evaluation, as it was written."""
+        try:
+            return self._file(pipeline, "kept.json").read_bytes()
+        except FileNotFoundError:
+            return None
+
+    def write_kept(self, pipeline: str, data: bytes) -> None:
+        with self._saving:
+            _replace(self._file(pipeline, "kept.json"), data)
 
     def load(self, pipeline: str, frame: str) -> Stored:
         entry = _entry(self._index(self._index_file(pipeline)), frame)
@@ -130,9 +142,13 @@ class LabelStore:
             return digest(data)
 
     def _index_file(self, pipeline: str) -> Path:
+        return self._file(pipeline, "index.json")
+
+    def _file(self, pipeline: str, ending: str) -> Path:
+        """A file of the pipeline's own at the top of the folder."""
         if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._-]*", pipeline):
             raise NotSaved(f"The pipeline name {pipeline!r} can't be used in a file name.")
-        return self._inside(f"{pipeline}.index.json")
+        return self._inside(f"{pipeline}.{ending}")
 
     def _inside(self, name: str) -> Path:
         """The file `name` in the folder, once every link in it is followed."""

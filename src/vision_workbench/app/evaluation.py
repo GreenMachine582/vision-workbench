@@ -1,19 +1,24 @@
 """The evaluation page on real frames: the saved labels against what a pipeline saw on them.
 
-It scores the results the app has kept, so the numbers match the frames page, and a reload or a new
-config changes both. Nothing is run again and nothing is written. The scoring itself is
-`vision evaluate`'s, so every number on the page is a count of the items listed under it.
+It scores the results the app has, so the numbers match the frames page, and a reload or a new
+config changes both. Nothing is run again. The scoring itself is `vision evaluate`'s, so every
+number on the page is a count of the items listed under it. The one thing written is an evaluation
+the person keeps, to compare later ones with.
 """
 
-from collections.abc import Callable
+import secrets
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, Header, Request
 from fastapi.responses import HTMLResponse
+from pydantic import ValidationError
 
+from vision_workbench.app.compare import VERDICTS, Kept, compare
 from vision_workbench.app.labels import LabelStore, NotSaved
 from vision_workbench.app.live import Live, Run
 from vision_workbench.dataset import file_hash
@@ -46,6 +51,8 @@ class Scored:
     """In the folder, without reviewed labels."""
     left_out: list[tuple[str, str]] = field(default_factory=list)
     """Reviewed frames that aren't scored, and why."""
+    images: dict[str, str] = field(default_factory=dict)
+    """The hash of each scored frame's image."""
 
 
 def score(run: Run, folder: Path, store: LabelStore, pipeline: str, match: Match) -> Scored:
@@ -73,6 +80,7 @@ def score(run: Run, folder: Path, store: LabelStore, pipeline: str, match: Match
         labels = store.load(pipeline, name).labels or Labels(observations=())
         if problem := missing_for(match, labels):
             raise NotSaved(f"Frame {name}: {problem}.")
+        found.images[name] = entry.sha256
         result = shown.result
         if result.refusal is not None:
             items = score_refused(labels.observations)
@@ -188,12 +196,60 @@ def percent(share: float | None) -> str:
     return "–" if share is None else f"{int(share * 100 + 1e-9)}%"
 
 
+def _kept(store: LabelStore, pipeline: str) -> Kept | None:
+    """Raises `NotSaved` when the file isn't a kept evaluation."""
+    try:
+        data = store.read_kept(pipeline)
+        return None if data is None else Kept.model_validate_json(data)
+    except (OSError, ValidationError) as error:
+        raise NotSaved(
+            f"{pipeline}.kept.json can't be read. Keep an evaluation again to replace it."
+        ) from error
+
+
+def _figures(before: SplitReport, now: SplitReport) -> list[tuple[str, str, str, float]]:
+    """Each score then and now, and a number above 0 where it got better."""
+
+    def share(title: str, old: float | None, new: float | None) -> tuple[str, str, str, float]:
+        step = 0.0 if old is None or new is None else new - old
+        return title, percent(old), percent(new), step
+
+    def fewer(title: str, old: int, new: int) -> tuple[str, str, str, float]:
+        return title, str(old), str(new), old - new
+
+    return [
+        share("Right when it names something", before.total.precision, now.total.precision),
+        share("Of what is there, named right", before.total.recall, now.total.recall),
+        fewer("Times it would not guess", before.total.abstained, now.total.abstained),
+        fewer("Frames it refused", before.refused, now.refused),
+    ]
+
+
+def _settings(
+    schema: Mapping[str, Any], then: Mapping[str, Any] | None, now: Mapping[str, Any] | None
+) -> list[tuple[str, Any, Any]]:
+    """The settings that differ. One that isn't set is at the default in `schema`."""
+    defaults = {
+        name: each.get("default", "default")
+        for name, each in schema.get("properties", {}).items()
+    }
+    old, new = defaults | dict(then or {}), defaults | dict(now or {})
+    return [
+        (name, old.get(name, "default"), new.get(name, "default"))
+        for name in sorted(old.keys() | new.keys())
+        if old.get(name, "default") != new.get(name, "default")
+    ]
+
+
 def add_evaluation_pages(
     app: FastAPI,
     page: Callable[..., HTMLResponse],
     live: Live,
     store_of: Callable[[Path], LabelStore],
+    secret: str = "",
 ) -> None:
+    """Without a `secret`, no evaluation can be kept."""
+
     @app.get("/pipelines/{name}/evaluation")
     def evaluation(
         request: Request,
@@ -232,6 +288,12 @@ def add_evaluation_pages(
             return f"{base}?{urlencode({k: v for k, v in query.items() if v is not None})}"
 
         context |= {"scored": scored, "match": matching, "split": split, "url": url}
+        context["can_keep"] = bool(secret)
+        try:
+            kept = _kept(store_of(folder), name)
+            context["kept_at"] = kept and kept.kept_at
+        except NotSaved as error:
+            context["message"] = str(error)
         if split:
             report = scored.splits[split]
             chosen = Filter(outcome, label, truth, said)
@@ -247,3 +309,99 @@ def add_evaluation_pages(
                 "percent": percent,
             }
         return page(request, "pages/live_evaluation.html", **context)
+
+    @app.post("/pipelines/{name}/evaluation/keep")
+    def keep(
+        request: Request, name: str, match: str = Form("key"), x_vw_key: str = Header("")
+    ) -> HTMLResponse:
+        def answer(status: int, message: str = "", kept_at: datetime | None = None) -> HTMLResponse:
+            return page(
+                request,
+                "parts/kept.html",
+                status,
+                pipeline=name,
+                match=match,
+                message=message,
+                kept_at=kept_at,
+                can_keep=bool(secret),
+            )
+
+        if not secret or not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
+            return answer(403, "Not kept. Reload the page, then try again.")
+        pipeline = live.pipeline(name)
+        folder = live.folders.of(name)
+        run = pipeline.results(folder)
+        if not run.info or folder is None:
+            return answer(409, "Not kept. The pipeline has no results.")
+        matching: Match = "box" if match == "box" else "key"
+        try:
+            store = store_of(folder)
+            scored = score(run, folder, store, name, matching)
+            if not scored.splits:
+                return answer(409, "Not kept. No frame is scored.")
+            config = pipeline.worker.config
+            kept = Kept(
+                version=1,
+                kept_at=datetime.now(UTC),
+                pipeline_version=run.info.version,
+                config=None if config is None else dict(config),
+                match=matching,
+                images=scored.images,
+                splits=scored.splits,
+            )
+            store.write_kept(name, (kept.model_dump_json() + "\n").encode())
+        except (NotSaved, ImageError, OSError) as error:
+            return answer(409, f"Not kept. {error}")
+        return answer(200, kept_at=kept.kept_at)
+
+    @app.get("/pipelines/{name}/evaluation/compare")
+    def comparison(request: Request, name: str, split: str = "", show: str = "") -> HTMLResponse:
+        pipeline = live.pipeline(name)
+        folder = live.folders.of(name)
+        run = pipeline.results(folder)
+        context: dict[str, Any] = {"pipeline": name, "kept": None, "problem": ""}
+
+        def answer(**more: Any) -> HTMLResponse:
+            return page(request, "pages/evaluation_compare.html", **(context | more))
+
+        if not run.info or folder is None:
+            return answer(problem=run.error or "This pipeline has no image folder.")
+        try:
+            store = store_of(folder)
+            kept = context["kept"] = _kept(store, name)
+            if kept is None:
+                return answer()
+            scored = score(run, folder, store, name, kept.match)
+        except (NotSaved, ImageError, OSError) as error:
+            return answer(problem=str(error))
+        splits = sorted({*kept.splits, *scored.splits})
+        if split not in splits:
+            split = "test" if "test" in splits else splits[0]
+        found = compare(
+            kept.splits.get(split),
+            kept.images,
+            scored.splits.get(split),
+            scored.images,
+            dict(scored.left_out) | dict.fromkeys(scored.unreviewed, "its labels aren't reviewed"),
+        )
+        listed = [change for change in found.changes if show in ("", change.verdict)]
+        shown = listed[:SHOWN]
+        sizes = {change.frame: run.frames[change.frame].size or (1, 1) for change in shown}
+        numbers = {
+            verdict: sum(change.verdict == verdict for change in found.changes)
+            for verdict in VERDICTS
+        }
+        return answer(
+            splits=splits,
+            split=split,
+            show=show,
+            found=found,
+            figures=_figures(found.before, found.now),
+            settings=_settings(run.info.config_schema, kept.config, pipeline.worker.config),
+            choices=[("", "All changes", len(found.changes))]
+            + [(verdict, verdict.capitalize(), numbers[verdict]) for verdict in VERDICTS],
+            changes=shown,
+            total=len(listed),
+            sizes=sizes,
+            views=[_view(change.item, sizes[change.frame]) for change in shown],
+        )

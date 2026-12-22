@@ -419,6 +419,7 @@ acceptance = [
   "It shows the `vision evaluate` report, and each mistake opens its frame",
   "Two reports can be compared",
 ]
+status = "done"
 
 [[tasks]]
 id = "app-container"

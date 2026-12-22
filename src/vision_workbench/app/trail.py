@@ -19,6 +19,9 @@ def trail(path: str, frame: str = "") -> list[dict[str, str]]:
             below = [("New pipeline", "")]
         case ["pipelines", name, "frames"]:
             below = [(name, "")]
+        case ["pipelines", name, "evaluation", "compare"]:
+            own = f"/pipelines/{quote(name, safe='')}"
+            below = [(name, f"{own}/frames"), ("Evaluation", f"{own}/evaluation"), ("Compare", "")]
         case ["pipelines", name, section] if section in SECTIONS:
             at = f"?frame={quote(frame, safe='')}" if frame else ""
             frames = f"/pipelines/{quote(name, safe='')}/frames{at}"

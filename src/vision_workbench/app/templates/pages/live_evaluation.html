@@ -20,7 +20,7 @@
 <div class="alert alert-danger" role="alert"><strong>This pipeline didn't run.</strong>
   <div style="white-space: pre-wrap">{{ run.error }}</div></div>
 {% elif not folder %}
-{{ gth_empty_state("No score yet: this pipeline has no image folder. Choose one on its frames page.", icon="folder") }}
+{{ gth_empty_state("No score yet: this pipeline has no image folder. Choose one on its frames page.") }}
 {% elif problem %}
 <div class="alert alert-danger" role="alert"><strong>The labels couldn't be scored.</strong> {{ problem }}</div>
 <a class="btn btn-outline-secondary" href="{{ other[1] }}">Match by {{ other[0] }} instead</a>
@@ -40,8 +40,14 @@
   {% endif %}
 </div>
 
+{% if split %}
+{% include "parts/kept.html" %}
+{% elif kept_at %}
+<p><a href="/pipelines/{{ pipeline|urlencode }}/evaluation/compare">Compare with the kept evaluation</a></p>
+{% endif %}
+
 {% if not split %}
-{{ gth_empty_state("No score yet: none of these frames has reviewed labels. Label a frame, check it over, and choose Mark reviewed." if labelling else "No score yet: none of these frames has reviewed labels. Start the app with --label to make them.", icon="clipboard-x") }}
+{{ gth_empty_state("No score yet: none of these frames has reviewed labels. Label a frame, check it over, and choose Mark reviewed." if labelling else "No score yet: none of these frames has reviewed labels. Start the app with --label to make them.") }}
 {% else %}
 {% set total = report.total %}
 {% set named = total.correct + total.wrong + total.extra %}
