@@ -51,6 +51,10 @@ def test_frame_rejects(changes: dict[str, Any], error: type[Exception]) -> None:
         Frame(**{**fields, **changes})
 
 
+def test_frame_capture_time_may_be_unknown() -> None:
+    assert Frame("f", pixels()).captured_at is None
+
+
 def test_frame_is_frozen_and_its_pixels_are_a_read_only_view() -> None:
     mine = pixels()
     frame = Frame("f", mine, NOW)
@@ -99,6 +103,12 @@ def test_space_needs_a_name() -> None:
         Space(name="", to_image=IDENTITY)
 
 
+def test_observation_needs_no_score_or_outline() -> None:
+    seen = Observation(key="frame", kind="scene", label="menu")
+    assert seen.score is None
+    assert seen.polygon == ()
+
+
 def test_observation_may_abstain_from_a_label() -> None:
     assert observation(label=None).label is None
 
@@ -114,9 +124,15 @@ def test_observation_score_bounds_are_allowed(score: float) -> None:
     assert observation(score=score).score == score
 
 
-def test_observation_polygon_needs_three_points() -> None:
-    with pytest.raises(ValidationError):
-        observation(polygon=((0.0, 0.0), (1.0, 1.0)))
+@pytest.mark.parametrize("count", [1, 2])
+def test_observation_polygon_with_one_or_two_points_is_rejected(count: int) -> None:
+    with pytest.raises(ValidationError, match="empty or have at least 3 points"):
+        observation(polygon=TRIANGLE[:count])
+
+
+@pytest.mark.parametrize("polygon", [(), TRIANGLE])
+def test_observation_polygon_may_be_empty_or_an_outline(polygon: Any) -> None:
+    assert observation(polygon=polygon).polygon == polygon
 
 
 @pytest.mark.parametrize(

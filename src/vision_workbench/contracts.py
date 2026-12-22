@@ -4,6 +4,7 @@ This module needs only pydantic and numpy, so a pipeline wheel can depend on it 
 anything that runs or displays pipelines.
 """
 
+from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,7 +29,8 @@ class Frame:
 
     frame_id: str
     pixels: NDArray[np.uint8]
-    captured_at: datetime
+    captured_at: datetime | None = None
+    """When it was captured, with a timezone. None when unknown, as for a saved image."""
 
     def __post_init__(self) -> None:
         if not self.frame_id:
@@ -39,7 +41,7 @@ class Frame:
             raise ValueError(f"pixels must be uint8, not {self.pixels.dtype}")
         if self.pixels.ndim != 3 or self.pixels.shape[2] != 3 or 0 in self.pixels.shape:
             raise ValueError(f"pixels must be a non-empty HxWx3 array, not {self.pixels.shape}")
-        if self.captured_at.utcoffset() is None:
+        if self.captured_at is not None and self.captured_at.utcoffset() is None:
             raise ValueError("captured_at must have a timezone")
         # A read-only view: a pipeline can't change the frame that others also read.
         view = self.pixels.view()
@@ -71,11 +73,19 @@ class Observation(_Model):
     key: Name
     kind: Name
     label: str | None
-    score: Annotated[float, Field(ge=0, le=1)]
-    polygon: Annotated[tuple[Point, ...], Field(min_length=3)]
-    """The outline, as (x, y) in image pixels."""
+    score: Annotated[float, Field(ge=0, le=1)] | None = None
+    """How sure the pipeline is, or None when it has no measure of that."""
+    polygon: tuple[Point, ...] = ()
+    """The outline, as (x, y) in image pixels. Empty when there is none, as for a whole frame."""
     data: dict[str, Any] = Field(default_factory=dict)
     """Pipeline-specific detail, matching the pipeline's `data_model`."""
+
+    @field_validator("polygon")
+    @classmethod
+    def _an_outline_or_nothing(cls, value: tuple[Point, ...]) -> tuple[Point, ...]:
+        if 0 < len(value) < 3:
+            raise ValueError("polygon must be empty or have at least 3 points")
+        return value
 
 
 class Refusal(_Model):
@@ -104,7 +114,7 @@ class Result(_Model):
 
 
 def _require_unique(what: str, values: list[str]) -> None:
-    repeated = sorted({value for value in values if values.count(value) > 1})
+    repeated = sorted(value for value, count in Counter(values).items() if count > 1)
     if repeated:
         raise ValueError(f"repeated {what}: {', '.join(repeated)}")
 

@@ -41,6 +41,10 @@ still load.
 
 Observation keys are unique within a result, and so are space names.
 
+Some fields are optional, so nothing has to be invented: a frame's `captured_at` (saved images may
+have no known time), and an observation's `score` (a rule may have no measure of confidence) and
+`polygon` (a label for the whole frame has no outline).
+
 ## Writing a pipeline
 
 Start from `examples/flat-boxes`. It needs a package with:
