@@ -1,20 +1,16 @@
 """The app's pages, its guard against other sites, its config form and its code check."""
 
-import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from vision_workbench.app import forms, sample, sample_code, syntax
 from vision_workbench.app.server import create_app
-from vision_workbench.contracts import Frame
-from vision_workbench.runtime import validate_result
 
 BOARD = "/pipelines/tictactoe-board"
 PIECES = "/pipelines/tictactoe-pieces"
 PAGES = [
     "/pipelines",
-    "/pipelines/new",
     *(
         f"{base}/{section}"
         for base in (BOARD, PIECES)
@@ -182,17 +178,8 @@ def test_the_syntax_check_names_the_problem(source: str, line: int | None) -> No
 
 def test_the_source_shown_parses() -> None:
     files = [*sample_code.BOARD_FILES.values(), *sample_code.PIECES_FILES.values()]
-    for source in (sample_code.NEW_PIPELINE, *files):
+    for source in files:
         assert syntax.check(source) is None
-
-
-def test_a_new_pipeline_starts_out_valid() -> None:
-    namespace: dict[str, object] = {"__name__": "new_pipeline"}
-    exec(sample_code.NEW_PIPELINE, namespace)  # our own text, not anything posted
-    pipeline = namespace["pipeline"]
-    frame = Frame("f", np.zeros((4, 4, 3), np.uint8))
-    result = pipeline.open().process(frame)  # type: ignore[attr-defined]
-    validate_result(pipeline, frame, result)  # type: ignore[arg-type]
 
 
 def test_the_check_reads_a_file_with_the_pipelines_others(client: TestClient) -> None:

@@ -7,6 +7,9 @@
 {% from "components/code_editor.html" import vw_code_editor %}
 
 {% block body %}
+{% if not installed %}
+{% include "parts/not_installed.html" %}
+{% endif %}
 {% set options = [] %}
 {% for each in files %}{% set _ = options.append((each, each)) %}{% endfor %}
 {{ vw_filter_links(options, file, "/code/" ~ (project|urlencode) ~ "?file=", "Files") }}

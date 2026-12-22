@@ -35,7 +35,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.label and args.host != "127.0.0.1":
         parser.error("--label saves files, so it only works on 127.0.0.1")
     if args.pipelines and not args.pipelines.is_dir():
-        parser.error(f"{args.pipelines} is not a folder")
+        parser.error(f"{args.pipelines} is not a folder. Make it first; an empty one is fine")
     if args.pipelines and args.host != "127.0.0.1":
         parser.error("--pipelines saves code, so it only works on 127.0.0.1")
     secret = secrets.token_urlsafe(24) if args.pipelines or args.label else ""

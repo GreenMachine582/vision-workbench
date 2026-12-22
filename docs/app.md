@@ -108,7 +108,7 @@ config, stages, scores and source belong to one pipeline.
 | Page | Shows |
 |---|---|
 | Pipelines | Each pipeline, its package and labels, and whether it has been scored |
-| New pipeline | A name, and the source a new pipeline starts from. Nothing is created yet |
+| New pipeline | With `--pipelines`, [makes a project](#new-pipelines) from a name |
 | Frames | A folder's frames, one with its outlines, and its observations. Try `game-002` on each pipeline |
 | Label | With `--label`, one frame's items to correct, and which frames are reviewed |
 | Config | A form made from that pipeline's config model. On `tictactoe-pieces`, try a threshold of 2 |
@@ -119,6 +119,22 @@ config, stages, scores and source belong to one pipeline.
 
 On the Frames tab, selecting an outline or a row selects both. The up and down arrows step through the list, and
 Escape clears the selection.
+
+## New pipelines
+
+With `--pipelines`, **New pipeline** asks for a name and makes `<folder>/<name>/`: a `pyproject.toml` and, under
+`src/`, a `pipeline.py` that already works. It puts a box labelled `target` round whatever differs from the colour of the
+top-left pixel, for you to replace. A pipeline looks for one thing, and may give it several labels. Add helper files
+beside `pipeline.py` in your own editor. Keep the folder in git, which is where the history of your code lives.
+
+The app then installs the project into its own environment with `uv pip install --no-deps -e`, and opens the editor.
+If that fails, the page shows the command to run yourself. The first install may need the network, to fetch the build
+tool. `uv sync` in the app's environment removes the pipeline again; its page under **Code** then has an **Install**
+button. That button only builds a project whose `pyproject.toml` is still the one the app wrote. To get rid of a
+pipeline, delete its folder and run `uv pip uninstall <name>`.
+
+Creating and installing need what saving needs: 127.0.0.1 and the key. A name that is in use, or already installed, is
+refused, and nothing that exists is overwritten. An empty folder is fine; the folder itself must exist.
 
 ## Editing code
 
@@ -135,7 +151,7 @@ Save writes nothing unless all of this holds:
   to itself, and the page remembers it for that address. The checks on other sites don't stop other programs or users
   on the same machine. They can still read the source.
 - The file is one the page lists: a `.py` file at the top of a package, still inside the folder after following
-  links. `pyproject.toml` is never written, and no file is created.
+  links. Save never writes `pyproject.toml` or creates a file.
 - The file on disk is as it was when you opened it.
 - The code keeps to the allowlist. A fault already in another file doesn't stop you; one your edit causes there does.
 

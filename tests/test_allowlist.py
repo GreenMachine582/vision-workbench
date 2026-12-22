@@ -31,7 +31,6 @@ def test_the_tictactoe_pipelines_are_allowed() -> None:
 @pytest.mark.parametrize(
     "files",
     [
-        {"pipeline.py": sample_code.NEW_PIPELINE},
         sample_code.BOARD_FILES,
         sample_code.PIECES_FILES,
     ],

@@ -3,6 +3,10 @@
 {% set page_subtitle = "Each installed pipeline, run over the images in " ~ folder ~ "." %}
 {% from "table.html" import gth_table, gth_table_body %}
 
+{% block header_actions %}
+<a class="btn btn-primary" href="/pipelines/new" title="Start a pipeline from a working template"><i class="bi bi-plus-lg" aria-hidden="true"></i> New pipeline</a>
+{% endblock %}
+
 {% block body %}
 <div class="table-responsive">
 {% call gth_table(["Pipeline", "Package"]) %}

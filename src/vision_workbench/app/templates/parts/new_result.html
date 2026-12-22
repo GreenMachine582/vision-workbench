@@ -1,0 +1,7 @@
+{% from "toast.html" import gth_alert %}
+<div>
+  {{ gth_alert(message, kind="warning" if command or not project else "success") }}
+  {% if command %}<pre><code>{{ command }}</code></pre>{% endif %}
+  {% if output %}<details class="mb-2"><summary>What uv said</summary><pre class="small">{{ output }}</pre></details>{% endif %}
+  {% if project %}<p><a href="/code/{{ project|urlencode }}">Open {{ project }}</a></p>{% endif %}
+</div>

@@ -1,0 +1,13 @@
+{#- A project in the folder that isn't installed beside the app, so no pipeline of it can run. -#}
+<div class="alert alert-warning" data-vw-key>
+  <p class="mb-2">This project isn't installed, so the app can't run it yet.
+    {% if not installable %}Run this in a terminal, then reload the page:{% endif %}</p>
+  {% if installable %}
+  <button type="button" class="btn btn-sm btn-primary" title="Install it into the app's Python environment"
+          hx-post="/code/{{ project|urlencode }}/install" hx-target="next [data-vw-key-result]"
+          hx-disabled-elt="this">Install</button>
+  {% else %}
+  <pre class="mb-0"><code>{{ command }}</code></pre>
+  {% endif %}
+</div>
+<div data-vw-key data-vw-key-result role="status"></div>
