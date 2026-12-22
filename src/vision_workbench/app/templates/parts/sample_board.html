@@ -1,0 +1,20 @@
+{#- The made-up frame, as SVG in image pixels. Sample content, not a component. #}
+{% macro sample_board(board, marks, style="colour") %}
+{% set left, top, side = board %}
+{% set cell = side // 3 %}
+{% set paper, ink = {"colour": ("#f4f1e8", "#2b2b33"), "gray": ("#e6e6e6", "#333333")}.get(style, ("#000000", "#ffffff")) %}
+<rect x="-0.5" y="-0.5" width="100%" height="100%" fill="{{ paper }}"/>
+<g stroke="{{ ink }}" stroke-width="6" stroke-linecap="round" fill="none">
+  {% for i in (1, 2) %}
+  <path d="M{{ left + i * cell }} {{ top }}v{{ side }} M{{ left }} {{ top + i * cell }}h{{ side }}"/>
+  {% endfor %}
+  {% if style != "lines" %}
+  {% for (row, column), mark in marks.items() %}
+  {% set x, y = left + column * cell + cell // 2, top + row * cell + cell // 2 %}
+  {% if mark == "o" %}<circle cx="{{ x }}" cy="{{ y }}" r="24"/>
+  {% elif mark == "x" %}<path d="M{{ x - 24 }} {{ y - 24 }}l48 48 M{{ x + 24 }} {{ y - 24 }}l-48 48"/>
+  {% else %}<path d="M{{ x - 22 }} {{ y + 6 }}c8 -34 40 -30 40 0s-30 20 -20 -6"/>{% endif %}
+  {% endfor %}
+  {% endif %}
+</g>
+{% endmacro %}

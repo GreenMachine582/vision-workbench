@@ -1,0 +1,37 @@
+{#- A form for the fields of vision_workbench.app.forms. htmx swaps the whole form on submit, so
+    a 422 shows the errors in place. `saved` is the accepted values, or none.
+    Needs from greentechhub-ui: form, select, chips (the switch) and toast (the alert). -#}
+{% from "form.html" import gth_form_field %}
+{% from "select.html" import gth_select %}
+{% from "chips.html" import gth_switch %}
+{% from "toast.html" import gth_alert %}
+
+{% macro vw_schema_form(fields, action, errors, saved=none) %}
+<form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" novalidate>
+  {% if errors %}{{ gth_alert(errors.get("") or "Fix the settings marked below.", kind="danger") }}{% endif %}
+  {% for field in fields %}
+  {% set problems = [errors[field.name]] if field.name in errors else none %}
+  {% if field.control == "switch" %}
+  {{ gth_switch(field.name, field.label, checked=field.value, help_text=field.help, errors=problems) }}
+  {% elif field.control == "select" %}
+  {{ gth_select(field.name, field.label, field.options, value=field.value, errors=problems, help_text=field.help) }}
+  {% else %}
+  {{ gth_form_field(field.name, field.label, value=field.value, type="number" if field.control == "number" else "text",
+      step=field.step, min=field.minimum, max=field.maximum, errors=problems, help_text=field.help) }}
+  {% endif %}
+  {% else %}
+  <p class="text-body-secondary">This pipeline has no settings.</p>
+  {% endfor %}
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">Apply</button>
+    <a class="btn btn-outline-secondary" href="{{ action }}">Reset to defaults</a>
+  </div>
+  {% if saved is not none %}
+  <div class="mt-3" role="status">
+    {{ gth_alert("Accepted. The real screen would run the current frame again.", kind="success") }}
+    <p class="mb-1">What <code>vision run --config</code> would take:</p>
+    <pre class="vw-data border rounded p-2">{{ saved|tojson(indent=2) }}</pre>
+  </div>
+  {% endif %}
+</form>
+{% endmacro %}

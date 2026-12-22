@@ -1,0 +1,17 @@
+{#- A pipeline's stages as numbered thumbnails, with the current one marked.
+    `stages` is a list of (name, title); the call body gets a stage's index and draws it. -#}
+{% macro vw_stage_strip(stages, index, url) %}
+<ol class="vw-strip list-unstyled">
+  {% for name, title in stages %}
+  <li>
+    <a class="card h-100 text-decoration-none{% if loop.index0 == index %} vw-current{% endif %}" href="{{ url }}{{ name|urlencode }}"
+       {%- if loop.index0 == index %} aria-current="step"{% endif %}>
+      {{ caller(loop.index0) }}
+      <span class="card-body p-2">{{ loop.index }}. {{ title }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ol>
+{% if index %}<a class="btn btn-sm btn-outline-secondary me-1" rel="prev" href="{{ url }}{{ stages[index - 1][0]|urlencode }}">Previous</a>{% endif %}
+{% if index + 1 < stages|length %}<a class="btn btn-sm btn-outline-secondary me-1" rel="next" href="{{ url }}{{ stages[index + 1][0]|urlencode }}">Next</a>{% endif %}
+{% endmacro %}

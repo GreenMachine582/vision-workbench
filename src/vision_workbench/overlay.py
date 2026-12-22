@@ -4,7 +4,6 @@ The frame keeps its size, so outlines sit exactly where the pipeline put them. E
 can't be drawn on it is said in a panel underneath.
 """
 
-import colorsys
 from collections import Counter
 from collections.abc import Collection, Iterator, Sequence
 from io import BytesIO
@@ -12,9 +11,9 @@ from math import dist
 
 from PIL import Image, ImageDraw, ImageFont
 
+from vision_workbench.colors import Color, label_colors
 from vision_workbench.contracts import Frame, Observation, Result
 
-type Color = tuple[int, int, int]
 type XY = tuple[float, float]
 
 BLACK, WHITE = (0, 0, 0), (255, 255, 255)
@@ -27,17 +26,6 @@ _MIN_WIDTH = 480
 _MAX_LISTED = 40
 _SMALL = 24  # px: an outline narrower than this gets a thin line, to leave its inside visible
 _FAR = 100_000.0  # px: points further out are pulled in, so a wild one can't stall the drawing
-
-
-def label_colors(labels: Collection[str]) -> dict[str, Color]:
-    """Give each label a colour that depends only on the pipeline's own list of labels."""
-    colors: dict[str, Color] = {}
-    for index, label in enumerate(sorted(labels)):
-        hue = (0.6 + index * 0.618034) % 1  # golden-ratio steps keep neighbours far apart
-        saturation, value = ((0.9, 1.0), (0.5, 1.0), (0.9, 0.7))[index // 8 % 3]
-        red, green, blue = colorsys.hsv_to_rgb(hue, saturation, value)
-        colors[label] = (round(red * 255), round(green * 255), round(blue * 255))
-    return colors
 
 
 def draw_overlay(frame: Frame, result: Result, labels: Collection[str]) -> Image.Image:

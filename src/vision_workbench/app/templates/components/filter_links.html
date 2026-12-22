@@ -1,0 +1,10 @@
+{#- One-of-many filters as links, so each choice has its own address.
+    `options` is a list of (value, label); `url` gets the value appended. -#}
+{% macro vw_filter_links(options, current, url, label) %}
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="{{ label }}">
+  {% for value, text in options %}
+  <a class="btn btn-sm btn-outline-secondary{% if value == current %} active{% endif %}" href="{{ url }}{{ value|urlencode }}"
+     {%- if value == current %} aria-current="true"{% endif %}>{{ text }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}

@@ -9,8 +9,9 @@ import pytest
 from PIL import Image
 
 from vision_workbench import cli, overlay
+from vision_workbench.colors import label_colors
 from vision_workbench.contracts import Frame, Observation, Refusal, Result
-from vision_workbench.overlay import draw_overlay, label_colors
+from vision_workbench.overlay import draw_overlay
 
 GREY = 90
 LABELS = ("cat", "dog")

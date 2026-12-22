@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% set page_title = "Evaluation" %}
+{% set page_subtitle = "How a pipeline scored, and every frame it didn't get right." %}
+{% from "stat_card.html" import gth_stat_grid %}
+{% from "table.html" import gth_table, gth_table_body %}
+{% from "badge.html" import gth_badge %}
+{% from "components/filter_links.html" import vw_filter_links %}
+{% set tones = {"correct": "good", "wrong": "bad", "missed": "bad", "extra": "warn", "abstained": "info"} %}
+
+{% block body %}
+{% set split_options = [] %}
+{% for each in splits %}{% set _ = split_options.append((each, each|capitalize ~ " split")) %}{% endfor %}
+{{ vw_filter_links(split_options, split, "/evaluation?split=", "Split") }}
+
+{% set cards = [] %}
+{% for name in outcomes %}{% set _ = cards.append({"label": name|capitalize, "value": totals[loop.index0]}) %}{% endfor %}
+{{ gth_stat_grid(cards, cols=6) }}
+<p class="text-body-secondary">Not counted as mistakes: {{ refused }} frames refused. Left out: {{ unreviewed }} frames with unreviewed labels.</p>
+
+<h2 class="h5">By label</h2>
+<div class="table-responsive">
+{% call gth_table(["Label"] + outcomes|map("capitalize")|list) %}
+{% call(row) gth_table_body(rows, empty_message="No frames in this split.", colspan=6) %}
+<tr><th scope="row">{{ row[0] }}</th>{% for count in row[1] %}<td>{{ count }}</td>{% endfor %}</tr>
+{% endcall %}
+{% endcall %}
+</div>
+
+<h2 class="h5 mt-4">Frames to look at</h2>
+{% set outcome_options = [("", "All")] %}
+{% for name in outcomes[1:] %}{% set _ = outcome_options.append((name, name|capitalize)) %}{% endfor %}
+{{ vw_filter_links(outcome_options, outcome, "/evaluation?split=" ~ split ~ "&outcome=", "Outcome") }}
+<div class="table-responsive">
+{% call gth_table(["Frame", "Observation", "Expected", "Got", "Outcome"]) %}
+{% call(row) gth_table_body(mistakes, empty_message="No frames with this outcome.", colspan=5) %}
+<tr>
+  <td>{% if row[0] in frames %}<a href="/frames?frame={{ row[0]|urlencode }}">{{ row[0] }}</a>{% else %}{{ row[0] }}{% endif %}</td>
+  <td>{{ row[1] }}</td><td>{{ row[2] or "—" }}</td><td>{{ row[3] or "—" }}</td>
+  <td>{{ gth_badge(row[4], tone=tones[row[4]]) }}</td>
+</tr>
+{% endcall %}
+{% endcall %}
+</div>
+{% endblock %}
