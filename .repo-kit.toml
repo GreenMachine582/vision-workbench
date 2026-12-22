@@ -1,0 +1,14 @@
+# repo-kit's config for this repo: the one input to everything rk generates or applies.
+# `rk install` wrote this file once; it is yours from here on. Every key and its default:
+# https://github.com/GreenMachine582/repo-kit/blob/main/docs/configuration.md
+
+version = "0.9.0"            # the one pin; change it with `rk upgrade`
+profile = "dev-main"
+
+[project]
+name = "vision-workbench"
+release_type = "python"
+
+[tasks]
+# Open work lives in tasks.toml; TODO.md holds its generated view (docs/tasks.md).
+render = "TODO.md"
