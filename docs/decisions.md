@@ -61,6 +61,22 @@ it by showing one of these, where neither of those is enough:
 
 Generated images can't show either.
 
+## The app is built on greentechhub-ui
+
+The app is server-rendered: FastAPI, Jinja and htmx, with the components of
+[greentechhub-ui](https://github.com/GreenMachine582/greentechhub-ui) and a little plain JavaScript. There is no build
+step, and the pages ask for nothing from another host. greentechhub-ui comes from a git tag, in the `app` extra only, so
+the base install doesn't change.
+
+It lacks some of what the app needs, such as a frame with outlines on it. Those components live in this repo, named
+`vw_*`, apart from the pages and from anything about one pipeline, so that they can move to a shared package later.
+
+Rejected:
+
+- Porting the JavaScript of an existing studio tool. Much of it is about one consumer's subject, and it would be a
+  second set of controls and themes to keep.
+- React, or another framework that needs a build step.
+
 ## Notes
 
 - Contract major 0 may change in any release. A pipeline is loaded only when its `contract` equals

@@ -19,8 +19,8 @@ something unnamed, or refuse a frame it can't read, instead of guessing.
 
 > [!NOTE]
 > **Status: pre-alpha.** Listing, checking and running pipelines work today, natively and in a container you build
-> yourself. The contract is at major 0, so it may change in any release. Evaluation, export and an app are planned: see
-> the [roadmap](docs/roadmap.md).
+> yourself. The contract is at major 0, so it may change in any release. Evaluation and export are planned, and the
+> [app](docs/app.md) only shows made-up data so far: see the [roadmap](docs/roadmap.md).
 
 ## 🧩 Scope
 
@@ -87,6 +87,7 @@ uv run pytest
 | Doc | Covers |
 |---|---|
 | [docs/standalone.md](docs/standalone.md) | 🚀 From an empty folder to a result: install, write a pipeline, run it, read the results, use Docker |
+| [docs/app.md](docs/app.md) | 🖥️ The browser app: what it shows so far, and its components |
 | [docs/datasets.md](docs/datasets.md) | 🗂️ The index of a dataset: saved frames, their labels, and the split each session is in |
 | [docs/architecture.md](docs/architecture.md) | 🏗️ The modules, what may import what, and how a pipeline is found, loaded, run and checked |
 | [docs/decisions.md](docs/decisions.md) | ⚖️ Why it is built this way, and what was rejected |

@@ -1,0 +1,66 @@
+{#- A frame with a result drawn over it, its toolbar, and the list of observations.
+    Behaviour is in static/components/viewer.js, looks in static/components/components.css.
+    Both macros must sit inside one element with data-vw-viewer.
+    Needs from greentechhub-ui: chips (the switch), card and empty_state. -#}
+{% from "chips.html" import gth_switch %}
+{% from "card.html" import gth_card %}
+{% from "empty_state.html" import gth_empty_state %}
+
+{#- The call body is the frame itself, as SVG in image pixels. `colors` maps each label to a colour. -#}
+{% macro vw_frame_view(result, colors, width, height) %}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+  {{ gth_switch("overlay", "Overlay", checked=true, field_class="mb-0", input_attrs={"data-vw-overlay": ""}) }}
+  <label class="d-flex align-items-center gap-2">Opacity
+    <input type="range" class="form-range vw-range" min="0" max="100" value="100" data-vw-opacity>
+  </label>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Zoom">
+    {% for value, text in (("fit", "Fit"), ("1", "100%"), ("2", "200%")) %}
+    <button type="button" class="btn btn-outline-secondary{% if value == 'fit' %} active{% endif %}" data-vw-zoom="{{ value }}" aria-pressed="{{ 'true' if value == 'fit' else 'false' }}">{{ text }}</button>
+    {% endfor %}
+  </div>
+</div>
+{% if result.refusal %}
+<div class="alert alert-danger" role="status">
+  <strong>Refused: {{ result.refusal.code }}</strong><br>{{ result.refusal.detail }}
+</div>
+{% endif %}
+<div class="vw-stage">
+  {#- (0, 0) is the centre of the top-left pixel, hence the half pixel. #}
+  <svg class="vw-frame" viewBox="-0.5 -0.5 {{ width }} {{ height }}" data-width="{{ width }}" role="img" aria-label="Frame {{ result.frame_id }}">
+    {{ caller() }}
+    <g data-vw-shapes>
+      {% for seen in result.observations if seen.polygon %}
+      <polygon class="vw-shape{% if seen.label is none %} vw-abstained{% endif %}" data-vw-key="{{ seen.key }}"
+               points="{% for x, y in seen.polygon %}{{ x }},{{ y }} {% endfor %}"
+               {%- if seen.label is not none %} style="--vw-colour: {{ colors[seen.label] }}"{% endif %}>
+        <title>{{ seen.key }}: {{ seen.label if seen.label is not none else "abstained" }}</title>
+      </polygon>
+      {% endfor %}
+    </g>
+  </svg>
+</div>
+{% endmacro %}
+
+{% macro vw_observation_list(result, colors) %}
+{% call gth_card(title="Observations (%d)"|format(result.observations|length), body_class="p-0") %}
+{% if result.observations %}
+<ul class="list-group list-group-flush vw-observations">
+  {% for seen in result.observations %}
+  <li>
+    <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2" data-vw-key="{{ seen.key }}" aria-pressed="false">
+      <span class="vw-swatch{% if seen.label is none %} vw-abstained{% endif %}"{% if seen.label is not none %} style="--vw-colour: {{ colors[seen.label] }}"{% endif %}></span>
+      <span class="me-auto">{{ seen.key }}{% if not seen.polygon %} <small class="text-body-secondary">(no outline)</small>{% endif %}</span>
+      <span>{{ seen.label if seen.label is not none else "abstained" }}</span>
+      <span class="text-body-secondary font-monospace small vw-score">{{ "%.2f"|format(seen.score) if seen.score is not none else "—" }}</span>
+    </button>
+    {% if seen.data %}<pre class="vw-data small mb-0 px-3 py-2" data-vw-data="{{ seen.key }}" hidden>{{ seen.data|tojson }}</pre>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% elif result.refusal %}
+{{ gth_empty_state("A refused frame has no observations.", icon="slash-circle") }}
+{% else %}
+{{ gth_empty_state("The pipeline saw nothing in this frame.", icon="eye-slash") }}
+{% endif %}
+{% endcall %}
+{% endmacro %}

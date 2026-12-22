@@ -1,0 +1,21 @@
+{#- The frames of a folder, each with what became of it. Needs greentechhub-ui's badge. -#}
+{% from "badge.html" import gth_badge %}
+
+{% macro vw_result_badge(result) -%}
+{%- if result.refusal %}{{ gth_badge("refused", tone="bad", icon="slash-circle") }}
+{%- elif not result.observations %}{{ gth_badge("nothing seen", tone="neutral", icon="dash-circle") }}
+{%- elif result.observations|selectattr("label", "none")|selectattr("polygon")|list %}{{ gth_badge("abstained", tone="warn", icon="question-circle") }}
+{%- else %}{{ gth_badge("ok", tone="good", icon="check-circle") }}{% endif %}
+{%- endmacro %}
+
+{#- `results` maps frame ids to results; `url` gets the id appended. -#}
+{% macro vw_frame_list(results, current, url) %}
+<nav class="list-group" aria-label="Frames">
+  {% for name, result in results.items() %}
+  <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2{% if name == current %} active{% endif %}"
+     href="{{ url }}{{ name|urlencode }}"{% if name == current %} aria-current="true"{% endif %}>
+    <span>{{ name }}</span>{{ vw_result_badge(result) }}
+  </a>
+  {% endfor %}
+</nav>
+{% endmacro %}

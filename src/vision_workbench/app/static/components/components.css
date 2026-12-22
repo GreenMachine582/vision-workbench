@@ -1,0 +1,28 @@
+/* For the components in templates/components: only what greentechhub-ui doesn't have. */
+.vw-workspace { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) {
+  .vw-workspace { grid-template-columns: 14rem minmax(0, 1fr); }
+  .vw-workspace > :last-child { grid-column: 2; }
+}
+@media (min-width: 1200px) {
+  .vw-workspace { grid-template-columns: 14rem minmax(0, 1fr) 19rem; }
+  .vw-workspace > :last-child { grid-column: auto; }
+}
+.vw-stage { overflow: auto; max-height: calc(75vh + 2px); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.vw-frame { display: block; width: 100%; height: auto; max-height: 75vh; }  /* fit: all of it on screen */
+.vw-range { width: 8rem; }
+.vw-shape { fill: transparent; stroke: var(--vw-colour); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7)); }  /* seen on pale frames too */
+/* Black and white dashes, as `vision run --overlays` draws an abstention. */
+.vw-shape.vw-abstained { stroke: #000; stroke-dasharray: 6 4; filter: drop-shadow(1px 1px 0 #fff); }
+.vw-shape:hover { stroke-width: 4; }
+.vw-shape.vw-selected { stroke-width: 5; fill: rgba(var(--gth-accent-rgb), 0.3); }
+.vw-swatch { width: 0.9rem; height: 0.9rem; flex: none; border: 3px solid var(--vw-colour); }
+.vw-swatch.vw-abstained { border: 2px dashed currentColor; }
+.vw-observations { max-height: 70vh; overflow: auto; }
+.vw-observations .list-group-item { border-width: 0 0 1px; border-radius: 0; }
+.vw-observations [aria-pressed="true"] { background: var(--gth-brand-subtle-bg); }
+.vw-score { width: 2.5rem; text-align: right; }
+.vw-data { white-space: pre-wrap; word-break: break-word; }
+.vw-narrow { max-width: 32rem; }
+.vw-strip { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+.vw-strip .vw-current { border-color: var(--gth-accent); box-shadow: 0 0 0 2px var(--gth-accent); }
