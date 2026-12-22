@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set page_title = "Label: " ~ pipeline %}
-{% set page_subtitle = folder|string %}
+{% set page_subtitle = folder or "no image folder" %}
 {% from "toast.html" import gth_alert %}
 {% from "components/label_editor.html" import vw_label_editor %}
 {% from "components/label_state.html" import vw_label_state %}
@@ -12,6 +12,8 @@
 {% block body %}
 {% if not run.info %}
 {{ gth_alert("This pipeline didn't run: " ~ run.error, kind="danger") }}
+{% elif not folder %}
+{{ gth_alert("This pipeline has no image folder yet. Choose one on its page, under Back to results.", kind="info") }}
 {% elif run.frames %}
 {% set base = "/pipelines/" ~ pipeline|urlencode ~ "/label" %}
 <p>
@@ -48,7 +50,7 @@
       {% endif %}
       {% call vw_label_editor(items, labels, colors, shown.size[0], shown.size[1], base,
                               {"frame": current, "image": image_hash, "digest": digest}) %}
-        <image href="/frame-image?frame={{ current|urlencode }}" x="-0.5" y="-0.5" width="{{ shown.size[0] }}" height="{{ shown.size[1] }}"/>
+        <image href="/frame-image?frame={{ current|urlencode }}&amp;pipeline={{ pipeline|urlencode }}" x="-0.5" y="-0.5" width="{{ shown.size[0] }}" height="{{ shown.size[1] }}"/>
       {% endcall %}
     {% endif %}
   </section>

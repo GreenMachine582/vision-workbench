@@ -2,10 +2,9 @@
 
 # 🖥️ The app
 
-The browser app is at an early stage. Given a folder of images, it runs the installed pipelines on them and draws
-what they see, you can [label frames](#labelling-frames) by correcting it, and it can
+The browser app is at an early stage. It runs each installed pipeline on a folder of images and draws what it sees, you can [label frames](#labelling-frames) by correcting it, and it can
 [edit and save the source](#editing-code) of your pipeline projects, and see a pipeline's
-[scores](#evaluation) on your labels. Without a folder of images, the app shows its pages with **made-up data**.
+[scores](#evaluation) on your labels. Started with no options, the app shows its pages with **made-up data**.
 The rest comes with the app phase of the [roadmap](roadmap.md).
 
 ## Run it
@@ -17,7 +16,8 @@ uv sync
 uv run python -m vision_workbench.app --frames my-frames
 ```
 
-Then open <http://127.0.0.1:8790>. `--port` picks another port. Leave out `--frames` for the preview with made-up data.
+Then open the address it prints, and [give each pipeline its folder](#your-frames). `--port` picks another port. With
+no options at all, you get the preview with made-up data.
 Outside a clone, install `vision-workbench[app]` next to your pipelines.
 
 To edit the source of your own pipelines, name the folder that holds their projects:
@@ -28,13 +28,13 @@ uv run python -m vision_workbench.app --pipelines path/to/folder
 
 Then open the address it prints.
 
-To label the frames of a folder, add `--label`, and open the address it prints:
+To label frames, add `--label`:
 
 ```sh
 uv run python -m vision_workbench.app --frames my-frames --label
 ```
 
-The options work together.
+The options work together. `--frames` is optional with either of the others.
 
 There is no login, so it listens on 127.0.0.1 unless `--host` says otherwise. It also refuses requests that name
 another host, and requests that other sites make your browser send. Neither check stops someone who can reach another
@@ -43,8 +43,18 @@ or `--label`.
 
 ## Your frames
 
-The list shows each installed pipeline. Opening one runs it over every image in the folder and its subfolders, in the
-same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's default config. Frames are
+**Each pipeline has its own folder of images.** On a pipeline's page, paste the folder's full path and choose **Use
+this folder** (in Explorer, **Copy as path** gives it). A new pipeline can be given its folder as you create it. A
+pipeline without one says so and runs on nothing.
+
+- The choices are remembered after a restart, by the pipeline's name, in `.vision-workbench/folders.json` in your
+  home folder.
+- `--frames` only offers a folder: the form starts with it filled in, and nothing runs on it until you choose it.
+- Choosing a folder has the same guards as [saving code](#editing-code), because it says which files the app reads
+  and shows. With `--host` set to another address nothing can be chosen, and every pipeline runs on `--frames`.
+
+The list shows each installed pipeline and its folder. Opening one runs it over every image in the folder and its
+subfolders, in the same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's default config. Frames are
 drawn with their outlines, abstentions and refusals.
 
 - **Reload** starts a new worker and runs the folder again, so that it sees code and images you have changed. Until
@@ -72,8 +82,9 @@ With `--label`, a frame's page has **Label this frame**. It lists what the pipel
 accepted only once you tick that you looked over the whole frame for anything missed. Saving a draft of a reviewed
 frame makes it `unreviewed` again.
 
-Each pipeline has its own [dataset](datasets.md) in the folder of frames: `<pipeline>.index.json`, with label files
-under `labels/<pipeline>/`. Score it with:
+Each pipeline has its own [dataset](datasets.md) in its folder of images: `<pipeline>.index.json`, with label files
+under `labels/<pipeline>/`. Labels stay with their images: choose another folder and you see that folder's labels, and
+choose the first one again to get its labels back. Score a dataset with:
 
 ```sh
 vision evaluate tictactoe-pieces my-frames/tictactoe-pieces.index.json report.json --match box
@@ -87,7 +98,7 @@ refused if the image or the label file changed on disk since the page was opened
 
 ## The pipeline page
 
-With `--frames`, a pipeline has one page.
+A pipeline has one page.
 
 - **Frames** on the left and **observations** on the right each fold away. **Focus frame** folds both, and **Show panels** brings them back.
 - **Zoom** with the mouse wheel, or −, +, Fit, 100% and 200%, and drag the frame to move around it.
@@ -103,7 +114,7 @@ With `--frames`, a pipeline has one page.
 
 ## Evaluation
 
-With `--frames`, **Evaluation** on a pipeline's page scores it against the reviewed [labels](#labelling-frames) in
+**Evaluation** on a pipeline's page scores it against the reviewed [labels](#labelling-frames) in
 that folder. No report file is needed, and nothing is written.
 
 - It shows precision, recall, abstentions and refusals, a bar for each label, and a table of what was said instead
@@ -116,7 +127,7 @@ that folder. No report file is needed, and nothing is written.
 
 ## Pages
 
-With `--frames`, each pipeline has that page, Evaluation and Label. The preview without it has these.
+Each pipeline has that page, Evaluation and Label. The preview without it has these.
 
 The app manages every installed pipeline. The list is the home page, and each pipeline has its own tabs, because
 config, stages, scores and source belong to one pipeline.

@@ -1,0 +1,19 @@
+{#- The folder of images a pipeline runs on, and a form to choose it. Open until one is chosen.
+    A browser can't give a folder's full path, so it is typed or pasted. -#}
+{% macro vw_folder_picker(pipeline, folder, suggested=none) %}
+<div class="mb-3" data-vw-key>
+  {% if not folder %}
+  <div class="alert alert-info mb-2" role="status">
+    <strong>No image folder yet.</strong> This pipeline runs on nothing until you choose the folder of images it is for.
+  </div>
+  {% endif %}
+  <details{% if not folder %} open{% endif %}>
+    <summary>{% if folder %}Images from <code>{{ folder }}</code>. Change folder{% else %}Choose its image folder{% endif %}</summary>
+    <form class="mt-2 d-flex flex-wrap gap-2 align-items-center" hx-post="/pipelines/{{ pipeline|urlencode }}/folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
+      <input class="form-control w-auto flex-grow-1" name="folder" value="{{ folder or suggested or '' }}" aria-label="Full path of the image folder" placeholder="Paste the folder's full path" required>
+      <button type="submit" class="btn btn-primary">Use this folder</button>
+    </form>
+  </details>
+  <div data-vw-key-result role="status" class="mt-2"></div>
+</div>
+{% endmacro %}

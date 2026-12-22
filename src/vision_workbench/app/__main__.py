@@ -14,7 +14,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--frames",
         type=Path,
-        help="a folder of images to run the installed pipelines on; without it, made-up data",
+        help="a folder of images to offer each pipeline; the app asks which folder each one uses",
     )
     parser.add_argument("--port", type=int, default=8790)
     parser.add_argument("--host", default="127.0.0.1", help="the address to listen on")
@@ -27,18 +27,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--label",
         action="store_true",
-        help="save labels in the --frames folder, made by correcting what a pipeline saw",
+        help="save labels in a pipeline's image folder, made by correcting what it saw",
     )
     args = parser.parse_args(argv)
-    if args.label and not (args.frames and args.frames.is_dir()):
-        parser.error("--label needs --frames with a folder, which is where the labels go")
     if args.label and args.host != "127.0.0.1":
         parser.error("--label saves files, so it only works on 127.0.0.1")
     if args.pipelines and not args.pipelines.is_dir():
         parser.error(f"{args.pipelines} is not a folder. Make it first; an empty one is fine")
     if args.pipelines and args.host != "127.0.0.1":
         parser.error("--pipelines saves code, so it only works on 127.0.0.1")
-    secret = secrets.token_urlsafe(24) if args.pipelines or args.label else ""
+    # Real pipelines rather than made-up data. On this machine each gets its own image folder,
+    # chosen in the app; further off none can be chosen, so they all use --frames.
+    real = args.frames is not None or args.pipelines or args.label
+    choosing = bool(real) and args.host == "127.0.0.1"
+    if choosing and args.frames is not None and args.frames.is_file():
+        parser.error("--frames needs a folder")
+    secret = secrets.token_urlsafe(24) if choosing else ""
+    chosen = Path.home() / ".vision-workbench" / "folders.json" if choosing else None
     try:
         import uvicorn
 
@@ -47,7 +52,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         if args.frames is not None:
             find_images(args.frames)  # say so now, not on the first page
-        app = create_app(args.pipelines, secret, frames=args.frames, label=args.label)
+        app = create_app(
+            args.pipelines, secret, frames=args.frames, label=args.label, chosen=chosen
+        )
     except ModuleNotFoundError as error:
         print(f"{error.name} is missing: install vision-workbench[app]", file=sys.stderr)
         return 2
@@ -65,6 +72,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Edit code at {address}/code", flush=True)
     if args.label:
         print(f"Label frames at {address}/pipelines", flush=True)
+    elif choosing:
+        print(f"Choose image folders at {address}/pipelines", flush=True)
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
 

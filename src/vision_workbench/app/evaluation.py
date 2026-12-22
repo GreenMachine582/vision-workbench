@@ -7,6 +7,7 @@ config changes both. Nothing is run again and nothing is written. The scoring it
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -47,10 +48,10 @@ class Scored:
     """Reviewed frames that aren't scored, and why."""
 
 
-def score(run: Run, live: Live, store: LabelStore, pipeline: str, match: Match) -> Scored:
+def score(run: Run, folder: Path, store: LabelStore, pipeline: str, match: Match) -> Scored:
     """Raises `NotSaved` when the index or a label file can't be read."""
     entries = {entry.path: entry for entry in store.entries(pipeline)}
-    images = find_images(live.folder)
+    images = find_images(folder)
     found = Scored()
     frames: dict[str, list[FrameReport]] = {}
     for name in sorted({*run.frames, *entries}):
@@ -188,7 +189,10 @@ def percent(share: float | None) -> str:
 
 
 def add_evaluation_pages(
-    app: FastAPI, page: Callable[..., HTMLResponse], live: Live, store: LabelStore
+    app: FastAPI,
+    page: Callable[..., HTMLResponse],
+    live: Live,
+    store_of: Callable[[Path], LabelStore],
 ) -> None:
     @app.get("/pipelines/{name}/evaluation")
     def evaluation(
@@ -201,14 +205,16 @@ def add_evaluation_pages(
         truth: str | None = None,
         said: str | None = None,
     ) -> HTMLResponse:
-        run = live.pipeline(name).results(live.folder)
-        context: dict[str, Any] = {"pipeline": name, "run": run, "folder": live.folder}
-        if not run.info:
+        pipeline = live.pipeline(name)
+        folder = live.folders.of(name)
+        run = pipeline.results(folder)
+        context: dict[str, Any] = {"pipeline": name, "run": run, "folder": folder}
+        if not run.info or folder is None:
             return page(request, "pages/live_evaluation.html", **context)
         base = f"/pipelines/{quote(name)}/evaluation"
         matching: Match = "box" if match == "box" else "key"
         try:
-            scored = score(run, live, store, name, matching)
+            scored = score(run, folder, store_of(folder), name, matching)
         except (NotSaved, ImageError, OSError) as error:
             other = "box" if matching == "key" else "key"
             return page(

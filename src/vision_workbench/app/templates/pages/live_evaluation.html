@@ -23,6 +23,8 @@
 {% if not run.info %}
 <div class="alert alert-danger" role="alert"><strong>This pipeline didn't run.</strong>
   <div style="white-space: pre-wrap">{{ run.error }}</div></div>
+{% elif not folder %}
+{{ gth_empty_state("No score yet: this pipeline has no image folder. Choose one on its frames page.", icon="folder") }}
 {% elif problem %}
 <div class="alert alert-danger" role="alert"><strong>The labels couldn't be scored.</strong> {{ problem }}</div>
 <a class="btn btn-outline-secondary" href="{{ other[1] }}">Match by {{ other[0] }} instead</a>
@@ -94,7 +96,7 @@
       {% set item = row.item %}
       {% set name = row.frame.path %}
       <li class="vw-item">
-        {{ vw_crop("/frame-image?frame=" ~ (name|urlencode), row.size, row.view, item.expected if item else none, item.seen if item else none, "Part of " ~ name) }}
+        {{ vw_crop("/frame-image?frame=" ~ (name|urlencode) ~ "&pipeline=" ~ (pipeline|urlencode), row.size, row.view, item.expected if item else none, item.seen if item else none, "Part of " ~ name) }}
         <div class="vw-item-text">
           <div class="d-flex flex-wrap align-items-center gap-2">
             <strong>{{ name }}</strong>

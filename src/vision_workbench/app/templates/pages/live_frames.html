@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set page_title = pipeline %}
-{% set page_subtitle = (run.info.package ~ " " ~ run.info.version ~ ", " if run.info else "") ~ folder|string %}
+{% set page_subtitle = (run.info.package ~ " " ~ run.info.version ~ ", " if run.info else "") ~ (folder or "no image folder") %}
+{% from "components/folder_picker.html" import vw_folder_picker %}
 {% from "components/frame_list.html" import vw_frame_list, vw_swap %}
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
@@ -21,7 +22,7 @@
 {% endmacro %}
 
 {% macro picture(frame, size) %}
-<image href="/frame-image?frame={{ frame|urlencode }}" x="-0.5" y="-0.5" width="{{ size[0] }}" height="{{ size[1] }}"/>
+<image href="/frame-image?frame={{ frame|urlencode }}&amp;pipeline={{ pipeline|urlencode }}" x="-0.5" y="-0.5" width="{{ size[0] }}" height="{{ size[1] }}"/>
 {% endmacro %}
 
 {#- A side panel's title, and the button that folds it towards its own edge. -#}
@@ -34,6 +35,7 @@
 {% endmacro %}
 
 {% block body %}
+{% if choosing %}{{ vw_folder_picker(pipeline, folder, suggested) }}{% endif %}
 {#- Picking a frame replaces #vw-view alone, so that unsaved code below stays. #}
 <div id="vw-view">
 {% if not run.info %}

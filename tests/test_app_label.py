@@ -277,12 +277,11 @@ def test_without_label_there_is_nothing_to_save_to(folder: Path) -> None:
         assert "Label this frame" not in made.get("/pipelines/tictactoe-board/frames").text
 
 
-def test_labelling_needs_a_folder_on_this_machine(
+def test_labelling_is_only_for_a_folder_on_this_machine(
     folder: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     for arguments, why in (
-        (["--label"], "needs --frames"),
-        (["--label", "--frames", str(folder / "blank.png")], "needs --frames"),
+        (["--label", "--frames", str(folder / "blank.png")], "needs a folder"),
         (["--label", "--frames", str(folder), "--host", "0.0.0.0"], "only works on 127.0.0.1"),
     ):
         with pytest.raises(SystemExit):
