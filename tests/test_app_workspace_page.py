@@ -1,0 +1,85 @@
+"""The pipeline page over real frames: switching frames, settings and the code beside them."""
+
+import shutil
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+from tictactoe.generate import generate
+
+from vision_workbench.app.server import create_app
+
+PIECES = "/pipelines/tictactoe-pieces"
+EXAMPLES = Path(__file__).parent.parent / "examples"
+
+
+@pytest.fixture
+def frames(tmp_path: Path) -> Path:
+    folder = tmp_path / "frames"
+    folder.mkdir()
+    for seed in (1, 2):
+        Image.fromarray(generate(seed)[0]).save(folder / f"{seed}.png")
+    return folder
+
+
+@pytest.fixture
+def client(frames: Path, tmp_path: Path) -> Iterator[TestClient]:
+    projects = tmp_path / "projects"
+    shutil.copytree(EXAMPLES / "tictactoe", projects / "tictactoe")
+    app = create_app(projects, "key", frames=frames)
+    with TestClient(app, base_url="http://127.0.0.1:8790") as made:
+        yield made
+
+
+def test_picking_a_frame_replaces_the_view_alone(client: TestClient) -> None:
+    page = client.get(f"{PIECES}/frames").text
+
+    assert 'id="vw-view"' in page and 'hx-select="#vw-view"' in page
+    assert f'rel="next" href="{PIECES}/frames?frame=2.png"' in page
+    assert f'rel="prev" href="{PIECES}/frames?frame=2.png"' in page  # it wraps round
+
+
+def test_the_pipelines_own_module_is_the_first_file(client: TestClient) -> None:
+    page = client.get(f"{PIECES}/frames").text
+
+    first = page.index('data-vw-source="tictactoe/pieces.py"')
+    assert first < page.index('data-vw-source="tictactoe/board.py"')
+    assert 'hx-post="/code/tictactoe/save"' in page
+
+
+def test_without_a_pipeline_folder_no_code_is_shown(frames: Path) -> None:
+    with TestClient(create_app(frames=frames), base_url="http://127.0.0.1:8790") as client:
+        page = client.get(f"{PIECES}/frames").text
+
+    assert "data-vw-source=" not in page and "--pipelines" in page
+
+
+def test_settings_are_described_applied_and_reset(client: TestClient) -> None:
+    page = client.get(f"{PIECES}/frames").text
+    assert "What counts as a piece" in page
+    assert "Below this, the piece is reported with no label." in page
+    assert "abstained" not in page
+
+    applied = client.post(f"{PIECES}/config", data={"min_size": "8", "min_score": "1"})
+
+    assert applied.status_code == 200 and "data-vw-rerun" in applied.text
+    assert "abstained" in client.get(f"{PIECES}/frames").text
+
+    client.post(f"{PIECES}/config", data={"reset": "1"})
+    assert "abstained" not in client.get(f"{PIECES}/frames").text
+
+
+@pytest.mark.parametrize("score", ["7", "high"])
+def test_a_refused_setting_changes_nothing(client: TestClient, score: str) -> None:
+    refused = client.post(f"{PIECES}/config", data={"min_size": "8", "min_score": score})
+
+    assert refused.status_code == 422 and "data-vw-rerun" not in refused.text
+    assert f'value="{score}' in refused.text
+    assert "vision run --config" not in client.get(f"{PIECES}/frames").text
+
+
+def test_another_site_cannot_change_settings(client: TestClient) -> None:
+    other = {"origin": "http://example.com"}
+    assert client.post(f"{PIECES}/config", data={}, headers=other).status_code == 403
