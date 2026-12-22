@@ -1,0 +1,10 @@
+{#- The buttons that static/components/zoom.js listens to. -#}
+{% macro vw_zoom_controls() %}
+<div class="btn-group btn-group-sm" role="group" aria-label="Zoom">
+  <button type="button" class="btn btn-outline-secondary" data-vw-step="0.8" aria-label="Zoom out" title="Zoom out (mouse wheel)">&minus;</button>
+  <button type="button" class="btn btn-outline-secondary" data-vw-step="1.25" aria-label="Zoom in" title="Zoom in (mouse wheel)">+</button>
+  {% for value, text, tip in (("fit", "Fit", "Show the whole frame"), ("1", "100%", "Actual size"), ("2", "200%", "Twice actual size")) %}
+  <button type="button" class="btn btn-outline-secondary{% if value == 'fit' %} active{% endif %}" data-vw-zoom="{{ value }}" title="{{ tip }}" aria-pressed="{{ 'true' if value == 'fit' else 'false' }}">{{ text }}</button>
+  {% endfor %}
+</div>
+{% endmacro %}

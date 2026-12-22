@@ -2,6 +2,8 @@
     missing. Behaviour is in static/components/labeller.js. htmx posts the form to `save_url`, and
     the answer lands under it. Each of `items` has a key, a label ("" for none) and a polygon; the
     call body is the picture, as SVG in image pixels. -#}
+{% from "components/zoom_controls.html" import vw_zoom_controls %}
+
 {% macro vw_label_item(item, labels) %}
 <li class="list-group-item">
   <div class="d-flex align-items-center gap-2">
@@ -20,13 +22,28 @@
 {% macro vw_label_editor(items, labels, colors, width, height, save_url, hidden) %}
 <form data-vw-labeller data-vw-colors='{{ colors|tojson }}' hx-post="{{ save_url }}" hx-target="find [data-vw-result]" hx-swap="innerHTML">
   {% for name, value in hidden.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-  <p class="form-text mt-0">Drag on the frame to add an item with an outline. Untick an item to remove it.</p>
   <div class="vw-label-layout">
-    <div class="vw-stage">
-      <svg class="vw-frame vw-drawable" viewBox="-0.5 -0.5 {{ width }} {{ height }}" data-width="{{ width }}" data-height="{{ height }}" role="img" aria-label="Frame to label">
-        {{ caller() }}
-        <g data-vw-shapes></g>
-      </svg>
+    <div class="vw-fit">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Drawing tool">
+          <button type="button" class="btn btn-outline-secondary active" data-vw-tool="box" aria-pressed="true" title="Drag a box round an item (B)"><i class="bi bi-bounding-box" aria-hidden="true"></i> Box</button>
+          <button type="button" class="btn btn-outline-secondary" data-vw-tool="polygon" aria-pressed="false" title="Click round an item with an odd shape (P)"><i class="bi bi-pentagon" aria-hidden="true"></i> Polygon</button>
+          <button type="button" class="btn btn-outline-secondary" data-vw-tool="pan" aria-pressed="false" title="Drag to move a zoomed frame (M). The middle button does this with any tool."><i class="bi bi-arrows-move" aria-hidden="true"></i> Pan</button>
+        </div>
+        {{ vw_zoom_controls() }}
+        <span data-vw-drafting hidden>
+          <button type="button" class="btn btn-sm btn-primary" data-vw-finish title="Close the outline (Enter)">Finish outline</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-cancel title="Throw this outline away (Escape)">Cancel</button>
+        </span>
+      </div>
+      <div class="vw-stage" style="--vw-ratio: {{ width / height }}">
+        <svg class="vw-frame vw-drawable" viewBox="-0.5 -0.5 {{ width }} {{ height }}" data-width="{{ width }}" data-height="{{ height }}" role="img" aria-label="Frame to label">
+          {{ caller() }}
+          <g data-vw-shapes></g>
+          <g data-vw-draft></g>
+        </svg>
+      </div>
+      <p class="form-text" data-vw-hint aria-live="polite"></p>
     </div>
     <div>
       <div class="d-flex justify-content-between align-items-center mb-2">
