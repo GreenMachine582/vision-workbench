@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* browse for a pipeline's image folder ([d82e02f](https://github.com/GreenMachine582/vision-workbench/commit/d82e02f924fa8ce950d20c281cb979e6a1c0e388))
+* keep an evaluation in the app and compare later ones with it ([69d5d62](https://github.com/GreenMachine582/vision-workbench/commit/69d5d629019149c11fd797f50fad6ea93db8dd7a))
+* run the app in a container, over the example pipelines ([4e9bda8](https://github.com/GreenMachine582/vision-workbench/commit/4e9bda85f40663edb092aff3269bd895472b5f66))
+* save a pipeline's settings from the app ([0965cc1](https://github.com/GreenMachine582/vision-workbench/commit/0965cc14e41f5d55e73454309078d217bc09989b))
+
+
+### Bug Fixes
+
+* add breadcrumbs and Back, and join the app's tabs to their section ([30ae99f](https://github.com/GreenMachine582/vision-workbench/commit/30ae99ffbc81f287e0fae1a85b5940c4f62a509d))
+* run the example pipelines on images they ship ([b731fd5](https://github.com/GreenMachine582/vision-workbench/commit/b731fd5e9ba60616462f42ecc42c42a52f8d4d74))
+* show the image folder once and change it in a popup ([a04da3c](https://github.com/GreenMachine582/vision-workbench/commit/a04da3c642d0e94f9d30be6dbc638dcbb023dcc3))
+* type-check the drive listing on Linux too ([36f8e57](https://github.com/GreenMachine582/vision-workbench/commit/36f8e579fef2ad214a0541de518090e8ebdf2124))
+* zoom relative to Fit, show the level, and keep it between frames ([90bbb3e](https://github.com/GreenMachine582/vision-workbench/commit/90bbb3ed163bcdbebf561b72f08110518a07ac4a))
+
 ## [0.4.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
