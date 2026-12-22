@@ -23,7 +23,9 @@ class NoData(BaseModel):
 
 
 class PiecesConfig(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    """What counts as a piece, and how sure to be before naming one."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", use_attribute_docstrings=True)
 
     min_size: int = Field(default=8, ge=3)
     """Shapes narrower or lower than this many pixels are ignored."""

@@ -11,11 +11,18 @@
 
 {#- `results` maps frame ids to results, or to none for a frame that has none; `url` gets the id
     appended. -#}
-{% macro vw_frame_list(results, current, url) %}
+{% macro vw_swap(url, id) -%}
+hx-get="{{ url }}" hx-target="#{{ id }}" hx-select="#{{ id }}" hx-swap="outerHTML" hx-replace-url="true"
+{%- endmacro %}
+
+{#- With `swap`, the id of the element that shows a frame, picking one replaces just that element,
+    so that what is typed elsewhere on the page stays. -#}
+{% macro vw_frame_list(results, current, url, swap=none) %}
 <nav class="list-group" aria-label="Frames">
   {% for name, result in results.items() %}
   <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2{% if name == current %} active{% endif %}"
-     href="{{ url }}{{ name|urlencode }}"{% if name == current %} aria-current="true"{% endif %}>
+     href="{{ url }}{{ name|urlencode }}"{% if name == current %} aria-current="true"{% endif %}
+     {%- if swap %} {{ vw_swap(url ~ (name|urlencode), swap) }}{% endif %}>
     <span>{{ name }}</span>{{ vw_result_badge(result) }}
   </a>
   {% endfor %}

@@ -5,9 +5,11 @@ the `.py` files at the top of a package are listed, and only a listed file is ev
 """
 
 import hashlib
+import re
 import shutil
 import tempfile
 import threading
+import tomllib
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,6 +55,19 @@ class Workspace:
             if files:
                 found[project.name] = files
         return found
+
+    def project_of(self, distribution: str) -> str | None:
+        """The folder of the project that builds this distribution, if it is here."""
+        wanted = _normalised(distribution)
+        for name in self.projects():
+            try:
+                settings = tomllib.loads((self.root / name / "pyproject.toml").read_text("utf-8"))
+                found = settings["project"]["name"]
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            if isinstance(found, str) and _normalised(found) == wanted:
+                return name
+        return None
 
     def _inside(self, path: Path) -> bool:
         """Whether `path` is still in the folder once every link in it is followed."""
@@ -107,6 +122,10 @@ class Workspace:
                 raise Refused("This uses what pipeline code may not.", found)
             _replace(path.resolve(), data)
             return digest(data)
+
+
+def _normalised(distribution: str) -> str:
+    return re.sub(r"[-_.]+", "-", distribution).lower()
 
 
 def _replace(path: Path, data: bytes) -> None:

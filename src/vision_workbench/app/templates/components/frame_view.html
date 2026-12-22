@@ -14,6 +14,8 @@
     <input type="range" class="form-range vw-range" min="0" max="100" value="100" data-vw-opacity>
   </label>
   <div class="btn-group btn-group-sm" role="group" aria-label="Zoom">
+    <button type="button" class="btn btn-outline-secondary" data-vw-step="0.8" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="btn btn-outline-secondary" data-vw-step="1.25" aria-label="Zoom in">+</button>
     {% for value, text in (("fit", "Fit"), ("1", "100%"), ("2", "200%")) %}
     <button type="button" class="btn btn-outline-secondary{% if value == 'fit' %} active{% endif %}" data-vw-zoom="{{ value }}" aria-pressed="{{ 'true' if value == 'fit' else 'false' }}">{{ text }}</button>
     {% endfor %}
