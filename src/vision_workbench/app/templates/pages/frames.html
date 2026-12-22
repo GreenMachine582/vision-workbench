@@ -1,17 +1,15 @@
-{% extends "base.html" %}
-{% set page_title = "Frames" %}
-{% set page_subtitle = "A folder's frames, with what the pipeline saw drawn on each." %}
+{% extends "pages/pipeline.html" %}
 {% from "parts/sample_board.html" import sample_board %}
 {% from "components/frame_list.html" import vw_frame_list %}
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
-{% block body %}
+{% block tab %}
 <div class="vw-workspace" data-vw-viewer>
-  {{ vw_frame_list(results, result.frame_id, "/frames?frame=") }}
+  {{ vw_frame_list(pipeline.results, result.frame_id, "/pipelines/" ~ pipeline.name ~ "/frames?frame=") }}
   <section aria-label="Frame {{ result.frame_id }}">
     {% call vw_frame_view(result, colors, size[0], size[1]) %}
-    {% if result.refusal %}<rect x="-0.5" y="-0.5" width="100%" height="100%" fill="#8a8a8a"/>
-    {% else %}{{ sample_board(board, marks if result.observations else {}) }}{% endif %}
+    {% if marks is none %}<rect x="-0.5" y="-0.5" width="100%" height="100%" fill="#8a8a8a"/>
+    {% else %}{{ sample_board(board, marks) }}{% endif %}
     {% endcall %}
   </section>
   <section aria-label="Observations">{{ vw_observation_list(result, colors) }}</section>

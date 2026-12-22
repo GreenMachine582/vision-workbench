@@ -4,25 +4,20 @@ from pathlib import Path
 from typing import Any
 
 import greentechhub_ui
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from greentechhub_ui.navigation import NavItem, build_nav_items
 from greentechhub_ui.theme import brand_context
 
-from vision_workbench.app import forms, sample
+from vision_workbench.app import forms, sample, sample_code, syntax
 from vision_workbench.app.guard import LocalOnly
 from vision_workbench.colors import label_colors
 
 HERE = Path(__file__).parent
 
-NAV: list[NavItem] = [
-    {"label": "Frames", "url": "/frames", "icon": "images"},
-    {"label": "Config", "url": "/config", "icon": "sliders"},
-    {"label": "Stages", "url": "/stages", "icon": "layers"},
-    {"label": "Evaluation", "url": "/evaluation", "icon": "clipboard-check"},
-]
+NAV: list[NavItem] = [{"label": "Pipelines", "url": "/pipelines", "icon": "diagram-3"}]
 
 
 def create_app() -> FastAPI:
@@ -43,79 +38,119 @@ def create_app() -> FastAPI:
         context["current_path"] = request.url.path
         return templates.TemplateResponse(request, name, context, status_code=status)
 
+    def find(name: str) -> sample.SamplePipeline:
+        if name not in sample.PIPELINES:
+            raise HTTPException(404, f"no pipeline named {name!r}")
+        return sample.PIPELINES[name]
+
+    def tab(request: Request, name: str, which: str, **context: Any) -> HTMLResponse:
+        return page(request, f"pages/{which}.html", pipeline=find(name), tab=which, **context)
+
     @app.get("/")
     def home() -> RedirectResponse:
-        return RedirectResponse("/frames")
+        return RedirectResponse("/pipelines")
 
-    @app.get("/frames")
-    def frames(request: Request, frame: str = "game-001") -> HTMLResponse:
-        if frame not in sample.RESULTS:
+    @app.get("/pipelines")
+    def pipelines(request: Request) -> HTMLResponse:
+        return page(request, "pages/pipelines.html", pipelines=sample.PIPELINES.values())
+
+    @app.get("/pipelines/new")
+    def new_pipeline(request: Request) -> HTMLResponse:
+        return page(request, "pages/new.html", source=sample_code.NEW_PIPELINE)
+
+    @app.get("/pipelines/{name}")
+    def pipeline_home(name: str) -> RedirectResponse:
+        return RedirectResponse(f"/pipelines/{find(name).name}/frames")
+
+    @app.get("/pipelines/{name}/frames")
+    def frames(request: Request, name: str, frame: str = "game-001") -> HTMLResponse:
+        pipeline = find(name)
+        if frame not in pipeline.results:
             frame = "game-001"
         colors = {
             label: "#{:02x}{:02x}{:02x}".format(*color)
-            for label, color in label_colors(sample.LABELS).items()
+            for label, color in label_colors(pipeline.labels).items()
         }
-        return page(
+        return tab(
             request,
-            "pages/frames.html",
-            results=sample.RESULTS,
-            result=sample.RESULTS[frame],
+            name,
+            "frames",
+            result=pipeline.results[frame],
             colors=colors,
             size=sample.SIZE,
             board=sample.BOARD,
-            marks=sample.MARKS,
+            marks=sample.FRAMES[frame],
         )
 
-    @app.get("/config")
-    def config(request: Request) -> HTMLResponse:
-        fields = forms.fields(sample.SampleConfig)
-        return page(request, "pages/config.html", fields=fields, errors={}, saved=None)
+    @app.get("/pipelines/{name}/config")
+    def config(request: Request, name: str) -> HTMLResponse:
+        fields = forms.fields(find(name).config)
+        return tab(request, name, "config", fields=fields, errors={}, saved=None)
 
-    @app.post("/config")
-    async def apply_config(request: Request) -> HTMLResponse:
-        posted = {name: str(value) for name, value in (await request.form()).items()}
-        values, errors = forms.read(sample.SampleConfig, posted)
+    @app.post("/pipelines/{name}/config")
+    async def apply_config(request: Request, name: str) -> HTMLResponse:
+        model = find(name).config
+        posted = {key: str(value) for key, value in (await request.form()).items()}
+        values, errors = forms.read(model, posted)
         return page(
             request,
             "parts/config_form.html",
             status=422 if errors else 200,
-            fields=forms.fields(sample.SampleConfig, values),
+            pipeline=find(name),
+            fields=forms.fields(model, values),
             errors=errors,
             saved=None if errors else values,
         )
 
-    @app.get("/stages")
-    def stages(request: Request, stage: str = "gray") -> HTMLResponse:
-        names = [each[0] for each in sample.STAGES]
-        return page(
+    @app.get("/pipelines/{name}/stages")
+    def stages(request: Request, name: str, stage: str = "") -> HTMLResponse:
+        names = [each[0] for each in find(name).stages]
+        return tab(
             request,
-            "pages/stages.html",
-            stages=sample.STAGES,
+            name,
+            "stages",
             index=names.index(stage) if stage in names else 0,
             size=sample.SIZE,
             board=sample.BOARD,
-            marks=sample.MARKS,
+            marks=sample.FRAMES["game-001"],
         )
 
-    @app.get("/evaluation")
-    def evaluation(request: Request, split: str = "test", outcome: str = "") -> HTMLResponse:
-        splits = sorted({name for name, _, _ in sample.SCORES})
+    @app.get("/pipelines/{name}/evaluation")
+    def evaluation(
+        request: Request, name: str, split: str = "test", outcome: str = ""
+    ) -> HTMLResponse:
+        pipeline = find(name)
+        report = pipeline.evaluation
+        if report is None:
+            return tab(request, name, "evaluation", report=None)
+        splits = sorted({each for each, _, _ in report.scores})
         if split not in splits:
             split = splits[0]
-        rows = [(label, counts) for name, label, counts in sample.SCORES if name == split]
-        return page(
+        rows = [(label, counts) for each, label, counts in report.scores if each == split]
+        return tab(
             request,
-            "pages/evaluation.html",
+            name,
+            "evaluation",
+            report=report,
             split=split,
             splits=splits,
             outcome=outcome,
             outcomes=sample.OUTCOMES,
             rows=rows,
             totals=[sum(column) for column in zip(*(counts for _, counts in rows), strict=True)],
-            mistakes=[row for row in sample.MISTAKES if outcome in ("", row[4])],
-            frames=sample.RESULTS,
-            refused=sample.FRAMES_REFUSED,
-            unreviewed=sample.FRAMES_UNREVIEWED,
+            mistakes=[row for row in report.mistakes if outcome in ("", row[4])],
         )
+
+    @app.get("/pipelines/{name}/code")
+    def code(request: Request, name: str, file: str = "") -> HTMLResponse:
+        files = find(name).files
+        if file not in files:
+            file = next(iter(files))
+        return tab(request, name, "code", file=file, source=files[file])
+
+    @app.post("/check")
+    def check(request: Request, source: str = Form("")) -> HTMLResponse:
+        """Parse what is in the editor. Nothing is saved or run."""
+        return page(request, "parts/check_result.html", problem=syntax.check(source))
 
     return app

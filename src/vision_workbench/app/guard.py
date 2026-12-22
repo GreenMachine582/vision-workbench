@@ -18,6 +18,9 @@ class LocalOnly:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":  # there are none, and the checks below don't cover them
+            await send({"type": "websocket.close", "code": 1008})
+            return
         if scope["type"] == "http" and (why := refusal(Request(scope))):
             await PlainTextResponse(why, status_code=403)(scope, receive, send)
             return

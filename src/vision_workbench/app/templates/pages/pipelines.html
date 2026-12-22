@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% set page_title = "Pipelines" %}
+{% set page_subtitle = "Each pipeline has its own frames, config, stages, evaluation and code." %}
+{% from "table.html" import gth_table, gth_table_body %}
+{% from "badge.html" import gth_badge %}
+
+{% block header_actions %}
+<a class="btn btn-primary" href="/pipelines/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New pipeline</a>
+{% endblock %}
+
+{% block body %}
+<div class="table-responsive">
+{% call gth_table(["Pipeline", "Package", "Labels", "Test split"]) %}
+{% call(pipeline) gth_table_body(pipelines|list, empty_message="No pipelines are installed.", colspan=4) %}
+<tr>
+  <th scope="row"><a href="/pipelines/{{ pipeline.name }}">{{ pipeline.name }}</a>
+    <div class="small fw-normal text-body-secondary">{{ pipeline.summary }}</div></th>
+  <td class="text-nowrap">{{ pipeline.package }} {{ pipeline.version }}</td>
+  <td>{% for label in pipeline.labels %}{{ gth_badge(label) }} {% endfor %}</td>
+  <td>{% if pipeline.evaluation %}<a href="/pipelines/{{ pipeline.name }}/evaluation">Scored</a>{% else %}<span class="text-body-secondary">Not scored</span>{% endif %}</td>
+</tr>
+{% endcall %}
+{% endcall %}
+</div>
+{% endblock %}

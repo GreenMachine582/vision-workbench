@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "components/pipeline_tabs.html" import vw_pipeline_tabs %}
+{% set page_title = pipeline.name %}
+{% set page_subtitle = pipeline.summary ~ " " ~ pipeline.package ~ " " ~ pipeline.version %}
+{% block body %}
+{{ vw_pipeline_tabs("/pipelines/" ~ pipeline.name, tab) }}
+{% block tab %}{% endblock %}
+{% endblock %}
