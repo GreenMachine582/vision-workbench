@@ -2,13 +2,15 @@
 {% from "badge.html" import gth_badge %}
 
 {% macro vw_result_badge(result) -%}
-{%- if result.refusal %}{{ gth_badge("refused", tone="bad", icon="slash-circle") }}
+{%- if result is none %}{{ gth_badge("failed", tone="bad", icon="x-octagon") }}
+{%- elif result.refusal %}{{ gth_badge("refused", tone="bad", icon="slash-circle") }}
 {%- elif not result.observations %}{{ gth_badge("nothing seen", tone="neutral", icon="dash-circle") }}
 {%- elif result.observations|selectattr("label", "none")|selectattr("polygon")|list %}{{ gth_badge("abstained", tone="warn", icon="question-circle") }}
 {%- else %}{{ gth_badge("ok", tone="good", icon="check-circle") }}{% endif %}
 {%- endmacro %}
 
-{#- `results` maps frame ids to results; `url` gets the id appended. -#}
+{#- `results` maps frame ids to results, or to none for a frame that has none; `url` gets the id
+    appended. -#}
 {% macro vw_frame_list(results, current, url) %}
 <nav class="list-group" aria-label="Frames">
   {% for name, result in results.items() %}

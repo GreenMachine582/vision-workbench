@@ -115,6 +115,9 @@ may use, and refuses the rest. NumPy and OpenCV are listed function by function,
 file. It reads the source without running it, so the app can call it on Save and the worker again when it loads a
 pipeline. It catches mistakes and obvious misuse; it is not a sandbox, and container isolation is left for later.
 
+When loading, the worker refuses the files that are imported, not every file in the package. A wheel may also hold
+code that the pipeline never runs, such as the tic-tac-toe image generator.
+
 Rejected: allowing a library and banning only its file functions, because a new release would be allowed by default.
 
 ## Notes

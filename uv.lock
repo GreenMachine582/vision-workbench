@@ -979,6 +979,7 @@ dependencies = [
 app = [
     { name = "fastapi" },
     { name = "greentechhub-ui" },
+    { name = "pillow" },
     { name = "python-multipart" },
     { name = "uvicorn" },
 ]
@@ -1003,6 +1004,7 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'app'", specifier = ">=0.115" },
     { name = "greentechhub-ui", marker = "extra == 'app'", git = "https://github.com/GreenMachine582/greentechhub-ui.git?rev=v0.21.0" },
     { name = "numpy", specifier = ">=2" },
+    { name = "pillow", marker = "extra == 'app'", specifier = ">=11" },
     { name = "pillow", marker = "extra == 'images'", specifier = ">=11" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "python-multipart", marker = "extra == 'app'", specifier = ">=0.0.9" },

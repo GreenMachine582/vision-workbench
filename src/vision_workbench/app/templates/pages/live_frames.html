@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% set page_title = pipeline %}
+{% set page_subtitle = (run.info.package ~ " " ~ run.info.version ~ ", " if run.info else "") ~ folder|string %}
+{% from "components/frame_list.html" import vw_frame_list %}
+{% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
+
+{% block header_actions %}
+<form method="post" action="/pipelines/{{ pipeline|urlencode }}/reload">
+  <button class="btn btn-outline-secondary" title="Read the code and the folder again, and run every frame">
+    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reload</button>
+</form>
+{% endblock %}
+
+{% macro failure(title, error, traceback) %}
+<div class="alert alert-danger" role="alert">
+  <strong>{{ title }}</strong>
+  <div style="white-space: pre-wrap">{{ error }}</div>
+  {% if traceback %}<details class="mt-2"><summary>Traceback</summary><pre class="small mb-0">{{ traceback }}</pre></details>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro picture(frame, size) %}
+<image href="/frame-image?frame={{ frame|urlencode }}" x="-0.5" y="-0.5" width="{{ size[0] }}" height="{{ size[1] }}"/>
+{% endmacro %}
+
+{% block body %}
+{% if not run.info %}
+{{ failure("This pipeline didn't run.", run.error, run.traceback) }}
+{% else %}
+<div class="vw-workspace"{% if shown.result %} data-vw-viewer{% endif %}>
+  {{ vw_frame_list(results, current, "/pipelines/" ~ pipeline|urlencode ~ "/frames?frame=") }}
+  <section aria-label="Frame {{ current }}">
+    {% if shown.result %}
+      {% call vw_frame_view(shown.result, colors, shown.size[0], shown.size[1]) %}{{ picture(current, shown.size) }}{% endcall %}
+    {% else %}
+      {{ failure("No result for this frame.", shown.error, shown.traceback) }}
+      {% if shown.size %}
+      <div class="vw-stage">
+        <svg class="vw-frame" viewBox="-0.5 -0.5 {{ shown.size[0] }} {{ shown.size[1] }}" role="img" aria-label="Frame {{ current }}">{{ picture(current, shown.size) }}</svg>
+      </div>
+      {% endif %}
+    {% endif %}
+  </section>
+  {% if shown.result %}<section aria-label="Observations">{{ vw_observation_list(shown.result, colors) }}</section>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}<script src="/static/components/viewer.js"></script>{% endblock %}

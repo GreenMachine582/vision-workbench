@@ -25,7 +25,7 @@ class Box:
 
 
 def count_colors(pixels: NDArray[np.uint8]) -> int:
-    return len(np.unique(pixels.reshape(-1, 3), axis=0))
+    return len(_colors(pixels))
 
 
 def border_color(pixels: NDArray[np.uint8]) -> Color | None:
@@ -39,14 +39,23 @@ def border_color(pixels: NDArray[np.uint8]) -> Color | None:
 def find_boxes(pixels: NDArray[np.uint8], background: Color) -> list[Box]:
     """Every box of non-background colour, in reading order (top, then left)."""
     boxes: list[Box] = []
-    for color in np.unique(pixels.reshape(-1, 3), axis=0):
-        if _color(color) == background:
+    for color in _colors(pixels):
+        if color == background:
             continue
-        mask: NDArray[np.bool_] = (pixels == color).all(axis=2)
+        mask: NDArray[np.bool_] = (pixels != color).sum(axis=2) == 0
         for top, left, bottom, right in _cut(mask, 0, 0):
             filled = int(mask[top:bottom, left:right].sum())
-            boxes.append(Box(_color(color), top, left, bottom, right, filled))
+            boxes.append(Box(color, top, left, bottom, right, filled))
     return sorted(boxes, key=lambda box: (box.top, box.left))
+
+
+def _colors(pixels: NDArray[np.uint8]) -> list[Color]:
+    """Each colour in the image once, in order of red, then green, then blue."""
+    flat = pixels.reshape(-1, 3)
+    codes = flat[:, 0].astype(int) * 65536 + flat[:, 1].astype(int) * 256 + flat[:, 2]
+    codes = codes[np.argsort(codes)]
+    once = np.concatenate([codes[:1], codes[1:][np.diff(codes) != 0]])
+    return [(int(c) // 65536, int(c) // 256 % 256, int(c) % 256) for c in once]
 
 
 def _cut(mask: NDArray[np.bool_], top: int, left: int) -> list[tuple[int, int, int, int]]:
@@ -69,8 +78,12 @@ def _cut(mask: NDArray[np.bool_], top: int, left: int) -> list[tuple[int, int, i
 def _runs(present: NDArray[np.bool_]) -> list[tuple[int, int]]:
     """The [start, stop) ranges of consecutive True values."""
     indices = np.flatnonzero(present)
-    groups = np.split(indices, np.flatnonzero(np.diff(indices) > 1) + 1)
-    return [(int(g[0]), int(g[-1]) + 1) for g in groups if g.size]
+    if not indices.size:
+        return []
+    gaps = np.flatnonzero(np.diff(indices) > 1)
+    starts = np.concatenate([indices[:1], indices[gaps + 1]])
+    stops = np.concatenate([indices[gaps], indices[-1:]])
+    return [(int(start), int(stop) + 1) for start, stop in zip(starts, stops, strict=True)]
 
 
 def _color(values: NDArray[np.uint8]) -> Color:

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set page_title = "Pipelines" %}
+{% set page_subtitle = "Each installed pipeline, run over the images in " ~ folder ~ "." %}
+{% from "table.html" import gth_table, gth_table_body %}
+
+{% block body %}
+<div class="table-responsive">
+{% call gth_table(["Pipeline", "Package"]) %}
+{% call(row) gth_table_body(pipelines, empty_message="No pipelines are installed.", colspan=2) %}
+<tr>
+  <th scope="row"><a href="/pipelines/{{ row[0]|urlencode }}">{{ row[0] }}</a></th>
+  <td>{% for dist in row[1] %}{{ dist.name }} {{ dist.version }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+</tr>
+{% endcall %}
+{% endcall %}
+</div>
+{% endblock %}
