@@ -11,6 +11,23 @@ work. They never hold application state. What observations mean over time is the
 Rejected: a stateless `process(frame)` function. It would force every pipeline to recalibrate on
 every frame or hide state in globals.
 
+## A worker process for each pipeline
+
+The app runs each pipeline in a process of its own, started with that pipeline project's interpreter. Code being
+tuned will crash and hang, and two projects may need dependencies that conflict. Reload means replacing the process.
+Frames and results cross a pipe: a JSON header, then the raw pixels.
+
+It protects the host from crashes and hangs. It is not a sandbox: the pipeline has all of the user's permissions.
+
+Rejected:
+
+- `importlib.reload`. It leaves old objects and extension modules in place.
+- `multiprocessing`. It runs the host's own environment, and passes pickles.
+- A local socket. It would be one more thing that other programs on the machine could reach.
+
+The cost: a reload imports everything again, and a session's state is lost. The worker writes no `.pyc` files,
+because an edit that keeps a file's size within the same second would leave a stale one in use.
+
 ## Wheels, not custom bundles
 
 A pipeline is a normal Python wheel that declares an entry point. Installing, versioning and

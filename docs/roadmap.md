@@ -47,25 +47,26 @@ here:
 **Exit test:** one command says how good a pipeline is on sessions it wasn't tuned on. Another fails
 when a change alters the results on saved frames.
 
-## Phase 4: Export
+## Phase 4: App
 
-A wheel can already be built by hand. Export adds the proof: which commit it came from, which models
-it uses and how it scored. It needs Phase 3, because there is nothing to prove without it.
-
-**Exit test:** one command builds a wheel from a pipeline that passes, and refuses one that doesn't.
-The wheel's facts can be read without running its code.
-
-## Phase 5: App
-
-The app makes tuning faster, but it does nothing the commands can't do. It comes after them so that
-it stays a view on top of them. Pipelines run in a separate process, because code being tuned will
-crash and hang.
+The app makes tuning faster. It comes after the commands so that running and scoring a pipeline stay
+a view on top of them, and before export because a pipeline is tuned on real images before it is worth
+packaging. The app is also where real images are labelled, by correcting a pipeline's results.
+Pipelines run in a separate process, because code being tuned will crash and hang.
 
 The app has no login. It listens on 127.0.0.1 by default. A container has to listen on 0.0.0.0 to be
 reached at all, so there the host's side of the port is published on 127.0.0.1 only.
 
 **Exit test:** a pipeline can be tuned in the browser from frame to evaluation, and a crash or a
 hang in it leaves the app running.
+
+## Phase 5: Export
+
+A wheel can already be built by hand. Export adds the proof: which commit it came from, which models
+it uses and how it scored. It needs Phase 3, because there is nothing to prove without it.
+
+**Exit test:** one command builds a wheel from a pipeline that passes, and refuses one that doesn't.
+The wheel's facts can be read without running its code.
 
 ## Phase 6: First real consumer
 

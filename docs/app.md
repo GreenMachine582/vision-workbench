@@ -73,7 +73,8 @@ keeps a crash or a hang from stopping the app, but it is **not a sandbox**. So t
   it was opened. Pipelines installed from anywhere else are read-only.
 - A Content-Security-Policy stops text that came from a pipeline running as script in the page, which could then save
   code.
-- Each pipeline runs in its own worker process, with a time limit. Until that exists, the app runs no edited code.
+- Each pipeline runs in its own [worker process](architecture.md#running-a-pipeline-in-a-worker), with a time limit.
+  The worker exists, and the app doesn't use it yet, so it runs no edited code.
 
 ## Components
 

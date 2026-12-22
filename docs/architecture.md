@@ -3,7 +3,7 @@
 # 🏗️ Architecture
 
 vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
-eight modules in one package.
+ten modules in one package.
 
 ## Modules
 
@@ -11,6 +11,9 @@ eight modules in one package.
   standard library, numpy and pydantic.
 - `vision_workbench.runtime`: finds, loads and checks pipelines. It may import only the standard
   library, pydantic and `vision_workbench.contracts`.
+- `vision_workbench.worker`: runs a pipeline [in its own process](#running-a-pipeline-in-a-worker). It and
+  `vision_workbench.worker_child`, which is that process, may import only the standard library, numpy, `contracts`,
+  `runtime` and each other.
 - `vision_workbench.dataset`: reads a [dataset's index](datasets.md) and checks its files. It may
   import only the standard library and pydantic.
 - `vision_workbench.expected`: recorded results, and how to compare them with new ones. It may
@@ -49,6 +52,39 @@ A pipeline depends on the package but should import only `contracts`. Importing 
 Errors are subclasses of `PipelineError`: unknown, duplicate, unsupported contract, invalid
 pipeline, invalid result. A duplicate name only fails when that name is loaded; other pipelines
 still load.
+
+## Running a pipeline in a worker
+
+A host that must outlive the pipeline, such as the app, runs it through a `Worker`: one process for one pipeline,
+holding one session. The `vision` commands don't use it; they load the pipeline directly.
+
+```python
+from pathlib import Path
+
+from vision_workbench.worker import Worker, WorkerError, project_python
+
+with Worker("my-pipeline", python=project_python(Path("my-project")), timeout=10) as worker:
+    try:
+        result = worker.process(frame)
+    except WorkerError as error:
+        print(error)  # the next call starts a new process
+    worker.reload()  # after editing the code
+```
+
+- **Its own environment.** `python` is the interpreter the pipeline is installed for. `project_python` gives the one
+  in a project's `.venv`, so two projects whose dependencies conflict can both be used. That environment needs a
+  vision-workbench with the same worker protocol as the host. Without `python`, the host's own environment is used.
+- **Failures.** `PipelineFailedError` (it raised, didn't load or returned an invalid result; `traceback` says where),
+  `WorkerCrashedError` (the process ended) and `WorkerTimeoutError`. Each stops the process, so what the session had
+  learned is lost, and the next call starts a new one.
+- **Time limits.** `timeout` covers one frame, and `start_timeout` covers importing and opening.
+- **Reload** replaces the process, so every module is imported again. The project must be installed as editable, as
+  `uv sync` does it, for edited source to be used. A change to its dependencies or entry points needs `uv sync` too.
+- **Output.** What the pipeline prints goes to the host's stderr. It gets no input.
+
+**A worker is not a sandbox.** The pipeline runs as you, with your files and your network. The worker only keeps a
+crash or a hang away from the host. It also stops only its own process: processes that the pipeline started may be
+left running, and so may a hung worker whose host is killed outright.
 
 ## Result statuses
 
