@@ -32,9 +32,7 @@ for (const form of document.querySelectorAll("[data-vw-editor]")) {
   });
 
   form.addEventListener("htmx:configRequest", (event) => {
-    if (!event.detail.elt.matches("[data-vw-save]")) return;
-    sent = source.value;
-    event.detail.headers["X-VW-Key"] = localStorage.getItem("vw-key") ?? "";
+    if (event.detail.elt.matches("[data-vw-save]")) sent = source.value;
   });
   // A refused save says why, so show it though its status isn't a success.
   form.addEventListener("htmx:beforeSwap", (event) => {

@@ -26,7 +26,7 @@ To edit the source of your own pipelines, name the folder that holds their proje
 uv run python -m vision_workbench.app --pipelines path/to/folder
 ```
 
-Then open the address it prints, which carries the key that saving needs.
+Then open the address it prints.
 
 To label the frames of a folder, add `--label`, and open the address it prints:
 
@@ -82,7 +82,7 @@ vision evaluate tictactoe-pieces my-frames/tictactoe-pieces.index.json report.js
 The index lists only the frames you have saved. A frame's session is its subfolder, or else the folder's name, and a
 new session goes in the split `test`. Edit the index to change a split.
 
-Saving writes only those files, and needs the key made at this start, as [saving code](#editing-code) does. It is
+Saving writes only those files, and has the same guards as [saving code](#editing-code). It is
 refused if the image or the label file changed on disk since the page was opened.
 
 ## The pipeline page
@@ -136,7 +136,7 @@ tool. `uv sync` in the app's environment removes the pipeline again; its page un
 button. That button only builds a project whose `pyproject.toml` is still the one the app wrote. To get rid of a
 pipeline, delete its folder and run `uv pip uninstall <name>`.
 
-Creating and installing need what saving needs: 127.0.0.1 and the key. A name that is in use, or already installed, is
+Creating and installing have the same guards as saving. A name that is in use, or already installed, is
 refused, and nothing that exists is overwritten. An empty folder is fine; the folder itself must exist.
 
 ## Editing code
@@ -150,9 +150,10 @@ line endings. A pipeline's page over real frames edits its project the same way.
 Save writes nothing unless all of this holds:
 
 - The app was started with a pipeline folder, and listens on 127.0.0.1.
-- The request carries the key made at this start. It is printed after the `#` of the address, which the browser keeps
-  to itself, and the page remembers it for that address. The checks on other sites don't stop other programs or users
-  on the same machine. They can still read the source.
+- The request comes from one of the app's own pages. It carries a key that the page asks the app for just before
+  saving, so a page left open across a restart still works. Another website can't read that key or send it, and the
+  app refuses requests that name another host. **Any other program or user on the same computer can get the key**, and
+  so can save code, which then runs as you. Don't use `--pipelines` on a computer you share.
 - The file is one the page lists: a `.py` file at the top of a package, still inside the folder after following
   links. Save never writes `pyproject.toml` or creates a file.
 - The file on disk is as it was when you opened it.
