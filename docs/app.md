@@ -86,11 +86,12 @@ refused if the image or the label file changed on disk since the page was opened
 
 With `--frames`, a pipeline has one page.
 
-- **Frames** on the left and **observations** on the right each fold away. **Focus frame** folds both.
-- **Zoom** with −, +, Fit, 100%, 200% or Ctrl and the mouse wheel, and drag the frame to move around it.
+- **Frames** on the left and **observations** on the right each fold away. **Focus frame** folds both, and **Show panels** brings them back.
+- **Zoom** with the mouse wheel, or −, +, Fit, 100% and 200%, and drag the frame to move around it.
 - **Previous**, **Next** and the list change the frame without reloading the page, so unsaved code stays.
 - **Code and settings** below folds away. **Code** edits the pipeline's project, when the app was also started with
-  `--pipelines` and that folder holds it. A save runs the frames again.
+  `--pipelines` and that folder holds it. It lists the module the pipeline is loaded from and the files that imports.
+  The top bar's **Code** page has every file. A save runs the frames again.
 - **Config** shows each setting of the pipeline's config model, with what its docstring says (the model needs
   `use_attribute_docstrings=True`). **Apply** runs the frames with those values until the app stops. Nothing is written.
 

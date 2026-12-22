@@ -45,6 +45,7 @@
       frame.style.width = to === "fit" ? "" : `${frame.dataset.width * to}px`;
       frame.style.maxWidth = to === "fit" ? "" : "none";
       frame.style.maxHeight = to === "fit" ? "" : "none";
+      frame.style.height = to === "fit" ? "" : "auto";
       for (const button of viewer.querySelectorAll("[data-vw-zoom]")) {
         const on = button.dataset.vwZoom === String(to);
         button.classList.toggle("active", on);
@@ -74,7 +75,7 @@
     }
     zoom(view.zoom);
 
-    // Drag moves a zoomed frame about. The wheel zooms with Ctrl held, and otherwise scrolls.
+    // Drag moves a zoomed frame about, and the wheel zooms it.
     let dragged = false;
     if (stage && frame) {
       let from = null;
@@ -95,20 +96,35 @@
       for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, () => (from = null));
       stage.addEventListener("dragstart", (event) => event.preventDefault());
       stage.addEventListener("wheel", (event) => {
-        if (!event.ctrlKey) return;
-        event.preventDefault();
+        event.preventDefault(); // neither the page nor the stage scrolls
+        if (!event.deltaY) return;
         const box = stage.getBoundingClientRect();
-        step(event.deltaY < 0 ? 1.25 : 0.8, event.clientX - box.left, event.clientY - box.top);
+        // A wheel's notch is about 100. A touch pad sends many small ones.
+        const notches = Math.max(-1, Math.min(1, event.deltaY / (event.deltaMode ? 3 : 100)));
+        step(1.25 ** -notches, event.clientX - box.left, event.clientY - box.top);
       }, { passive: false });
     }
 
     function panels() {
       for (const side of viewer.querySelectorAll("[data-vw-side]")) {
         const name = side.dataset.vwSide;
-        viewer.classList.toggle(`vw-no-${name}`, shut.has(name));
-        side.querySelector("[data-vw-toggle]").setAttribute("aria-expanded", String(!shut.has(name)));
+        const hidden = shut.has(name);
+        viewer.classList.toggle(`vw-no-${name}`, hidden);
+        const button = side.querySelector("[data-vw-toggle]");
+        const says = `${hidden ? "Show" : "Hide"} ${button.dataset.vwName}`;
+        button.setAttribute("aria-expanded", String(!hidden));
+        button.setAttribute("aria-label", says);
+        button.title = says;
+        // The chevron points where the panel will go.
+        const towards = button.dataset.vwTowards;
+        const way = hidden ? { left: "right", right: "left" }[towards] : towards;
+        button.querySelector("i").className = `bi bi-chevron-double-${way}`;
       }
-      if (focus) focus.setAttribute("aria-pressed", String(shut.size === 2));
+      if (focus) {
+        const focused = shut.size === 2;
+        focus.textContent = focused ? "Show panels" : "Focus frame";
+        focus.title = focused ? "Bring both side panels back" : "Hide both side panels";
+      }
       localStorage.setItem("vw-shut", JSON.stringify([...shut]));
     }
     panels();
