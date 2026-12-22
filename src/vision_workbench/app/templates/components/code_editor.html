@@ -13,15 +13,15 @@
     <span class="text-body-secondary small me-auto" data-vw-dirty hidden>Unsaved changes</span>
     <button type="submit" class="btn btn-sm btn-outline-secondary ms-auto">Check code</button>
     <button type="button" class="btn btn-sm btn-primary"
-            {% if save_url %}hx-post="{{ save_url }}" hx-target="[data-vw-result]" data-vw-save{% else %}disabled{% endif %}>Save</button>
+            {% if save_url %}hx-post="{{ save_url }}" hx-target="next [data-vw-result]" data-vw-save{% else %}disabled{% endif %}>Save</button>
   </div>
   <div class="vw-editor">
     <pre class="vw-gutter" aria-hidden="true" data-vw-gutter></pre>
     <textarea name="source" class="vw-source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" rows="24"
-              aria-label="Source of {{ filename }}" aria-describedby="vw-editor-help">
+              aria-label="Source of {{ filename }}" aria-describedby="vw-help-{{ filename }}">
 {{ source }}</textarea>
   </div>
-  <p class="form-text" id="vw-editor-help">Tab indents. Press Escape, then Tab, to leave the editor.{% if blocked %} {{ blocked }}{% endif %}</p>
+  <p class="form-text" id="vw-help-{{ filename }}">Tab indents. Press Escape, then Tab, to leave the editor.{% if blocked %} {{ blocked }}{% endif %}</p>
   <div data-vw-result role="status"></div>
 </form>
 {% endmacro %}

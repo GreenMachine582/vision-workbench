@@ -27,7 +27,9 @@ class BoxData(BaseModel):
 
 
 class BoxConfig(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    """Which filled areas count as boxes."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", use_attribute_docstrings=True)
 
     min_area: int = Field(default=16, ge=1)
     """Boxes with fewer filled pixels than this are ignored."""

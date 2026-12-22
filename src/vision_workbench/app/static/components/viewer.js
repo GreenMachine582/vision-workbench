@@ -1,56 +1,150 @@
-// The frame viewer: overlay, zoom, and one selected observation shared by the drawing and the list.
-for (const viewer of document.querySelectorAll("[data-vw-viewer]")) {
-  const frame = viewer.querySelector(".vw-frame");
-  const shapes = viewer.querySelector("[data-vw-shapes]");
-  const overlay = viewer.querySelector("[data-vw-overlay]");
-  const opacity = viewer.querySelector("[data-vw-opacity]");
-  const items = [...viewer.querySelectorAll("button[data-vw-key]")];
-  let selected = null;
+// The frame viewer: overlay, zoom, drag, the side panels, and one selected observation shared by
+// the drawing and the list. A page may swap a viewer for another, so what the person chose is kept
+// here rather than in the elements.
+(() => {
+  const view = { zoom: "fit", overlay: true, opacity: 100 };
+  const shut = new Set(JSON.parse(localStorage.getItem("vw-shut") ?? "[]"));
 
-  function select(key) {
-    selected = key === selected ? null : key;
-    for (const item of items) item.setAttribute("aria-pressed", String(item.dataset.vwKey === selected));
-    for (const shape of shapes.children) shape.classList.toggle("vw-selected", shape.dataset.vwKey === selected);
-    for (const data of viewer.querySelectorAll("[data-vw-data]")) data.hidden = data.dataset.vwData !== selected;
-    items.find((item) => item.dataset.vwKey === selected)?.scrollIntoView({ block: "nearest" });
-  }
+  function start(viewer) {
+    viewer.dataset.vwReady = "";
+    const stage = viewer.querySelector(".vw-stage");
+    const frame = viewer.querySelector(".vw-frame");
+    const shapes = viewer.querySelector("[data-vw-shapes]");
+    const overlay = viewer.querySelector("[data-vw-overlay]");
+    const opacity = viewer.querySelector("[data-vw-opacity]");
+    const items = [...viewer.querySelectorAll("button[data-vw-key]")];
+    const focus = viewer.querySelector("[data-vw-focus]");
+    let selected = null;
 
-  const draw = () => {
-    shapes.style.display = overlay.checked ? "" : "none";
-    shapes.style.opacity = opacity.value / 100;
-  };
-  overlay.addEventListener("change", draw);
-  opacity.addEventListener("input", draw);
-  draw(); // the browser may restore the controls after a back navigation
+    function select(key) {
+      selected = key === selected ? null : key;
+      for (const item of items) item.setAttribute("aria-pressed", String(item.dataset.vwKey === selected));
+      for (const shape of shapes.children) shape.classList.toggle("vw-selected", shape.dataset.vwKey === selected);
+      for (const data of viewer.querySelectorAll("[data-vw-data]")) data.hidden = data.dataset.vwData !== selected;
+      items.find((item) => item.dataset.vwKey === selected)?.scrollIntoView({ block: "nearest" });
+    }
 
-  for (const button of viewer.querySelectorAll("[data-vw-zoom]")) {
-    button.addEventListener("click", () => {
-      const zoom = button.dataset.vwZoom;
-      frame.style.width = zoom === "fit" ? "" : `${frame.dataset.width * zoom}px`;
-      frame.style.maxHeight = zoom === "fit" ? "" : "none";
-      for (const other of viewer.querySelectorAll("[data-vw-zoom]")) {
-        other.classList.toggle("active", other === button);
-        other.setAttribute("aria-pressed", String(other === button));
+    if (overlay) {
+      overlay.checked = view.overlay;
+      opacity.value = view.opacity;
+      const draw = () => {
+        view.overlay = overlay.checked;
+        view.opacity = opacity.value;
+        shapes.style.display = overlay.checked ? "" : "none";
+        shapes.style.opacity = opacity.value / 100;
+      };
+      overlay.addEventListener("change", draw);
+      opacity.addEventListener("input", draw);
+      draw();
+    }
+
+    // Zoom is "fit" or a multiple of the image's own size.
+    function zoom(to) {
+      view.zoom = to;
+      if (!frame) return;
+      frame.style.width = to === "fit" ? "" : `${frame.dataset.width * to}px`;
+      frame.style.maxWidth = to === "fit" ? "" : "none";
+      frame.style.maxHeight = to === "fit" ? "" : "none";
+      for (const button of viewer.querySelectorAll("[data-vw-zoom]")) {
+        const on = button.dataset.vwZoom === String(to);
+        button.classList.toggle("active", on);
+        button.setAttribute("aria-pressed", String(on));
+      }
+    }
+    // Zoom by a factor, keeping what is under (x, y) of the stage where it is.
+    function step(factor, x = stage.clientWidth / 2, y = stage.clientHeight / 2) {
+      const before = frame.getBoundingClientRect();
+      const box = stage.getBoundingClientRect();
+      const shown = view.zoom === "fit"
+        ? Math.min(before.width / frame.viewBox.baseVal.width, before.height / frame.viewBox.baseVal.height)
+        : Number(view.zoom);
+      const next = Math.min(16, Math.max(0.1, shown * factor));
+      const across = (box.left + x - before.left) / before.width;
+      const down = (box.top + y - before.top) / before.height;
+      zoom(next);
+      const after = frame.getBoundingClientRect();
+      stage.scrollLeft += after.left + across * after.width - box.left - x;
+      stage.scrollTop += after.top + down * after.height - box.top - y;
+    }
+    for (const button of viewer.querySelectorAll("[data-vw-zoom]")) {
+      button.addEventListener("click", () => zoom(button.dataset.vwZoom === "fit" ? "fit" : Number(button.dataset.vwZoom)));
+    }
+    for (const button of viewer.querySelectorAll("[data-vw-step]")) {
+      button.addEventListener("click", () => step(Number(button.dataset.vwStep)));
+    }
+    zoom(view.zoom);
+
+    // Drag moves a zoomed frame about. The wheel zooms with Ctrl held, and otherwise scrolls.
+    let dragged = false;
+    if (stage && frame) {
+      let from = null;
+      stage.addEventListener("pointerdown", (event) => {
+        dragged = false;
+        if (event.button === 0) from = { x: event.clientX, y: event.clientY };
+      });
+      stage.addEventListener("pointermove", (event) => {
+        if (!from) return;
+        const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
+        if (!dragged && Math.hypot(dx, dy) < 4) return; // still a click
+        if (!dragged) stage.setPointerCapture(event.pointerId);
+        dragged = true;
+        stage.scrollLeft -= dx;
+        stage.scrollTop -= dy;
+        from = { x: event.clientX, y: event.clientY };
+      });
+      for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, () => (from = null));
+      stage.addEventListener("dragstart", (event) => event.preventDefault());
+      stage.addEventListener("wheel", (event) => {
+        if (!event.ctrlKey) return;
+        event.preventDefault();
+        const box = stage.getBoundingClientRect();
+        step(event.deltaY < 0 ? 1.25 : 0.8, event.clientX - box.left, event.clientY - box.top);
+      }, { passive: false });
+    }
+
+    function panels() {
+      for (const side of viewer.querySelectorAll("[data-vw-side]")) {
+        const name = side.dataset.vwSide;
+        viewer.classList.toggle(`vw-no-${name}`, shut.has(name));
+        side.querySelector("[data-vw-toggle]").setAttribute("aria-expanded", String(!shut.has(name)));
+      }
+      if (focus) focus.setAttribute("aria-pressed", String(shut.size === 2));
+      localStorage.setItem("vw-shut", JSON.stringify([...shut]));
+    }
+    panels();
+
+    viewer.addEventListener("click", (event) => {
+      const toggle = event.target.closest("[data-vw-toggle]");
+      if (toggle) {
+        const name = toggle.dataset.vwToggle;
+        if (!shut.delete(name)) shut.add(name);
+        panels();
+      }
+      if (event.target.closest("[data-vw-focus]")) {
+        if (shut.size === 2) shut.clear();
+        else shut.add("left").add("right");
+        panels();
+      }
+      const target = event.target.closest("[data-vw-key]");
+      if (target && !dragged) select(target.dataset.vwKey);
+    });
+
+    // Up and down move through the list, Escape clears the selection.
+    viewer.addEventListener("keydown", (event) => {
+      const at = items.indexOf(document.activeElement);
+      const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (move && at >= 0) {
+        event.preventDefault();
+        const next = items[(at + move + items.length) % items.length];
+        next.focus();
+        if (next.dataset.vwKey !== selected) select(next.dataset.vwKey);
+      } else if (event.key === "Escape" && selected !== null) {
+        select(selected);
       }
     });
   }
 
-  viewer.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-vw-key]");
-    if (target) select(target.dataset.vwKey);
-  });
-
-  // Up and down move through the list, Escape clears the selection.
-  viewer.addEventListener("keydown", (event) => {
-    const at = items.indexOf(document.activeElement);
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step && at >= 0) {
-      event.preventDefault();
-      const next = items[(at + step + items.length) % items.length];
-      next.focus();
-      if (next.dataset.vwKey !== selected) select(next.dataset.vwKey);
-    } else if (event.key === "Escape" && selected !== null) {
-      select(selected);
-    }
-  });
-}
+  const find = () => document.querySelectorAll("[data-vw-viewer]:not([data-vw-ready])").forEach(start);
+  document.addEventListener("htmx:afterSettle", find);
+  find();
+})();

@@ -1,14 +1,10 @@
 {% extends "base.html" %}
 {% set page_title = pipeline %}
 {% set page_subtitle = (run.info.package ~ " " ~ run.info.version ~ ", " if run.info else "") ~ folder|string %}
-{% from "components/frame_list.html" import vw_frame_list %}
+{% from "components/frame_list.html" import vw_frame_list, vw_swap %}
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
 {% block header_actions %}
-{% if labelling and run.frames %}
-<a class="btn btn-primary" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ current|urlencode }}">
-  <i class="bi bi-tags" aria-hidden="true"></i> Label this frame</a>
-{% endif %}
 <form method="post" action="/pipelines/{{ pipeline|urlencode }}/reload">
   <button class="btn btn-outline-secondary" title="Read the code and the folder again, and run every frame">
     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reload</button>
@@ -28,26 +24,48 @@
 {% endmacro %}
 
 {% block body %}
+{#- Picking a frame replaces #vw-view alone, so that unsaved code below stays. #}
+<div id="vw-view">
 {% if not run.info %}
 {{ failure("This pipeline didn't run.", run.error, run.traceback) }}
-{% else %}
-<div class="vw-workspace"{% if shown.result %} data-vw-viewer{% endif %}>
-  {{ vw_frame_list(results, current, "/pipelines/" ~ pipeline|urlencode ~ "/frames?frame=") }}
+{% elif run.frames %}
+{% set base = "/pipelines/" ~ (pipeline|urlencode) ~ "/frames?frame=" %}
+<div class="vw-workspace vw-panels" data-vw-viewer data-vw-url="{{ base }}{{ current|urlencode }}">
+  <div class="vw-side" data-vw-side="left">
+    <button type="button" class="btn btn-sm btn-outline-secondary vw-toggle" data-vw-toggle="left" aria-expanded="true"><i class="bi bi-layout-sidebar" aria-hidden="true"></i> <span>Frames</span></button>
+    <div class="vw-side-body">{{ vw_frame_list(results, current, base, swap="vw-view") }}</div>
+  </div>
   <section aria-label="Frame {{ current }}">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <a class="btn btn-sm btn-outline-secondary" rel="prev" href="{{ base }}{{ previous|urlencode }}" {{ vw_swap(base ~ (previous|urlencode), "vw-view") }}>Previous</a>
+      <a class="btn btn-sm btn-outline-secondary" rel="next" href="{{ base }}{{ next|urlencode }}" {{ vw_swap(base ~ (next|urlencode), "vw-view") }}>Next</a>
+      <strong>{{ current }}</strong><span class="text-body-secondary me-auto">{{ position }}</span>
+      {% if labelling %}
+      <a class="btn btn-sm btn-primary" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ current|urlencode }}"><i class="bi bi-tags" aria-hidden="true"></i> Label this frame</a>
+      {% endif %}
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-focus aria-pressed="false">Focus frame</button>
+    </div>
     {% if shown.result %}
       {% call vw_frame_view(shown.result, colors, shown.size[0], shown.size[1]) %}{{ picture(current, shown.size) }}{% endcall %}
     {% else %}
       {{ failure("No result for this frame.", shown.error, shown.traceback) }}
       {% if shown.size %}
       <div class="vw-stage">
-        <svg class="vw-frame" viewBox="-0.5 -0.5 {{ shown.size[0] }} {{ shown.size[1] }}" role="img" aria-label="Frame {{ current }}">{{ picture(current, shown.size) }}</svg>
+        <svg class="vw-frame" viewBox="-0.5 -0.5 {{ shown.size[0] }} {{ shown.size[1] }}" data-width="{{ shown.size[0] }}" role="img" aria-label="Frame {{ current }}">{{ picture(current, shown.size) }}</svg>
       </div>
       {% endif %}
     {% endif %}
   </section>
-  {% if shown.result %}<section aria-label="Observations">{{ vw_observation_list(shown.result, colors) }}</section>{% endif %}
+  <div class="vw-side" data-vw-side="right">
+    <button type="button" class="btn btn-sm btn-outline-secondary vw-toggle" data-vw-toggle="right" aria-expanded="true"><i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i> <span>Observations</span></button>
+    <div class="vw-side-body">{% if shown.result %}{{ vw_observation_list(shown.result, colors) }}{% endif %}</div>
+  </div>
 </div>
 {% endif %}
+</div>
+{% if run.info %}{% include "components/workspace_panel.html" %}{% endif %}
 {% endblock %}
 
-{% block extra_js %}<script src="/static/components/viewer.js"></script>{% endblock %}
+{% block extra_js %}<script src="/static/components/viewer.js"></script>
+<script src="/static/components/editor.js"></script>
+<script src="/static/components/panel.js"></script>{% endblock %}

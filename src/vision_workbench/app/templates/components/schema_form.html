@@ -6,26 +6,45 @@
 {% from "chips.html" import gth_switch %}
 {% from "toast.html" import gth_alert %}
 
-{% macro vw_schema_form(fields, action, errors, saved=none) %}
+{#- With `live`, applying runs the pipeline with the settings: `applied` says it just did, and
+    Reset posts `reset`. -#}
+{% macro vw_schema_form(fields, action, errors, saved=none, live=false, applied=false) %}
 <form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" novalidate>
   {% if errors %}{{ gth_alert(errors.get("") or "Fix the settings marked below.", kind="danger") }}{% endif %}
   {% for field in fields %}
   {% set problems = [errors[field.name]] if field.name in errors else none %}
+  {% set help = field.help %}
+  {% if live %}
+  {% set limits = [] %}
+  {% if field.minimum is not none %}{% set _ = limits.append("at least " ~ field.minimum) %}{% endif %}
+  {% if field.maximum is not none %}{% set _ = limits.append("at most " ~ field.maximum) %}{% endif %}
+  {% set _ = limits.append("default " ~ (field.default|tojson)) %}
+  {% set help = (field.help ~ " " if field.help else "") ~ "(" ~ limits|join(", ") ~ ")" %}
+  {% endif %}
   {% if field.control == "switch" %}
-  {{ gth_switch(field.name, field.label, checked=field.value, help_text=field.help, errors=problems) }}
+  {{ gth_switch(field.name, field.label, checked=field.value, help_text=help, errors=problems) }}
   {% elif field.control == "select" %}
-  {{ gth_select(field.name, field.label, field.options, value=field.value, errors=problems, help_text=field.help) }}
+  {{ gth_select(field.name, field.label, field.options, value=field.value, errors=problems, help_text=help) }}
   {% else %}
   {{ gth_form_field(field.name, field.label, value=field.value, type="number" if field.control == "number" else "text",
-      step=field.step, min=field.minimum, max=field.maximum, errors=problems, help_text=field.help) }}
+      step=field.step, min=field.minimum, max=field.maximum, errors=problems, help_text=help) }}
   {% endif %}
   {% else %}
   <p class="text-body-secondary">This pipeline has no settings.</p>
   {% endfor %}
   <div class="d-flex gap-2">
     <button type="submit" class="btn btn-primary">Apply</button>
+    {% if live %}
+    <button type="button" class="btn btn-outline-secondary" hx-post="{{ action }}" hx-vals='{"reset": "1"}' hx-target="closest form">Reset to defaults</button>
+    {% else %}
     <a class="btn btn-outline-secondary" href="{{ action }}">Reset to defaults</a>
+    {% endif %}
   </div>
+  {% if applied %}
+  <div class="mt-3" role="status" data-vw-rerun>
+    {{ gth_alert("Applied, and the frames were run again.", kind="success") }}
+  </div>
+  {% endif %}
   {% if saved is not none %}
   <div class="mt-3" role="status">
     {{ gth_alert("Accepted. The real screen would run the current frame again.", kind="success") }}
