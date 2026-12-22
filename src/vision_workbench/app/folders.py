@@ -5,7 +5,8 @@ that they outlast a restart. A pipeline without one runs on its own package's `e
 folder, if it ships one, and otherwise on nothing: never on another's images. `shared` is then only
 offered as a choice.
 
-Without `saved` nothing can be chosen, and every pipeline runs on `shared`.
+Without `saved` nothing can be chosen, and every pipeline runs on `shared`, or without that on its
+own `example_frames`.
 """
 
 import json
@@ -68,7 +69,7 @@ class Folders:
     def of(self, pipeline: str) -> Path | None:
         """The folder this pipeline runs on, or None if it has none yet."""
         if self.saved is None:
-            return self.shared
+            return self.shared or example_of(pipeline)
         found = self._read().get(pipeline)
         return Path(found) if found else example_of(pipeline)
 

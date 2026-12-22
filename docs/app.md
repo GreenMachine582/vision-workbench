@@ -17,7 +17,8 @@ uv run python -m vision_workbench.app --frames my-frames
 ```
 
 Then open the address it prints, and [give each pipeline its folder](#your-frames). `--port` picks another port. With
-no options at all, you get the preview with made-up data.
+no options at all, you get the preview with made-up data. `--installed` runs the installed pipelines
+though no folder is given.
 Outside a clone, install `vision-workbench[app]` next to your pipelines.
 
 To edit the source of your own pipelines, name the folder that holds their projects:
@@ -41,6 +42,34 @@ another host, and requests that other sites make your browser send. Neither chec
 address you listen on, so only use `--host` behind something that limits who can. It can't be combined with `--pipelines`
 or `--label`.
 
+## Run it in a container
+
+The image for this has the app and the example pipelines, which run on their own images. From a clone of this repo:
+
+```sh
+docker build --target app -t vision-workbench-app .
+docker run --rm -p 127.0.0.1:8790:8790 vision-workbench-app
+```
+
+Then open `http://127.0.0.1:8790/pipelines`. To run every pipeline on your own images instead, mount their folder
+read-only and name it:
+
+```sh
+docker run --rm -p 127.0.0.1:8790:8790 -v "${PWD}/my-frames:/frames:ro" vision-workbench-app --frames /frames
+```
+
+For another port, change both numbers and tell the app: `-p 127.0.0.1:9000:9000 vision-workbench-app --port 9000`.
+
+**Always start the published port with `127.0.0.1:`.** The app has no login. Inside the container it has to listen on
+`0.0.0.0` to be reached at all, so what limits who can use it is how the port is published. `-p 8790:8790` would offer
+it to your whole network. Other containers on the same Docker network can reach it however it is published.
+
+**In a container you can look, but not save.** `--label` and `--pipelines` are refused, and no image folder can be
+chosen, because each needs the app to listen on 127.0.0.1. So labelling, editing code, new pipelines and saved
+folder choices need [the app run directly](#run-it). Evaluation reads any reviewed labels in the folder you mount, and
+settings applied on a pipeline's page last until the container stops. To use your own pipeline, install it in an image
+built `FROM vision-workbench-app`, as [the standalone guide](standalone.md#use-a-container) does for `vision`.
+
 ## Your frames
 
 **Each pipeline has its own folder of images.** On a pipeline's page, paste the folder's full path and choose **Use
@@ -56,7 +85,8 @@ example images** goes back. Any pipeline can ship such a folder. Labels you save
   home folder.
 - `--frames` only offers a folder: the form starts with it filled in, and nothing runs on it until you choose it.
 - Choosing a folder has the same guards as [saving code](#editing-code), because it says which files the app reads
-  and shows. With `--host` set to another address nothing can be chosen, and every pipeline runs on `--frames`.
+  and shows. With `--host` set to another address nothing can be chosen, and every pipeline runs on `--frames`, or
+  without it on its example images.
 
 The list shows each installed pipeline and its folder. Opening one runs it over every image in the folder and its
 subfolders, in the same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's default config. Frames are
