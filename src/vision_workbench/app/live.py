@@ -21,7 +21,7 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from vision_workbench.app import forms
-from vision_workbench.app.workspace import Workspace, used_by
+from vision_workbench.app.workspace import Workspace, used_by, worth_showing
 from vision_workbench.colors import label_colors
 from vision_workbench.contracts import Frame, Result
 from vision_workbench.images import ImageError, find_images, read_image
@@ -195,7 +195,7 @@ def add_pages(
         files = workspace.projects()[project]
         module = discover()[name][0].value.partition(":")[0]
         # A module that isn't listed, as in a subpackage, leaves no way to tell: show them all.
-        used = used_by(files, module) or list(files)
+        used = worth_showing(used_by(files, module) or files, files)
         sources = [(file, workspace.read(files[file])) for file in used]
         return {"project": project, "sources": sources}
 

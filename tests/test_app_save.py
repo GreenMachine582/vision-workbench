@@ -163,6 +163,24 @@ def test_source_is_shown_as_text(client: TestClient, folder: Path) -> None:
     assert "<script>alert(1)" not in client.get("/code/demo?file=demo/board.py").text
 
 
+def test_an_init_with_nothing_to_edit_is_not_listed(client: TestClient, folder: Path) -> None:
+    init = board(folder).parent / "__init__.py"
+    init.write_bytes(b'"""The demo pipeline."""\n# nothing else\n')
+    page = client.get("/code/demo").text
+    assert "__init__.py" not in page
+    assert "board.py" in page
+    init.write_bytes(b"NAME = 1\n")
+    assert "__init__.py" in client.get("/code/demo").text
+
+
+def test_one_file_to_edit_is_shown_without_a_list(client: TestClient, folder: Path) -> None:
+    (board(folder).parent / "other.py").unlink()
+    (board(folder).parent / "__init__.py").write_bytes(b"")
+    page = client.get("/code/demo").text
+    assert "?file=" not in page
+    assert "x = LIMIT" in page
+
+
 def test_the_apps_pages_can_get_the_key(client: TestClient) -> None:
     reply = client.get("/key", headers={"Sec-Fetch-Site": "same-origin"})
     assert reply.text == KEY

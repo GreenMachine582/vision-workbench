@@ -2,7 +2,7 @@
     of the code. Behaviour is in static/components/editor.js. htmx posts the form to `check_url`, and the
     answer lands under it. Save posts it to `save_url` with `digest`, and is off without one, when
     `blocked` says why.
-    It does not highlight syntax. -#}
+    The script colours the source as Python behind the textarea. -#}
 {% macro vw_code_editor(filename, source, check_url, pipeline="", blocked=none, save_url=none, digest="") %}
 <form class="vw-editor-form" data-vw-editor hx-post="{{ check_url }}" hx-target="find [data-vw-result]" hx-swap="innerHTML">
   <input type="hidden" name="file" value="{{ filename }}">

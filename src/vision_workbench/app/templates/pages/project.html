@@ -12,7 +12,9 @@
 {% endif %}
 {% set options = [] %}
 {% for each in files %}{% set _ = options.append((each, each)) %}{% endfor %}
+{% if options|length > 1 %}
 {{ vw_filter_links(options, file, "/code/" ~ (project|urlencode) ~ "?file=", "Files") }}
+{% endif %}
 {% if source %}
 {% set base = "/code/" ~ (project|urlencode) %}
 {{ vw_code_editor(file, source.text, base ~ "/check", save_url=base ~ "/save", digest=source.digest) }}
