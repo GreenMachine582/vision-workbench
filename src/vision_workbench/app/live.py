@@ -21,7 +21,7 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from vision_workbench.app import forms
-from vision_workbench.app.folders import Folders
+from vision_workbench.app.folders import Folders, example_of
 from vision_workbench.app.workspace import Workspace, used_by, worth_showing
 from vision_workbench.colors import label_colors
 from vision_workbench.contracts import Frame, Result
@@ -222,7 +222,14 @@ def add_pages(
             for name, entries in discover().items()
         ]
         folders = {name: live.folders.of(name) for name, _ in found}
-        return page(request, "pages/live_pipelines.html", pipelines=found, folders=folders)
+        examples = {name: example_of(name) for name, _ in found}
+        return page(
+            request,
+            "pages/live_pipelines.html",
+            pipelines=found,
+            folders=folders,
+            examples=examples,
+        )
 
     @app.get("/pipelines/{name}")
     def pipeline_home(name: str) -> RedirectResponse:
@@ -240,6 +247,7 @@ def add_pages(
             "folder": folder,
             "choosing": live.folders.choosing,
             "suggested": live.folders.shared,
+            "example": example_of(name),
         }
         if run.info:
             context |= settings(name, run.info) | source(name, run.info)

@@ -13,6 +13,10 @@ dist/
 !.env.example
 .idea/
 
+# Labels made on the examples' images in the app
+examples/*/src/*/example_frames/*.index.json
+examples/*/src/*/example_frames/labels/
+
 # >>> repo-kit: local
 # Worktree-local links written by `rk wt start --link`
 .repo-kit.local.toml

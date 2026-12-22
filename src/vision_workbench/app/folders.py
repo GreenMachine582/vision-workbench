@@ -1,8 +1,9 @@
 """Which folder of images each pipeline runs on.
 
 With `saved`, a person chooses a folder for each pipeline, and the choices are kept in that file, so
-that they outlast a restart. A pipeline without one runs on nothing: never on another's images.
-`shared` is then only offered as a choice.
+that they outlast a restart. A pipeline without one runs on its own package's `example_frames`
+folder, if it ships one, and otherwise on nothing: never on another's images. `shared` is then only
+offered as a choice.
 
 Without `saved` nothing can be chosen, and every pipeline runs on `shared`.
 """
@@ -11,9 +12,14 @@ import json
 import tempfile
 import threading
 from contextlib import suppress
+from importlib.util import find_spec
 from pathlib import Path
 
 from vision_workbench.images import ImageError, find_images
+from vision_workbench.runtime import discover
+
+EXAMPLES = "example_frames"
+"""A folder of this name in a pipeline's package holds images to try it on."""
 
 
 def parse(text: str) -> Path:
@@ -33,6 +39,22 @@ def parse(text: str) -> Path:
     return folder
 
 
+def example_of(pipeline: str) -> Path | None:
+    """The images the pipeline's package ships, found without importing it."""
+    entries = discover().get(pipeline)
+    if not entries:
+        return None
+    try:
+        spec = find_spec(entries[0].value.partition(":")[0].split(".")[0])
+    except (ImportError, ValueError):
+        return None
+    for place in (spec and spec.submodule_search_locations) or ():
+        folder = Path(place) / EXAMPLES
+        if folder.is_dir():
+            return folder
+    return None
+
+
 class Folders:
     def __init__(self, saved: Path | None = None, shared: Path | None = None) -> None:
         self.saved = saved
@@ -48,7 +70,7 @@ class Folders:
         if self.saved is None:
             return self.shared
         found = self._read().get(pipeline)
-        return Path(found) if found else None
+        return Path(found) if found else example_of(pipeline)
 
     def choose(self, pipeline: str, folder: Path | None) -> None:
         """Keep `folder` as this pipeline's, or forget the one it had."""

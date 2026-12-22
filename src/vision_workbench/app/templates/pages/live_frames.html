@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set page_title = pipeline %}
-{% set page_subtitle = (run.info.package ~ " " ~ run.info.version ~ ", " if run.info else "") ~ (folder or "no image folder") %}
+{% set page_subtitle = ("Example pipeline: " if example else "") ~ (run.info.package ~ " " ~ run.info.version ~ ", " if run.info else "") ~ (folder or "no image folder") %}
 {% from "components/folder_picker.html" import vw_folder_picker %}
 {% from "components/frame_list.html" import vw_frame_list, vw_swap %}
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
@@ -35,7 +35,7 @@
 {% endmacro %}
 
 {% block body %}
-{% if choosing %}{{ vw_folder_picker(pipeline, folder, suggested) }}{% endif %}
+{% if choosing %}{{ vw_folder_picker(pipeline, folder, suggested, example) }}{% endif %}
 {#- Picking a frame replaces #vw-view alone, so that unsaved code below stays. #}
 <div id="vw-view">
 {% if not run.info %}
