@@ -244,3 +244,26 @@ def test_a_chosen_folder_wins_over_the_examples(client: TestClient, boards: Path
     assert "Use the example images" in page
     choose(client, BOARD, example_of("tictactoe-board"))
     assert "game-1.png" in client.get(f"{BOARD}/frames").text
+
+
+def test_browsing_lists_folders_and_never_files(client: TestClient, tmp_path: Path) -> None:
+    (tmp_path / "pictures").mkdir()
+    (tmp_path / ".secret").mkdir()
+    (tmp_path / "notes.txt").write_text("x", "utf-8")
+    key = {"X-VW-Key": KEY}
+
+    page = client.get("/folders", params={"path": str(tmp_path)}, headers=key).text
+
+    assert "pictures" in page and "notes.txt" not in page and ".secret" not in page
+    assert "1 hidden folder not shown" in page
+    shown = client.get("/folders", params={"path": str(tmp_path), "hidden": "1"}, headers=key)
+    assert ".secret" in shown.text
+    missing = client.get("/folders", params={"path": str(tmp_path / "nope")}, headers=key)
+    assert "No such folder" in missing.text
+
+
+def test_only_the_apps_own_pages_may_browse(client: TestClient, tmp_path: Path) -> None:
+    assert client.get("/folders").status_code == 403
+    assert client.get("/folders", headers={"X-VW-Key": "guess"}).status_code == 403
+    other = {"X-VW-Key": KEY, "host": "evil.example"}
+    assert client.get("/folders", headers=other).status_code == 403

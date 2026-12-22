@@ -43,8 +43,8 @@ or `--label`.
 
 ## Your frames
 
-**Each pipeline has its own folder of images.** On a pipeline's page, paste the folder's full path and choose **Use
-this folder** (in Explorer, **Copy as path** gives it). A new pipeline can be given its folder as you create it. A
+**Each pipeline has its own folder of images.** On a pipeline's page, choose **Browse…**, or paste the folder's full
+path (in Explorer, **Copy as path** gives it), then **Use this folder**. A new pipeline can be given its folder as you create it. A
 pipeline without one says so and runs on nothing.
 
 **The examples come with images**, and are marked **Example** in the
