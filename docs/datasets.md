@@ -3,7 +3,7 @@
 # 🗂️ Datasets
 
 A dataset is a folder of saved frames, their label files, and an index that lists them. It is what
-a pipeline will be tested and scored on. No `vision` command reads one yet.
+`vision test` checks a pipeline against, and what it will be scored on.
 
 ## The index
 
@@ -79,3 +79,40 @@ entries = [
 index = Index(version=1, entries=tuple(entries))
 Path("index.json").write_text(index.model_dump_json(indent=2) + "\n", encoding="utf-8")
 ```
+
+## Testing against saved results
+
+`vision test` tells you when a change to a pipeline changes what it says. It needs the `images`
+extra. Record the results once, then compare:
+
+```sh
+vision test flat-boxes frames/index.json frames/expected.json --record
+vision test flat-boxes frames/index.json frames/expected.json
+```
+
+A difference names the frame, the observation and what changed:
+
+```text
+monday/1.png: observation 'box-0': label was 'red', now 'blue'
+frames: 2, same: 1, different: 1
+```
+
+The expected results change only with `--record`. Record again after adding, removing or moving a
+frame: a test stops before comparing anything if the two files don't list the same frames in the
+same sessions.
+
+Frames are replayed in the order they were recorded in, with one pipeline session for each dataset
+session, so what a pipeline keeps between frames is the same both times. Use the same `--config` for
+both too.
+
+| Compared | Allowed to differ by |
+|---|---|
+| Status, refusal code, kind, label, observation keys, space names, text in `data` | Nothing |
+| `score` | `--score-tolerance`, 0.01 |
+| Polygon points, and where a space puts the image's corners | `--pixel-tolerance`, 1 pixel |
+| Numbers in `data` | `--data-tolerance`, 0.000001 |
+
+A refusal's `detail` is for people, so it isn't compared.
+
+Exit codes: 0, nothing differs, or the results were recorded; 1, a result differs or the pipeline
+failed; 2, nothing was compared.
