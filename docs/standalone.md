@@ -362,14 +362,26 @@ planes, such as a page or a board, each with a 3x3 matrix that maps its points t
 
 ## Use a container
 
-You need Docker, with Linux containers. No image is published yet, so build it from a clone. In the
-clone:
+You need Docker, with Linux containers. Build the image from a clone of this repo. In the clone:
 
 ```sh
 docker build -t vision-workbench .
 docker build -t flat-boxes examples/flat-boxes
 docker run --rm flat-boxes validate flat-boxes
 ```
+
+Each [release](https://github.com/GreenMachine582/vision-workbench/releases) also publishes the first
+of those images, for amd64 and arm64. If that page lists no release yet, there is nothing to pull.
+Otherwise, put a release's version in place of `VERSION`, without the `v`:
+
+```sh
+docker pull ghcr.io/greenmachine582/vision-workbench:VERSION
+docker tag ghcr.io/greenmachine582/vision-workbench:VERSION vision-workbench
+```
+
+The second line gives it the name that the Dockerfiles here build on. `latest` is the newest release
+that isn't a prerelease. If the pull is denied, the package hasn't been made public: build from a
+clone instead.
 
 The `vision-workbench` image holds the `vision` command and nothing to run it on. Each pipeline gets
 an image of its own on top, like the `brightness/Dockerfile` above. It installs as root, then goes

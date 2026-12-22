@@ -3,7 +3,6 @@
 
 Done when someone with only this repo can run a pipeline on a folder of images, and look at the results, without writing Python.
 
-- [ ] **(lead)** Publish the container image to GHCR on release
 - [ ] **(you)** Release Phase 1 and make the GHCR package public
 
 ## Phase 2: Generated tic-tac-toe

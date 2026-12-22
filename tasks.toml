@@ -107,6 +107,7 @@ phase = "p1-standalone"
 owner = "lead"
 size = "m"
 depends_on = ["docker-image"]
+status = "done"
 acceptance = [
   "Publishing a GitHub Release pushes an image for amd64 and arm64, tagged with the version",
   "The image is run on both platforms before it is pushed",
