@@ -26,3 +26,7 @@ uv run vision validate flat-boxes
 uv sync
 uv run pytest
 ```
+
+## Licence
+
+[MIT](LICENSE)
