@@ -1,25 +1,34 @@
-{#- The folder of images a pipeline runs on, and a form to choose it. Open until one is chosen.
+{#- Choosing the folder of images a pipeline runs on. The form is on the page until one is chosen,
+    then in a popup that a button with data-bs-target="#vw-folder" opens.
     A browser can't give a folder's full path, so it is typed or pasted. -#}
+{% from "modal.html" import gth_modal %}
+
+{#- `example` is the folder of images the pipeline ships with, offered when it isn't the one in use. -#}
+{% macro vw_folder_form(pipeline, folder, value, example=none) %}
+<div data-vw-key>
+  <form class="d-flex flex-wrap gap-2 align-items-center" hx-post="/pipelines/{{ pipeline|urlencode }}/folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
+    <input class="form-control w-auto flex-grow-1" name="folder" value="{{ value }}" aria-label="Full path of the image folder" placeholder="Paste the folder's full path" required>
+    <button type="submit" class="btn btn-primary">Use this folder</button>
+  </form>
+  {% if example and folder != example %}
+  <form class="mt-2" hx-post="/pipelines/{{ pipeline|urlencode }}/folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
+    <input type="hidden" name="folder" value="{{ example }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Use the example images</button>
+  </form>
+  {% endif %}
+  <div data-vw-key-result role="status" class="mt-2"></div>
+</div>
+{% endmacro %}
+
 {% macro vw_folder_picker(pipeline, folder, suggested=none, example=none) %}
-<div class="mb-3" data-vw-key>
-  {% if not folder %}
+{% if folder %}
+  {% call gth_modal("vw-folder", "Change image folder", size="lg") %}{{ vw_folder_form(pipeline, folder, folder, example) }}{% endcall %}
+{% else %}
+<div class="mb-3">
   <div class="alert alert-info mb-2" role="status">
     <strong>No image folder yet.</strong> This pipeline runs on nothing until you choose the folder of images it is for.
   </div>
-  {% endif %}
-  <details{% if not folder %} open{% endif %}>
-    <summary>{% if folder %}Images from <code>{{ folder }}</code>{% if folder == example %}, the example's own{% endif %}. Change folder{% else %}Choose its image folder{% endif %}</summary>
-    <form class="mt-2 d-flex flex-wrap gap-2 align-items-center" hx-post="/pipelines/{{ pipeline|urlencode }}/folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
-      <input class="form-control w-auto flex-grow-1" name="folder" value="{{ folder or suggested or '' }}" aria-label="Full path of the image folder" placeholder="Paste the folder's full path" required>
-      <button type="submit" class="btn btn-primary">Use this folder</button>
-    </form>
-    {% if example and folder != example %}
-    <form class="mt-2" hx-post="/pipelines/{{ pipeline|urlencode }}/folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
-      <input type="hidden" name="folder" value="{{ example }}">
-      <button type="submit" class="btn btn-sm btn-outline-secondary">Use the example images</button>
-    </form>
-    {% endif %}
-  </details>
-  <div data-vw-key-result role="status" class="mt-2"></div>
+  {{ vw_folder_form(pipeline, folder, suggested or '', example) }}
 </div>
+{% endif %}
 {% endmacro %}

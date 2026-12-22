@@ -6,6 +6,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from vision_workbench.app import forms, sample, sample_code, syntax
 from vision_workbench.app.server import create_app
+from vision_workbench.app.trail import trail
 
 BOARD = "/pipelines/tictactoe-board"
 PIECES = "/pipelines/tictactoe-pieces"
@@ -189,3 +190,13 @@ def test_the_check_reads_a_file_with_the_pipelines_others(client: TestClient) ->
     bad = client.post("/check", data=data | {"source": "x = 1\nimport os\n"})
     assert "line 2" in bad.text
     assert 'data-vw-line="2"' in bad.text
+
+
+def test_a_page_below_the_list_leads_back_to_its_parent() -> None:
+    assert [c["url"] for c in trail("/pipelines/tictactoe-board/label", "board 04.png")] == [
+        "/pipelines",
+        "/pipelines/tictactoe-board/frames?frame=board%2004.png",
+        "",
+    ]
+    assert [c["label"] for c in trail("/code/flat-boxes")] == ["Pipelines", "Code", "flat-boxes"]
+    assert trail("/pipelines") == []

@@ -9,7 +9,7 @@
   let drawnFor = null; // the frame view they were fetched for: picking a frame replaces it
   function draw() {
     const view = document.querySelector("[data-vw-url]");
-    if (!stages || !view || view === drawnFor || !panel.open || stages.closest("[data-vw-pane]").hidden) return;
+    if (!stages || !view || view === drawnFor || panel.classList.contains("vw-collapsed") || !stages.closest(".tab-pane").classList.contains("active")) return;
     drawnFor = view;
     const chosen = stages.querySelector("[data-vw-stage]")?.dataset.vwStage ?? "";
     const url = view.dataset.vwUrl.replace("/frames?", "/stages?") + "&stage=" + encodeURIComponent(chosen);
@@ -17,18 +17,31 @@
     htmx.ajax("GET", url, { target: stages, swap: "innerHTML" });
   }
   document.addEventListener("htmx:afterSettle", draw);
-  panel.addEventListener("toggle", draw);
+  // The open tab and whether the section is folded are kept while this browser tab lasts.
+  const collapse = panel.querySelector("[data-vw-collapse]");
+  function fold(folded) {
+    panel.classList.toggle("vw-collapsed", folded);
+    const label = folded ? "Expand the section" : "Collapse the section";
+    collapse.setAttribute("aria-expanded", String(!folded));
+    collapse.setAttribute("aria-label", label);
+    collapse.title = label;
+    collapse.firstElementChild.className = `bi bi-chevron-${folded ? "down" : "up"}`;
+    sessionStorage.setItem("vw-panel-folded", folded ? "1" : "");
+    // The line numbers are only measured while showing.
+    if (!folded) panel.querySelector("[data-vw-source]:not([hidden]) textarea")?.dispatchEvent(new Event("scroll"));
+    draw();
+  }
+  panel.addEventListener("shown.bs.tab", (event) => {
+    sessionStorage.setItem("vw-panel-tab", event.target.id);
+    draw();
+  });
+  const kept = panel.querySelector(`#${CSS.escape(sessionStorage.getItem("vw-panel-tab") || "vw-panel-tab-code")}`);
+  if (kept) bootstrap.Tab.getOrCreateInstance(kept).show();
+  fold(sessionStorage.getItem("vw-panel-folded") === "1");
 
   panel.addEventListener("click", (event) => {
-    const tab = event.target.closest("[data-vw-tab]");
-    if (tab) {
-      for (const other of panel.querySelectorAll("[data-vw-tab]")) {
-        other.classList.toggle("active", other === tab);
-        other.setAttribute("aria-pressed", String(other === tab));
-      }
-      for (const pane of panel.querySelectorAll("[data-vw-pane]")) pane.hidden = pane.dataset.vwPane !== tab.dataset.vwTab;
-      draw();
-    }
+    if (event.target.closest("[data-vw-collapse]")) fold(!panel.classList.contains("vw-collapsed"));
+    else if (event.target.closest('[role="tab"]') && panel.classList.contains("vw-collapsed")) fold(false);
     const file = event.target.closest("[data-vw-file]");
     if (file) {
       for (const other of panel.querySelectorAll("[data-vw-file]")) other.classList.toggle("active", other === file);

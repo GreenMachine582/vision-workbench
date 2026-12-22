@@ -2,6 +2,13 @@
 {% from "toast.html" import gth_alert %}
 {% block title %}· {{ page_title }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/components/components.css"><script src="/static/components/key.js"></script>{% endblock %}
+{% block content %}
+{%- set crumbs = nav_breadcrumbs(current_path) if current_path is defined else [] %}
+{% if crumbs|length > 1 %}
+<a class="btn btn-sm btn-outline-secondary vw-back" href="{{ crumbs[-2].url }}" title="Back to {{ crumbs[-2].label }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+{% endif %}
+{{ super() }}
+{% endblock %}
 {% block page %}
 {% if sample and not real_files %}
 {{ gth_alert("These pages show the app's components with made-up data. No pipeline is loaded or run.", kind="info") }}

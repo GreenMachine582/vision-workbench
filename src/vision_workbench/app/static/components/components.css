@@ -42,6 +42,22 @@
 .vw-strip .vw-current { border-color: var(--gth-accent); box-shadow: 0 0 0 2px var(--gth-accent); }
 .vw-stage-image { display: block; max-width: 100%; max-height: 75vh; image-rendering: pixelated; }
 .vw-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+/* The open tab joins what is below it, under an accent edge. */
+.vw-tabs .nav-link { border-top: 3px solid transparent; }
+.vw-tabs .nav-link.active { border-top-color: var(--gth-accent); font-weight: 600; }
+[data-vw-tabs] { position: relative; }
+[data-vw-tabs] .vw-tabs { padding: 0.5rem 4rem 0 1rem; background: var(--bs-tertiary-bg); }
+[data-vw-tabs] .vw-tabs .nav-link.active { background: var(--bs-card-bg); border-bottom-color: var(--bs-card-bg); }
+[data-vw-tabs] .tab-content { padding: 1rem; }
+.vw-collapse { position: absolute; top: 0.6rem; right: 0.75rem; }
+.vw-collapsed .tab-content { display: none; }
+.vw-collapsed .vw-tabs { margin-bottom: 0 !important; }
+.vw-collapsed .vw-tabs .nav-link { padding-bottom: 0.7rem; }
+/* The header: Back beside the breadcrumbs, and its actions in a row. */
+.vw-back { float: left; margin: -0.2rem 0.75rem 0.5rem 0; }
+.gth-page-header-row { clear: both; }
+.vw-path { white-space: nowrap; }
+.gth-page-header-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .vw-editor { display: flex; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 .vw-gutter, .vw-source { font: 0.875rem/1.5 var(--bs-font-monospace); margin: 0; padding: 0.5rem 0; }
 .vw-gutter { overflow: hidden; min-width: 3.5rem; padding-inline: 0.5rem; text-align: right; color: var(--bs-secondary-color); user-select: none; height: calc(36em + 1rem); }

@@ -23,6 +23,7 @@ from vision_workbench import allowlist
 from vision_workbench.app import forms, new_pipeline, sample, syntax
 from vision_workbench.app.folders import Folders, parse
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
+from vision_workbench.app.trail import trail
 from vision_workbench.app.workspace import Refused, Workspace, worth_showing
 from vision_workbench.colors import label_colors
 from vision_workbench.images import ImageError
@@ -90,6 +91,9 @@ def create_app(
 
     def page(request: Request, name: str, status: int = 200, **context: Any) -> HTMLResponse:
         context["current_path"] = request.url.path
+        frame = context.get("current") or request.query_params.get("frame", "")
+        crumbs = trail(request.url.path, str(frame))
+        context["nav_breadcrumbs"] = lambda _: crumbs  # over greentechhub-ui's, from the nav
         context["csp_nonce"] = request.state.csp_nonce
         return templates.TemplateResponse(request, name, context, status_code=status)
 

@@ -5,10 +5,6 @@
 {% from "empty_state.html" import gth_empty_state %}
 {% from "components/scores.html" import vw_tones, vw_drill, vw_score_cards, vw_outcome_bars, vw_said_table, vw_crop %}
 
-{% block header_actions %}
-<a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/frames" title="The frames, code and settings"><i class="bi bi-images" aria-hidden="true"></i> Frames</a>
-{% endblock %}
-
 {#- Frames to label or to open, with a link to each. -#}
 {% macro frame_links(names) %}
 {% set page = "label" if labelling else "frames" %}
