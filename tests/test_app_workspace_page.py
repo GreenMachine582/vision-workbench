@@ -107,3 +107,32 @@ def test_used_files_follow_every_way_of_importing(tmp_path: Path) -> None:
     assert used[0] == "pkg/main.py"
     assert set(used) == set(sources) - {"pkg/unused.py"}
     assert used_by(files, "pkg.sub.module") == []
+
+
+def test_the_stages_of_a_frame_are_drawn_on_request(client: TestClient) -> None:
+    page = client.get(f"{PIECES}/frames").text
+    assert "data-vw-stages" in page and "This pipeline has none" not in page
+
+    drawn = client.get(f"{PIECES}/stages?frame=2.png&stage=shapes").text
+    image = client.get(f"{PIECES}/stage-image?frame=2.png&stage=shapes")
+
+    assert "stage-image?frame=2.png&amp;stage=foreground" in drawn
+    assert 'alt="Stage shapes of 2.png"' in drawn
+    assert image.headers["content-type"] == "image/png" and image.content.startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["stages?frame=nope.png", "stage-image?frame=1.png&stage=nope"],
+)
+def test_an_unknown_frame_or_stage_is_not_found(client: TestClient, path: str) -> None:
+    assert client.get(f"{PIECES}/{path}").status_code == 404
+
+
+def test_stages_follow_the_settings(client: TestClient) -> None:
+    image = f"{PIECES}/stage-image?frame=1.png&stage=shapes"
+    before = client.get(image).content
+
+    client.post(f"{PIECES}/config", data={"min_size": "500", "min_score": "0.6"})
+
+    assert client.get(image).content != before

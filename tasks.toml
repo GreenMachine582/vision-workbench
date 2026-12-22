@@ -401,6 +401,7 @@ phase = "p4-app"
 owner = "lead"
 size = "m"
 depends_on = ["app-frame-viewer"]
+status = "done"
 acceptance = [
   "A pipeline may offer named intermediate images, and the app shows them in order",
   "It is optional: a pipeline without stages still works, and nothing is collected outside the app",
