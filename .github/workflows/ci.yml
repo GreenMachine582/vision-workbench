@@ -87,6 +87,22 @@ jobs:
           docker run --rm --network none --user "$(id -u):$(id -g)" -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run brightness frames out
           test "$(ls out)" = "$(printf '%s\n' day.png.json dusk.png.json night.png.json speck.png.json)"
           test -O out/dusk.png.json
+      # The container section of docs/app.md.
+      - name: The app starts in its image and loads its pages
+        run: |
+          docker build --target app -t vision-workbench-app .
+          test "$(docker run --rm --entrypoint id vision-workbench-app -u)" = 1000
+          docker run --detach --name app --publish 127.0.0.1:8790:8790 vision-workbench-app
+          trap 'docker logs app' EXIT
+          timeout 60 sh -c 'until curl --fail --silent --output /dev/null http://127.0.0.1:8790/pipelines; do sleep 1; done'
+          for name in flat-boxes tictactoe-board tictactoe-pieces; do
+            curl --fail --silent --max-time 120 "http://127.0.0.1:8790/pipelines/$name/frames" > page.html
+            grep -F "the example's own" page.html || grep -F "the example&#39;s own" page.html
+            ! grep -E "This pipeline didn.{1,6}t run|No result for this frame" page.html
+          done
+          code=0
+          docker run --rm vision-workbench-app --label || code=$?
+          test "$code" = 2
       - name: The base image names the extra it lacks
         run: |
           code=0

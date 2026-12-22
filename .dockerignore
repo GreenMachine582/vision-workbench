@@ -7,4 +7,11 @@
 !src
 !examples/flat-boxes/pyproject.toml
 !examples/tictactoe/pyproject.toml
+!examples/flat-boxes/README.md
+!examples/flat-boxes/src
+!examples/tictactoe/README.md
+!examples/tictactoe/src
+# Labels made on the examples' images, as in .gitignore.
+examples/*/src/*/example_frames/*.index.json
+examples/*/src/*/example_frames/labels
 **/__pycache__
