@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% set real_files = true %}
+{% set page_title = project %}
+{% set page_subtitle = path|string %}
+{% from "toast.html" import gth_alert %}
+{% from "components/filter_links.html" import vw_filter_links %}
+{% from "components/code_editor.html" import vw_code_editor %}
+
+{% block body %}
+{% set options = [] %}
+{% for each in files %}{% set _ = options.append((each, each)) %}{% endfor %}
+{{ vw_filter_links(options, file, "/code/" ~ (project|urlencode) ~ "?file=", "Files") }}
+{% if source %}
+{% set base = "/code/" ~ (project|urlencode) %}
+{{ vw_code_editor(file, source.text, base ~ "/check", save_url=base ~ "/save", digest=source.digest) }}
+{% else %}
+{{ gth_alert("This file isn't UTF-8 text, so it can't be edited here.", kind="warning") }}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}<script src="/static/components/editor.js"></script>{% endblock %}

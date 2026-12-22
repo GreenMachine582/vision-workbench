@@ -1,10 +1,11 @@
 """Build the app: its pages, its static files and its guard."""
 
+import secrets
 from pathlib import Path
 from typing import Any
 
 import greentechhub_ui
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, Form, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -13,7 +14,8 @@ from greentechhub_ui.theme import brand_context
 
 from vision_workbench import allowlist
 from vision_workbench.app import forms, sample, sample_code, syntax
-from vision_workbench.app.guard import LocalOnly
+from vision_workbench.app.guard import ContentPolicy, LocalOnly
+from vision_workbench.app.workspace import Refused, Workspace
 from vision_workbench.colors import label_colors
 
 HERE = Path(__file__).parent
@@ -21,22 +23,31 @@ HERE = Path(__file__).parent
 NAV: list[NavItem] = [{"label": "Pipelines", "url": "/pipelines", "icon": "diagram-3"}]
 
 
-def create_app() -> FastAPI:
+def create_app(folder: Path | None = None, secret: str = "") -> FastAPI:
+    """`folder` is a folder of pipeline projects whose source may be edited, by whoever sends
+    `secret`. Without both, the app writes nothing.
+    """
+    workspace = Workspace(folder) if folder and secret else None
+    nav = [*NAV]
+    if workspace:
+        nav.append({"label": "Code", "url": "/code", "icon": "code-slash"})
     app = FastAPI(title="Vision Workbench", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(LocalOnly)
+    app.add_middleware(ContentPolicy)
     for prefix, path in greentechhub_ui.static_dirs().items():
         app.mount(prefix, StaticFiles(directory=path), name=prefix.strip("/"))
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     templates = Jinja2Templates(directory=HERE / "templates")
     greentechhub_ui.install(
-        templates.env, service_name="Vision Workbench", nav_items=build_nav_items(NAV)
+        templates.env, service_name="Vision Workbench", nav_items=build_nav_items(nav)
     )
     # This repo stands on its own, so the navbar names it alone.
     templates.env.globals["brand"] = brand_context() | {"name": "Vision Workbench"}
 
     def page(request: Request, name: str, status: int = 200, **context: Any) -> HTMLResponse:
         context["current_path"] = request.url.path
+        context["csp_nonce"] = request.state.csp_nonce
         return templates.TemplateResponse(request, name, context, status_code=status)
 
     def find(name: str) -> sample.SamplePipeline:
@@ -167,5 +178,93 @@ def create_app() -> FastAPI:
         return page(
             request, "parts/check_result.html", problem=problem, violations=found, file=file
         )
+
+    def project_files(project: str) -> dict[str, Path]:
+        files = workspace.projects().get(project) if workspace else None
+        if files is None:
+            raise HTTPException(404, f"no project named {project!r}")
+        return files
+
+    @app.get("/code")
+    def projects(request: Request) -> HTMLResponse:
+        return page(
+            request,
+            "pages/projects.html",
+            folder=workspace and workspace.root,
+            projects=workspace.projects() if workspace else {},
+        )
+
+    @app.get("/code/{project}")
+    def project_code(request: Request, project: str, file: str = "") -> HTMLResponse:
+        files = project_files(project)
+        assert workspace
+        if file not in files:
+            file = next(iter(files))
+        return page(
+            request,
+            "pages/project.html",
+            project=project,
+            files=list(files),
+            file=file,
+            path=files[file],
+            source=workspace.read(files[file]),
+        )
+
+    @app.post("/code/{project}/check")
+    def check_project(
+        request: Request, project: str, source: str = Form(""), file: str = Form("")
+    ) -> HTMLResponse:
+        """As `/check`, beside the files that are on disk. Nothing is saved or run."""
+        path = project_files(project).get(file)
+        assert workspace
+        if path is None:
+            raise HTTPException(404, f"no file named {file!r}")
+        problem = syntax.check(source)
+        found: list[allowlist.Violation] = []
+        if problem is None:
+            found = workspace.violations(*(workspace.proposed(project, file, source)[::2]))
+        return page(
+            request,
+            "parts/check_result.html",
+            problem=problem,
+            violations=found,
+            file=path.name,
+        )
+
+    @app.post("/code/{project}/save")
+    def save(
+        request: Request,
+        project: str,
+        source: str = Form(""),
+        file: str = Form(""),
+        digest: str = Form(""),
+        x_vw_key: str = Header(""),
+    ) -> HTMLResponse:
+        path = project_files(project).get(file)
+        assert workspace
+        context: dict[str, Any] = {"saved": None, "violations": [], "file": ""}
+        status = 200
+        if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
+            status = 403
+            context["message"] = (
+                "Not saved. Open the address the app printed when it started, then try again."
+            )
+        elif problem := syntax.check(source):
+            status = 422
+            context["message"] = f"Not saved. Line {problem.line or 1}: {problem.message}"
+            context["line"] = problem.line
+        else:
+            try:
+                context["saved"] = workspace.save(project, file, source, digest)
+                context["message"] = f"Saved {path}. The app hasn't run it."
+            except Refused as refused:
+                status = 422 if refused.violations else 409
+                context["message"] = f"Not saved. {refused}"
+                context["violations"] = refused.violations
+                context["file"] = path.name if path else ""
+            except OSError as error:
+                status = 409
+                context["message"] = f"Not saved: {error.strerror}."
+        return page(request, "parts/save_result.html", status, **context)
 
     return app
