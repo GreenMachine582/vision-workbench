@@ -12,6 +12,6 @@
   </li>
   {% endfor %}
 </ol>
-{% if index %}<a class="btn btn-sm btn-outline-secondary me-1" rel="prev" href="{{ url }}{{ stages[index - 1][0]|urlencode }}">Previous</a>{% endif %}
-{% if index + 1 < stages|length %}<a class="btn btn-sm btn-outline-secondary me-1" rel="next" href="{{ url }}{{ stages[index + 1][0]|urlencode }}">Next</a>{% endif %}
+{% if index > 0 %}<a class="btn btn-sm btn-outline-secondary me-1" rel="prev" href="{{ url }}{{ stages[index - 1][0]|urlencode }}">Previous</a>{% endif %}
+{% if index >= 0 and index + 1 < stages|length %}<a class="btn btn-sm btn-outline-secondary me-1" rel="next" href="{{ url }}{{ stages[index + 1][0]|urlencode }}">Next</a>{% endif %}
 {% endmacro %}
