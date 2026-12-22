@@ -1,0 +1,21 @@
+# Managed by repo-kit: `rk sync` rewrites this file. Change .repo-kit.toml or repo-kit, not this file.
+# Cuts releases with release-please as gth-release-bot. See repo-kit's docs/checks-and-release.md.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: read
+    uses: GreenMachine582/repo-kit/.github/workflows/release.yml@56e7a1e9d23e7e197cd301d6e1ba8610d8eb6022 # v0.9.0
+    with:
+      client-id: ${{ vars.GTH_RELEASE_BOT_CLIENT_ID }}
+      target-branch: main
+      back-merge-into: ""
+    secrets:
+      RELEASE_BOT_PRIVATE_KEY: ${{ secrets.GTH_RELEASE_BOT_PRIVATE_KEY }}

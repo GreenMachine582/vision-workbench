@@ -1,0 +1,85 @@
+<!-- >>> repo-kit: branches -->
+## 🔀 Branches
+
+```
+feat/x ──commits──► draft PR to main ──► ready ──► checks pass ──► merge commit ──► main
+```
+
+- **`main`** is the one long-lived branch: the default branch and the base for every PR. It is protected:
+  no direct push, no force-push, no deletion, and every required check must pass.
+- Every change goes through a PR, merged with a **merge commit**.
+- Branches are named `<type>/<short-description>` (`feat/folder-picker`, `docs/adoption`), using the commit types
+  below. Each holds one topic and lives until its PR merges.
+- One branch is one worktree: `rk wt start <branch>` creates both and sets the worktree up. When the PR has merged,
+  `rk wt done <branch>` removes them.
+<!-- <<< repo-kit: branches -->
+
+<!-- >>> repo-kit: pull-requests -->
+## 📬 Pull requests
+
+- A PR is one topic, made of related commits. Code and the docs that describe it go in the same PR.
+- Open it as a **draft**, and mark it ready when it's done. Only ready PRs are kept current by the PR bot, which
+  merges the base in when it moves. Add the `wip` label to a ready PR under rework.
+- Update an open PR by adding commits, or by merging its base in with `rk wt sync`. Never rebase or force-push:
+  others may have the branch, or have chained a PR on it.
+
+### Commits
+
+PRs are merged with a merge commit, so every commit lands on `main` as written and release-please reads each one.
+**Every commit** must be a [Conventional Commit](https://www.conventionalcommits.org), with a first line of at most
+100 characters and a body that explains why. Merge commits are skipped by the `commits` check. `rk install --hooks` runs the same check on each
+commit, before it's made.
+
+| Type | For | In the changelog |
+|---|---|---|
+| `feat` | New behaviour | Yes (minor bump) |
+| `fix` | Something that was broken | Yes (patch) |
+| `perf` | Faster or lighter, same behaviour | Yes (patch) |
+| `build` | Tooling and dependencies | Yes (patch) |
+| `docs` | Documentation only | No |
+| `refactor` | Restructuring with the same behaviour | No |
+| `test` | Tests only | No |
+| `ci` | GitHub Actions workflows | No |
+| `chore` | Housekeeping that changes no behaviour | No |
+| `style` | Formatting only | No |
+| `revert` | Undoing an earlier commit | Yes |
+
+A breaking change is `feat!:` (or any type with `!`), plus a `BREAKING CHANGE:` footer in that commit's body
+explaining what to change.
+
+### PR titles
+
+PR titles are **not** Conventional Commits: write a plain sentence, such as `Add the folder picker`. The merge commit carries the title, and release-please reads a conventional line there as one more change, so a `feat: …` title would list that change twice. GitHub suggests a one-commit PR's subject as its title, so rewrite it. Release PRs (`release: …`, `chore(main): release …`) are allowed.
+<!-- <<< repo-kit: pull-requests -->
+
+<!-- >>> repo-kit: chained-prs -->
+## 🔗 Several PRs at once
+
+Small PRs are reviewed faster and conflict less. When one piece of work builds on another, chain them instead of
+opening one big PR:
+
+1. `feat/a` → a PR into `main`.
+2. `rk wt start feat/b --from feat/a` → a PR with **base `feat/a`**. Its diff shows only B's commits, and the checks
+   run on it as usual.
+3. Merge A. GitHub deletes `feat/a` and retargets B's PR to `main` by itself. B already holds A's commits
+   (merge commits keep them), so nothing conflicts and nothing needs rebasing.
+4. Merge B, and so on down the chain.
+
+Merge the chain in order, starting from the PR nearest `main`: merging B first would land A's commits with
+it. To pick up a fix made in A after B was branched, merge `feat/a` into `feat/b`.
+<!-- <<< repo-kit: chained-prs -->
+
+<!-- >>> repo-kit: releasing -->
+## 🚢 Releasing
+
+Release whenever `main` is worth shipping. There's no fixed cadence, and no release branch.
+
+1. release-please keeps **`chore(main): release X.Y.Z`** open on `main`, with the version
+   bump and the new `CHANGELOG.md` section worked out from the commits merged since the last tag. It's opened by the
+   `gth-release-bot` GitHub App, so the checks run on it.
+2. Review the notes and merge it. That merge is the release approval: it tags `vX.Y.Z` and publishes the GitHub
+   Release with the same notes. Merging a feature PR never releases anything by itself.
+
+Never bump a version or edit a released `CHANGELOG.md` section by hand, and never move a `v*` tag: consumers pin
+exact tags.
+<!-- <<< repo-kit: releasing -->
