@@ -42,13 +42,15 @@ def create_app(
     frames: Path | None = None,
     label: bool = False,
     chosen: Path | None = None,
+    installed: bool = False,
 ) -> FastAPI:
     """`folder` is a folder of pipeline projects whose source may be edited, by whoever sends
     `secret`. `frames` is a folder of images to run the installed pipelines on. With `chosen` as
     well as `secret`, whoever sends it may give each pipeline its own folder instead: the choices
-    are kept in the file `chosen`, and `frames` is only offered as one. With neither `frames` nor
-    that, the pipeline pages show made-up data. With `chosen` and `secret`, settings may be saved
-    too, in a `configs` folder beside that file. With `label`, labels may be saved in a pipeline's
+    are kept in the file `chosen`, and `frames` is only offered as one. With `installed`, the
+    installed pipelines are run even with neither, each on the images it ships; without it, the
+    pipeline pages then show made-up data. With `chosen` and `secret`, settings may be saved too,
+    in a `configs` folder beside that file. With `label`, labels may be saved in a pipeline's
     folder, again by whoever sends `secret`. Without one of these, the app writes nothing.
     """
     workspace = Workspace(folder) if folder and secret else None
@@ -57,7 +59,7 @@ def create_app(
         nav.append({"label": "Code", "url": "/code", "icon": "code-slash"})
     live = None
     folders = Folders(chosen if secret else None, frames)
-    if frames is not None or folders.choosing:
+    if frames is not None or folders.choosing or installed:
         from vision_workbench.app.live import Live, add_pages  # needs Pillow
 
         # Settings are kept beside the folder choices, and only by an app that may write.
