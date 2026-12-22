@@ -103,7 +103,7 @@ The app has a plain code editor for defining and updating a pipeline. The first 
 and this replaces that.
 
 Saved code goes straight to files in a folder of pipeline projects that the app is pointed at. Your own editor sees the
-same code, and git keeps the history. Saving is not wired up yet: [app.md](app.md#editing-code) says how it must behave.
+same code, and git keeps the history. [app.md](app.md#editing-code) says what must hold for a save to be written.
 
 Rejected: a site for a single pipeline, keeping edited code anywhere but the project's own files, and a richer editor such as Monaco or CodeMirror, which would need a build step
 or a large copy of someone else's files.

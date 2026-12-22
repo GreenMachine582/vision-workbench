@@ -1,10 +1,21 @@
 // The code editor: line numbers beside a plain textarea.
+
+// The key that saving needs arrives after the # of the address the app printed. Keep it for this
+// address, and take it out of the address bar.
+if (location.hash.startsWith("#key=")) {
+  localStorage.setItem("vw-key", location.hash.slice("#key=".length));
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
 for (const form of document.querySelectorAll("[data-vw-editor]")) {
   const source = form.querySelector("textarea");
   const gutter = form.querySelector("[data-vw-gutter]");
   const dirty = form.querySelector("[data-vw-dirty]");
   const result = form.querySelector("[data-vw-result]");
-  const original = source.value;
+  const digest = form.querySelector("[data-vw-digest]");
+  let original = source.value;
+  let sent = original; // what the last save carried
+
   let leaving = false; // Escape was pressed, so the next Tab moves on
 
   const number = () => {
@@ -25,6 +36,23 @@ for (const form of document.querySelectorAll("[data-vw-editor]")) {
       source.dispatchEvent(new Event("input"));
     }
     leaving = event.key === "Escape";
+  });
+
+  form.addEventListener("htmx:configRequest", (event) => {
+    if (!event.detail.elt.matches("[data-vw-save]")) return;
+    sent = source.value;
+    event.detail.headers["X-VW-Key"] = localStorage.getItem("vw-key") ?? "";
+  });
+  // A refused save says why, so show it though its status isn't a success.
+  form.addEventListener("htmx:beforeSwap", (event) => {
+    if ([403, 409, 422].includes(event.detail.xhr.status)) event.detail.shouldSwap = true;
+  });
+  form.addEventListener("htmx:afterSwap", () => {
+    const saved = result.querySelector("[data-vw-saved]")?.dataset.vwSaved;
+    if (!saved) return;
+    digest.value = saved;
+    original = sent;
+    dirty.hidden = source.value === original;
   });
 
   // Take the cursor to the line a failed check names.
