@@ -1,7 +1,7 @@
 {% extends "page.html" %}
 {% from "toast.html" import gth_alert %}
 {% block title %}· {{ page_title }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/components/components.css">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/components/components.css"><script src="/static/components/key.js"></script>{% endblock %}
 {% block page %}
 {% if sample and not real_files %}
 {{ gth_alert("These pages show the app's components with made-up data. No pipeline is loaded or run.", kind="info") }}

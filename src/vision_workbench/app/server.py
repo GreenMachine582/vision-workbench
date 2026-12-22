@@ -30,11 +30,16 @@ NAV: list[NavItem] = [{"label": "Pipelines", "url": "/pipelines", "icon": "diagr
 
 
 def create_app(
-    folder: Path | None = None, secret: str = "", *, frames: Path | None = None
+    folder: Path | None = None,
+    secret: str = "",
+    *,
+    frames: Path | None = None,
+    label: bool = False,
 ) -> FastAPI:
     """`folder` is a folder of pipeline projects whose source may be edited, by whoever sends
-    `secret`. Without both, the app writes nothing. `frames` is a folder of images to run the
-    installed pipelines on; without it the pipeline pages show made-up data.
+    `secret`. `frames` is a folder of images to run the installed pipelines on; without it the
+    pipeline pages show made-up data. With `label` as well, labels may be saved in that folder,
+    again by whoever sends `secret`. Without one of these two, the app writes nothing.
     """
     workspace = Workspace(folder) if folder and secret else None
     nav = [*NAV]
@@ -73,6 +78,7 @@ def create_app(
     templates.env.globals["brand"] = brand_context() | {"name": "Vision Workbench"}
 
     templates.env.globals["sample"] = live is None
+    templates.env.globals["labelling"] = bool(live and label and secret)
 
     def page(request: Request, name: str, status: int = 200, **context: Any) -> HTMLResponse:
         context["current_path"] = request.url.path
@@ -87,6 +93,11 @@ def create_app(
         _add_sample_pages(app, page)
     else:
         add_pages(app, page, live)
+        if label and secret:
+            from vision_workbench.app.label_pages import add_label_pages
+            from vision_workbench.app.labels import LabelStore
+
+            add_label_pages(app, page, live, LabelStore(live.folder), secret)
     _add_code_pages(app, page, workspace, secret, live.close if live else lambda: None)
     return app
 

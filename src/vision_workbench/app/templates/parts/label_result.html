@@ -1,0 +1,6 @@
+{% from "toast.html" import gth_alert %}
+{% from "components/label_state.html" import vw_label_state %}
+<div{% if saved %} data-vw-saved="{{ saved }}"{% endif %}>
+  {{ gth_alert(message, kind="success" if saved else "danger") }}
+</div>
+{% if saved %}<span id="vw-label-state" hx-swap-oob="true">{{ vw_label_state(reviewed) }}</span>{% endif %}

@@ -1,0 +1,8 @@
+{#- Whether a frame's labels are reviewed, a draft, or none. Needs greentechhub-ui's badge. -#}
+{% from "badge.html" import gth_badge %}
+
+{% macro vw_label_state(reviewed) -%}
+{%- if reviewed is none %}{{ gth_badge("not labelled", tone="neutral", icon="dash-circle") }}
+{%- elif reviewed %}{{ gth_badge("reviewed", tone="good", icon="check-circle") }}
+{%- else %}{{ gth_badge("draft", tone="warn", icon="pencil") }}{% endif %}
+{%- endmacro %}

@@ -1,0 +1,52 @@
+{#- A frame's items, to correct: keep or remove each, change its key or label, and add what is
+    missing. Behaviour is in static/components/labeller.js. htmx posts the form to `save_url`, and
+    the answer lands under it. Each of `items` has a key, a label ("" for none) and a polygon; the
+    call body is the picture, as SVG in image pixels. -#}
+{% macro vw_label_item(item, labels) %}
+<li class="list-group-item">
+  <div class="d-flex align-items-center gap-2">
+    <input type="checkbox" class="form-check-input mt-0" data-vw-keep checked aria-label="Keep this item">
+    <input type="text" class="form-control form-control-sm" name="key" value="{{ item.key }}" aria-label="Key" autocomplete="off">
+    <select class="form-select form-select-sm" name="label" aria-label="Label" autocomplete="off">
+      <option value="">Choose a label</option>
+      {% for each in labels %}<option value="{{ each }}"{% if each == item.label %} selected{% endif %}>{{ each }}</option>{% endfor %}
+    </select>
+  </div>
+  <input type="hidden" name="polygon" value='{{ item.polygon|list|tojson }}'>
+  <small class="text-body-secondary" data-vw-no-outline{% if item.polygon %} hidden{% endif %}>No outline</small>
+</li>
+{% endmacro %}
+
+{% macro vw_label_editor(items, labels, colors, width, height, save_url, hidden) %}
+<form data-vw-labeller data-vw-colors='{{ colors|tojson }}' hx-post="{{ save_url }}" hx-target="find [data-vw-result]" hx-swap="innerHTML">
+  {% for name, value in hidden.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <p class="form-text mt-0">Drag on the frame to add an item with an outline. Untick an item to remove it.</p>
+  <div class="vw-label-layout">
+    <div class="vw-stage">
+      <svg class="vw-frame vw-drawable" viewBox="-0.5 -0.5 {{ width }} {{ height }}" data-width="{{ width }}" data-height="{{ height }}" role="img" aria-label="Frame to label">
+        {{ caller() }}
+        <g data-vw-shapes></g>
+      </svg>
+    </div>
+    <div>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <strong>Items (<span data-vw-count>{{ items|length }}</span>)</strong>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-add>Add without outline</button>
+      </div>
+      <ul class="list-group vw-observations mb-3" data-vw-items>
+        {% for item in items %}{{ vw_label_item(item, labels) }}{% endfor %}
+      </ul>
+      <template>{{ vw_label_item({"key": "", "label": "", "polygon": []}, labels) }}</template>
+      <div class="form-check mb-2">
+        <input type="checkbox" class="form-check-input" name="looked" value="yes" id="vw-looked" data-vw-looked autocomplete="off">
+        <label class="form-check-label" for="vw-looked">I looked over the whole frame for anything missed, and every item is right.</label>
+      </div>
+      <div class="d-flex gap-2 mb-2">
+        <button type="submit" class="btn btn-primary" name="review" value="reviewed">Mark reviewed</button>
+        <button type="submit" class="btn btn-outline-secondary" name="review" value="draft">Save draft</button>
+      </div>
+      <div data-vw-result role="status"></div>
+    </div>
+  </div>
+</form>
+{% endmacro %}
