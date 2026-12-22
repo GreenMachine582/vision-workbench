@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% set page_title = "New pipeline" %}
+{% set page_subtitle = "Name it, then define it. It starts as the smallest pipeline that keeps to the contract." %}
+{% from "form.html" import gth_form_field %}
+{% from "components/code_editor.html" import vw_code_editor %}
+
+{% block body %}
+<div class="vw-narrow">
+  {{ gth_form_field("name", "Name", help_text="Its entry point name, such as my-pipeline.") }}
+</div>
+{{ vw_code_editor("pipeline.py", source, "/check", blocked="Creating a pipeline isn't built yet, so nothing is kept.") }}
+{% endblock %}
+
+{% block extra_js %}<script src="/static/components/editor.js"></script>{% endblock %}

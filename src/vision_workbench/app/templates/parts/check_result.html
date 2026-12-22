@@ -1,0 +1,8 @@
+{% from "toast.html" import gth_alert %}
+{% if problem %}
+<div{% if problem.line %} data-vw-line="{{ problem.line }}"{% endif %}>
+  {{ gth_alert(("Line %d: "|format(problem.line) if problem.line else "") ~ problem.message, kind="danger") }}
+</div>
+{% else %}
+{{ gth_alert("The syntax is fine. Nothing was saved or run.", kind="success") }}
+{% endif %}

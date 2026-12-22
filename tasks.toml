@@ -410,6 +410,23 @@ acceptance = [
 ]
 
 [[tasks]]
+id = "app-code-editor"
+title = "Define and update a pipeline's code in the app"
+type = "feat"
+phase = "p5-app"
+owner = "lead"
+size = "l"
+depends_on = ["app-frame-viewer"]
+acceptance = [
+  "Saving needs a pipeline folder named at start and that start's secret, and is refused when listening beyond 127.0.0.1",
+  "Only files inside that folder are written, after following links, never one changed on disk since it was opened",
+  "Pipelines installed from outside the folder are read-only",
+  "A saved change runs in the pipeline's own worker process, and the docs say this is not a sandbox",
+  "A new pipeline is created as an ordinary project in the folder, and passes `vision validate`",
+  "A Content-Security-Policy stops text from a pipeline running as script",
+]
+
+[[tasks]]
 id = "app-stage-inspector"
 title = "Inspect the stages inside a pipeline"
 type = "feat"

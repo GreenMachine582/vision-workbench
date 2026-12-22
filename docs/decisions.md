@@ -77,6 +77,20 @@ Rejected:
   second set of controls and themes to keep.
 - React, or another framework that needs a build step.
 
+## The app manages many pipelines, and edits their code
+
+Each pipeline has its own frames, config, stages, evaluation and code. One screen with one config would only work with
+one pipeline active at a time.
+
+The app has a plain code editor for defining and updating a pipeline. The first design left editing to your own editor,
+and this replaces that.
+
+Saved code goes straight to files in a folder of pipeline projects that the app is pointed at. Your own editor sees the
+same code, and git keeps the history. Saving is not wired up yet: [app.md](app.md#editing-code) says how it must behave.
+
+Rejected: a site for a single pipeline, keeping edited code anywhere but the project's own files, and a richer editor such as Monaco or CodeMirror, which would need a build step
+or a large copy of someone else's files.
+
 ## Notes
 
 - Contract major 0 may change in any release. A pipeline is loaded only when its `contract` equals
