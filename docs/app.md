@@ -82,9 +82,21 @@ new session goes in the split `test`. Edit the index to change a split.
 Saving writes only those files, and needs the key made at this start, as [saving code](#editing-code) does. It is
 refused if the image or the label file changed on disk since the page was opened.
 
+## The pipeline page
+
+With `--frames`, a pipeline has one page.
+
+- **Frames** on the left and **observations** on the right each fold away. **Focus frame** folds both.
+- **Zoom** with −, +, Fit, 100%, 200% or Ctrl and the mouse wheel, and drag the frame to move around it.
+- **Previous**, **Next** and the list change the frame without reloading the page, so unsaved code stays.
+- **Code and settings** below folds away. **Code** edits the pipeline's project, when the app was also started with
+  `--pipelines` and that folder holds it. A save runs the frames again.
+- **Config** shows each setting of the pipeline's config model, with what its docstring says (the model needs
+  `use_attribute_docstrings=True`). **Apply** runs the frames with those values until the app stops. Nothing is written.
+
 ## Pages
 
-With `--frames`, each pipeline has its Frames page only. The preview without it has all of these.
+With `--frames`, each pipeline has that page only. The preview without it has all of these.
 
 The app manages every installed pipeline. The list is the home page, and each pipeline has its own tabs, because
 config, stages, scores and source belong to one pipeline.
@@ -110,7 +122,7 @@ Escape clears the selection.
 
 With `--pipelines`, **Code** in the top bar lists each project in that folder: one with a `pyproject.toml` and its
 packages under `src/`. **Save** writes straight to the file, so your own editor and git see it. It keeps the file's
-line endings. A pipeline's own Code tab is in the preview only, shows made-up source and can't save it.
+line endings. A pipeline's page over real frames edits its project the same way. The Code tab of the preview shows made-up source and can't save it.
 
 Save writes nothing unless all of this holds:
 
@@ -168,6 +180,7 @@ The pages are thin: they hand data to the macros in
 | `vw_pipeline_tabs` | The sections of one pipeline, as links |
 | `vw_code_editor` | A plain editor with line numbers and a check of the code, without highlighting |
 | `vw_filter_links` | A one-of-many filter, each choice with its own address |
+| `workspace_panel.html` | The foldable Code and Config section under the frames |
 | `vw_label_editor`, `vw_label_state` | A frame's items to correct, with boxes drawn by dragging; a frame's review state |
 
 The files of your folder are read and written by `app/workspace.py`, and labels by `app/labels.py`.

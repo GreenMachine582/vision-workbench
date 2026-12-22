@@ -1,0 +1,47 @@
+{#- The section under the frames: the pipeline's code and its settings. Behaviour is in
+    static/components/panel.js. It needs `project`, `sources`, `has_workspace` and what
+    parts/live_config.html does. -#}
+{% from "toast.html" import gth_alert %}
+{% from "components/code_editor.html" import vw_code_editor %}
+<details class="card mt-3" data-vw-panel open>
+  <summary class="card-header fw-semibold">Code and settings</summary>
+  <div class="card-body">
+    <div class="nav nav-pills mb-3">
+      <button type="button" class="nav-link active" data-vw-tab="code" aria-pressed="true">Code</button>
+      <button type="button" class="nav-link" data-vw-tab="config" aria-pressed="false">Config</button>
+    </div>
+    <div data-vw-pane="code">
+      {% if project %}
+      {% set base = "/code/" ~ (project|urlencode) %}
+      <div class="btn-group btn-group-sm flex-wrap mb-2" role="group" aria-label="Files">
+        {% for file, source in sources %}
+        <button type="button" class="btn btn-outline-secondary{% if loop.first %} active{% endif %}" data-vw-file="{{ file }}">{{ file }}</button>
+        {% endfor %}
+      </div>
+      {% for file, source in sources %}
+      <div data-vw-source="{{ file }}"{% if not loop.first %} hidden{% endif %}>
+        {% if source %}
+        {{ vw_code_editor(file, source.text, base ~ "/check", save_url=base ~ "/save", digest=source.digest) }}
+        {% else %}
+        {{ gth_alert("This file isn't UTF-8 text, so it can't be edited here.", kind="warning") }}
+        {% endif %}
+      </div>
+      {% endfor %}
+      <p class="form-text mb-0">Saving runs the frames again. The new code is what runs only if the pipeline is installed from this folder (<code>uv pip install -e</code>).</p>
+      {% elif has_workspace %}
+      <p class="mb-0">No project in the pipeline folder builds <code>{{ run.info.package }}</code>, so its code can't be edited here.</p>
+      {% else %}
+      <p class="mb-0">To edit the code here, also start the app with <code>--pipelines</code> and the folder that holds the pipeline's project.</p>
+      {% endif %}
+    </div>
+    <div data-vw-pane="config" hidden>
+      <p>Settings change how the pipeline reads a frame, without editing its code. Applying them runs the frames again. Nothing is written to your files, and a restart of the app goes back to the defaults.</p>
+      {% if about %}<p>{{ about }}</p>{% endif %}
+      <div class="vw-narrow">{% include "parts/live_config.html" %}</div>
+      {% if config %}
+      <p class="mb-1 mt-3">What <code>vision run --config</code> would take:</p>
+      <pre class="vw-data border rounded p-2 vw-narrow">{{ config|tojson(indent=2) }}</pre>
+      {% endif %}
+    </div>
+  </div>
+</details>

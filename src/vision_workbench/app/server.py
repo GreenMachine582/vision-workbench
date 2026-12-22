@@ -92,7 +92,7 @@ def create_app(
     if live is None:
         _add_sample_pages(app, page)
     else:
-        add_pages(app, page, live)
+        add_pages(app, page, live, workspace)
         if label and secret:
             from vision_workbench.app.label_pages import add_label_pages
             from vision_workbench.app.labels import LabelStore
@@ -315,7 +315,7 @@ def _add_code_pages(
         else:
             try:
                 context["saved"] = workspace.save(project, file, source, digest)
-                context["message"] = f"Saved {path}. The app hasn't run it."
+                context["message"] = f"Saved {path}."
                 saved()  # so that the frames are run again, with this code
             except Refused as refused:
                 status = 422 if refused.violations else 409
