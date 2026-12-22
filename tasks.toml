@@ -4,8 +4,8 @@
 # Lifecycle (docs/tasks.md#lifecycle in repo-kit:
 # https://github.com/GreenMachine582/repo-kit/blob/main/docs/tasks.md#lifecycle):
 #   1. Add: the lead adds a task, in its phase, with its acceptance lines.
-#   2. Work: a worker starts it with `rk wt start --task <id>` and ships one PR. Workers never edit this file.
-#   3. Mark: once the PR merges, the lead sets `status = "done"` and runs `rk tasks render`.
+#   2. Work: a worker starts it with `rk wt start --task <id>` and ships one PR.
+#   3. Mark: that PR, or the next one, sets `status = "done"` and runs `rk tasks render`. No PR changes only the plan.
 #   4. Prune: after a release, the lead removes the done tasks it shipped, and any phase left empty.
 #
 # Check it with `rk tasks check`. Every key: https://github.com/GreenMachine582/repo-kit/blob/main/docs/tasks.md
@@ -56,6 +56,7 @@ owner = "lead"
 priority = 2
 size = "s"
 paths = ["src/vision_workbench/cli.py"]
+status = "done"
 acceptance = [
   "It prints each pipeline's name and the package and version it comes from, without importing any pipeline",
   "Names offered by more than one package are marked as duplicates",
@@ -74,6 +75,7 @@ paths = ["src/vision_workbench/cli.py", "docs/standalone.md"]
 summary = """
 Takes a pipeline name, an image or a folder, and an output folder. Reading images needs a new optional extra.
 """
+status = "done"
 acceptance = [
   "It writes one Result JSON file per image, and one session handles them all in a documented order",
   "It accepts a config file and checks it against the pipeline's config_model",
@@ -112,13 +114,34 @@ acceptance = [
 ]
 
 [[tasks]]
+id = "readme-polish"
+title = "Bring the README up to the repo-kit style"
+type = "docs"
+phase = "p1-standalone"
+owner = "lead"
+size = "s"
+depends_on = ["vision-list", "vision-run"]
+paths = ["README.md"]
+summary = """
+The reference is repo-kit's README: https://github.com/GreenMachine582/repo-kit
+"""
+status = "done"
+acceptance = [
+  "Badges for licence, status, Python, uv, pytest, GitHub Actions and Docker each link somewhere useful",
+  "Emoji section headings follow repo-kit's order: Objective, Scope (with what is not a goal), Quick start, Commands, Docs, Status and roadmap, Licence",
+  "The commands and the docs are in tables, and every link works",
+  "Every command shown has been run",
+  "It claims only what exists",
+]
+
+[[tasks]]
 id = "release-standalone"
 title = "Release Phase 1 and make the GHCR package public"
 type = "chore"
 phase = "p1-standalone"
 owner = "you"
 size = "s"
-depends_on = ["vision-list", "vision-run", "result-overlays", "publish-image"]
+depends_on = ["vision-list", "vision-run", "result-overlays", "publish-image", "readme-polish"]
 acceptance = [
   "The release PR is merged, and the image can be pulled without signing in",
 ]

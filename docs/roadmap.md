@@ -1,4 +1,6 @@
-# Roadmap
+[← Back to README](../README.md)
+
+# 🗺️ Roadmap
 
 This page says why the phases come in this order, and how to tell that each one is finished. The
 tasks themselves are in [TODO.md](../TODO.md), which is generated from `tasks.toml`.
@@ -8,9 +10,8 @@ two unrelated games before it is frozen, and tools should be built on something 
 
 ## Phase 1: Standalone use
 
-The runtime can load and check a pipeline, but using one on images still takes a script. Closing
-that gap comes first because every later phase needs it: evaluation, export and the app all start
-by running a pipeline on saved frames.
+Running a pipeline on saved images, and looking at what it saw, comes first because every later
+phase needs it: evaluation, export and the app all start by running a pipeline on saved frames.
 
 **Exit test:** someone with only this repo runs a pipeline on a folder of images, and looks at the
 results drawn on them, without writing Python. It works from a published container as well.

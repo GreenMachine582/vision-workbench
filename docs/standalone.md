@@ -1,4 +1,6 @@
-# Use Vision Workbench on its own
+[← Back to README](../README.md)
+
+# 🚀 Use Vision Workbench on its own
 
 This guide needs nothing but this repo. You will install Vision Workbench, check the example
 pipeline, write a pipeline of your own, run it on images, and then do the same in a container.
