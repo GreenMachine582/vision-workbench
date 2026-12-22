@@ -2,8 +2,9 @@
 {% set page_title = pipeline %}
 {#- The folder is named once, here, cut from the front when long: its end tells folders apart. #}
 {% set page_subtitle %}
+{%- if example %}Example pipeline: {% endif %}
 {%- if run.info %}<span class="me-3">{{ run.info.package }} {{ run.info.version }}</span>{% endif %}
-{%- if folder %}{% set path = folder|string %}<span class="vw-path" title="{{ path }}"><i class="bi bi-folder2-open" aria-hidden="true"></i> <code>{{ "\u2026" ~ path[-48:] if path|length > 50 else path }}</code></span>
+{%- if folder %}{% set path = folder|string %}<span class="vw-path" title="{{ path }}"><i class="bi bi-folder2-open" aria-hidden="true"></i> <code>{{ "\u2026" ~ path[-48:] if path|length > 50 else path }}</code>{% if folder == example %}, the example's own{% endif %}</span>
 {%- else %}no image folder{% endif %}
 {%- endset %}
 {% from "components/folder_picker.html" import vw_folder_picker %}
@@ -43,7 +44,7 @@
 {% endmacro %}
 
 {% block body %}
-{% if choosing %}{{ vw_folder_picker(pipeline, folder, suggested) }}{% endif %}
+{% if choosing %}{{ vw_folder_picker(pipeline, folder, suggested, example) }}{% endif %}
 {#- Picking a frame replaces #vw-view alone, so that unsaved code below stays. #}
 <div id="vw-view">
 {% if not run.info %}

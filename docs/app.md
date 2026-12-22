@@ -47,6 +47,11 @@ or `--label`.
 this folder** (in Explorer, **Copy as path** gives it). A new pipeline can be given its folder as you create it. A
 pipeline without one says so and runs on nothing.
 
+**The examples come with images**, and are marked **Example** in the
+list, to show what a pipeline looks like. Their images are in the `example_frames` folder of their package, such as
+`examples/tictactoe/src/tictactoe/example_frames`. They run on those until you choose another folder, and **Use the
+example images** goes back. Any pipeline can ship such a folder. Labels you save there are ignored by git here.
+
 - The choices are remembered after a restart, by the pipeline's name, in `.vision-workbench/folders.json` in your
   home folder.
 - `--frames` only offers a folder: the form starts with it filled in, and nothing runs on it until you choose it.

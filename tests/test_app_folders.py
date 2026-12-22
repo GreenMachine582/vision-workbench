@@ -11,8 +11,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from tictactoe.generate import generate
 
-from vision_workbench.app import new_pipeline
+from vision_workbench.app import folders, new_pipeline
 from vision_workbench.app.__main__ import main
+from vision_workbench.app.folders import example_of
 from vision_workbench.app.server import create_app
 
 KEY = "the-secret-made-at-this-start"
@@ -26,6 +27,13 @@ def images(root: Path, name: str, *seeds: int) -> Path:
     for seed in seeds:
         Image.fromarray(generate(seed)[0]).save(folder / f"{name}-{seed}.png")
     return folder
+
+
+@pytest.fixture(autouse=True)
+def no_examples(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most tests are about pipelines that ship no images, as a person's own don't."""
+    if "examples" not in request.node.name:
+        monkeypatch.setattr(folders, "example_of", lambda pipeline: None)
 
 
 @pytest.fixture
@@ -210,3 +218,29 @@ def test_stages_and_scores_use_the_pipelines_own_folder(
 
 def test_scores_wait_for_a_folder(client: TestClient) -> None:
     assert client.get(f"{BOARD}/evaluation").status_code == 200
+
+
+@pytest.mark.parametrize("name", ["flat-boxes", "tictactoe-board", "tictactoe-pieces"])
+def test_the_examples_run_on_their_own_images(client: TestClient, name: str) -> None:
+    folder = example_of(name)
+    assert folder
+
+    page = client.get(f"/pipelines/{name}/frames").text
+
+    assert (
+        "Example pipeline: " in page
+        and "the example's own" in page
+        and "No image folder yet" not in page
+    )
+    assert "<polygon" in page and "No result for this frame" not in page
+    assert ">Example</span>" in client.get("/pipelines").text
+
+
+def test_a_chosen_folder_wins_over_the_examples(client: TestClient, boards: Path) -> None:
+    choose(client, BOARD, boards)
+    page = client.get(f"{BOARD}/frames").text
+
+    assert "boards-1.png" in page and "game-1.png" not in page
+    assert "Use the example images" in page
+    choose(client, BOARD, example_of("tictactoe-board"))
+    assert "game-1.png" in client.get(f"{BOARD}/frames").text
