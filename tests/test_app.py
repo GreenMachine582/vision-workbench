@@ -48,6 +48,7 @@ def test_the_static_files_are_served(client: TestClient) -> None:
     for path in (
         "/static/components/components.css",
         "/static/components/viewer.js",
+        "/static/components/zoom.js",
         "/static/components/editor.js",
         "/gth-static/theme.css",
     ):

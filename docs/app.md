@@ -61,7 +61,10 @@ drawn with their outlines, abstentions and refusals.
 With `--label`, a frame's page has **Label this frame**. It lists what the pipeline saw, or what you saved before:
 
 - Fix a wrong label or key, and untick an item that isn't there.
-- Drag on the frame to add a missed item with a box round it, or **Add without outline**. An added item gets a key such
+- Zoom with the mouse wheel or the buttons. Drag with **Pan**, or with the middle button under any tool, to move about.
+- **Polygon** draws an odd shape: click each corner, then click the first again, double-click or press Enter.
+  `vision evaluate --match box` compares the upright boxes round the two outlines, not the outlines themselves.
+- With **Box**, drag on the frame to add a missed item with a box round it, or **Add without outline**. An added item gets a key such
   as `added-1`. Change it to the key the pipeline would use, if you match [by key](datasets.md#measuring-accuracy).
 - An item the pipeline wouldn't name needs a label, or removing.
 

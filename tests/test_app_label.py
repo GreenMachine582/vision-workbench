@@ -288,3 +288,27 @@ def test_labelling_needs_a_folder_on_this_machine(
         with pytest.raises(SystemExit):
             main(arguments)
         assert why in capsys.readouterr().err
+
+
+def test_a_drawn_polygon_is_saved_and_scored_by_box(
+    client: TestClient, folder: Path, tmp_path: Path
+) -> None:
+    """Each cell redrawn with a corner at the middle of every side: the same box, eight points."""
+    data = opened(client)
+    drawn = []
+    for polygon in data["polygon"]:
+        corners = json.loads(polygon)
+        points = []
+        for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1], strict=True):
+            points += [[x1, y1], [(x1 + x2) / 2, (y1 + y2) / 2]]
+        drawn.append(points)
+    data["polygon"] = [json.dumps(points) for points in drawn]
+    report = tmp_path / "report.json"
+
+    assert save(client, data)[0] == 200
+    index = str(folder / "tictactoe-board.index.json")
+    assert vision(["evaluate", "tictactoe-board", index, str(report), "--match", "box"]) == 0
+
+    assert [len(each["polygon"]) for each in labels(folder)] == [8] * len(drawn)
+    total = json.loads(report.read_text())["splits"]["test"]["total"]
+    assert total["precision"] == 1.0 and total["recall"] == 1.0

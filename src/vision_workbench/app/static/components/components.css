@@ -27,6 +27,11 @@
 .vw-label-layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1200px) { .vw-label-layout { grid-template-columns: minmax(0, 1fr) 22rem; } }
 .vw-drawable { cursor: crosshair; touch-action: none; user-select: none; }
+.vw-drawable.vw-panning { cursor: grab; }
+.vw-drawable [data-vw-draft] { pointer-events: none; }
+.vw-drawable polyline.vw-shape { fill: none; }
+.vw-point { fill: #fff; stroke: #000; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.vw-point.vw-first { fill: var(--gth-accent); }
 .vw-drawable [data-vw-shapes] { pointer-events: none; }
 .vw-observations .list-group-item { border-width: 0 0 1px; border-radius: 0; }
 .vw-observations [aria-pressed="true"] { background: var(--gth-brand-subtle-bg); }
@@ -43,8 +48,10 @@
 .vw-source:focus-visible { outline: 2px solid var(--gth-accent); outline-offset: -2px; }
 /* The pipeline page: side panels that fold to a narrow strip, and a stage that keeps its height. */
 .vw-panels .vw-side-body { margin-top: 0.5rem; max-height: 70vh; overflow: auto; }
-.vw-panels > section { container-type: inline-size; }
+.vw-panels > section, .vw-fit { container-type: inline-size; }
 /* As tall as the frame at the stage's width, so that nothing is left over below it. */
+.vw-fit .vw-stage { height: min(70vh, calc((100cqw - 2px) / var(--vw-ratio) + 2px)); }
+.vw-fit .vw-frame { max-height: 100%; height: 100%; margin: auto; }
 .vw-panels .vw-stage { height: min(70vh, calc((100cqw - 2px) / var(--vw-ratio) + 2px)); cursor: grab; touch-action: none; user-select: none; }
 .vw-panels .vw-stage:active { cursor: grabbing; }
 .vw-panels .vw-frame { max-height: 100%; height: 100%; margin: auto; }

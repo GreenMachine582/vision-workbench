@@ -38,44 +38,9 @@
       draw();
     }
 
-    // Zoom is "fit" or a multiple of the image's own size.
-    function zoom(to) {
-      view.zoom = to;
-      if (!frame) return;
-      frame.style.width = to === "fit" ? "" : `${frame.dataset.width * to}px`;
-      frame.style.maxWidth = to === "fit" ? "" : "none";
-      frame.style.maxHeight = to === "fit" ? "" : "none";
-      frame.style.height = to === "fit" ? "" : "auto";
-      for (const button of viewer.querySelectorAll("[data-vw-zoom]")) {
-        const on = button.dataset.vwZoom === String(to);
-        button.classList.toggle("active", on);
-        button.setAttribute("aria-pressed", String(on));
-      }
-    }
-    // Zoom by a factor, keeping what is under (x, y) of the stage where it is.
-    function step(factor, x = stage.clientWidth / 2, y = stage.clientHeight / 2) {
-      const before = frame.getBoundingClientRect();
-      const box = stage.getBoundingClientRect();
-      const shown = view.zoom === "fit"
-        ? Math.min(before.width / frame.viewBox.baseVal.width, before.height / frame.viewBox.baseVal.height)
-        : Number(view.zoom);
-      const next = Math.min(16, Math.max(0.1, shown * factor));
-      const across = (box.left + x - before.left) / before.width;
-      const down = (box.top + y - before.top) / before.height;
-      zoom(next);
-      const after = frame.getBoundingClientRect();
-      stage.scrollLeft += after.left + across * after.width - box.left - x;
-      stage.scrollTop += after.top + down * after.height - box.top - y;
-    }
-    for (const button of viewer.querySelectorAll("[data-vw-zoom]")) {
-      button.addEventListener("click", () => zoom(button.dataset.vwZoom === "fit" ? "fit" : Number(button.dataset.vwZoom)));
-    }
-    for (const button of viewer.querySelectorAll("[data-vw-step]")) {
-      button.addEventListener("click", () => step(Number(button.dataset.vwStep)));
-    }
-    zoom(view.zoom);
+    vwZoom(viewer, stage, frame, view);
 
-    // Drag moves a zoomed frame about, and the wheel zooms it.
+    // Drag moves a zoomed frame about.
     let dragged = false;
     if (stage && frame) {
       let from = null;
@@ -95,14 +60,6 @@
       });
       for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, () => (from = null));
       stage.addEventListener("dragstart", (event) => event.preventDefault());
-      stage.addEventListener("wheel", (event) => {
-        event.preventDefault(); // neither the page nor the stage scrolls
-        if (!event.deltaY) return;
-        const box = stage.getBoundingClientRect();
-        // A wheel's notch is about 100. A touch pad sends many small ones.
-        const notches = Math.max(-1, Math.min(1, event.deltaY / (event.deltaMode ? 3 : 100)));
-        step(1.25 ** -notches, event.clientX - box.left, event.clientY - box.top);
-      }, { passive: false });
     }
 
     function panels() {
