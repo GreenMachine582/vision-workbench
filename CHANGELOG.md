@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.3.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* build a pipeline's wheel only after its checks pass ([61d7a48](https://github.com/GreenMachine582/vision-workbench/commit/61d7a48ee3b418d5244e08bd1d0ca4e0333a2d24))
+* draw polygons, and zoom and pan, when labelling a frame ([f22ac75](https://github.com/GreenMachine582/vision-workbench/commit/f22ac75f8ddaf6c75c17c4b7b287377bce63c2d2))
+* label frames in the app by correcting a pipeline's results ([c79a447](https://github.com/GreenMachine582/vision-workbench/commit/c79a4470610dfc3465056835a3d01db7ce468081))
+* let a pipeline show the images of its stages ([28e7a45](https://github.com/GreenMachine582/vision-workbench/commit/28e7a4548edfbed07abf62317992bbaa71a10af2))
+* make a new pipeline from the app ([88e3aa5](https://github.com/GreenMachine582/vision-workbench/commit/88e3aa55bc7b9241f0ffab044d1eb8ca7a5236b2))
+* put a pipeline's frames, code and settings on one page ([d27e6c2](https://github.com/GreenMachine582/vision-workbench/commit/d27e6c2cd468d7f5b68e58c2e640fda9cc415ee6))
+* refuse pipeline code that goes beyond the allowlist ([aec834a](https://github.com/GreenMachine582/vision-workbench/commit/aec834a3eb06cace699028372eb76fda4340cdb7))
+* run a pipeline in its own worker process, with reload and timeout ([3a82c32](https://github.com/GreenMachine582/vision-workbench/commit/3a82c321e5d37cca0729ea65e6276d57a190117f))
+* save edited pipeline code to a folder, behind a per-start key ([9a9ce3d](https://github.com/GreenMachine582/vision-workbench/commit/9a9ce3d4033b13b69c878c40ba03aefb3d6e64c7))
+* show a folder's real frames in the app ([e689011](https://github.com/GreenMachine582/vision-workbench/commit/e689011b621090d9121627f08575e95d6ffb1313))
+* trace every evaluation count to its frames and items ([6b22217](https://github.com/GreenMachine582/vision-workbench/commit/6b222174c68f5cd8e23a7114f4b6c6b066f2e40f))
+
+
+### Bug Fixes
+
+* tidy the pipeline page after first use ([6b796d4](https://github.com/GreenMachine582/vision-workbench/commit/6b796d40fc29405a9a6f37f8f6d2c81a953aee88))
+
 ## [0.2.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
