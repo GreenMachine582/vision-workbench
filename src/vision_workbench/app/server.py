@@ -21,6 +21,7 @@ from greentechhub_ui.theme import brand_context
 
 from vision_workbench import allowlist
 from vision_workbench.app import forms, new_pipeline, sample, syntax
+from vision_workbench.app.browse import add_browse_pages
 from vision_workbench.app.folders import Folders, parse
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
 from vision_workbench.app.saved import SavedConfigs
@@ -132,6 +133,7 @@ def create_app(
         add_evaluation_pages(app, page, live, store_of)  # reads the labels, and writes nothing
         if folders.choosing:
             _add_folder_pages(app, page, live.pipeline, folders, secret)
+            add_browse_pages(app, page, secret)
         if label and secret:
             from vision_workbench.app.label_pages import add_label_pages
 
