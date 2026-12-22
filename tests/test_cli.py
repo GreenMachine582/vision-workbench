@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from vision_workbench import cli
+from vision_workbench import cli, runtime
 from vision_workbench.contracts import Frame, Observation, Refusal, Result
 from vision_workbench.runtime import UnknownPipelineError
 
@@ -124,6 +124,50 @@ def test_validate_fails_naming_the_step(
     assert "is valid" not in captured.out
     if isinstance(pipeline, FakePipeline):
         assert pipeline.session.closed
+
+
+class Dist:
+    def __init__(self, name: str, version: str) -> None:
+        self.name = name
+        self.version = version
+
+
+class Entry:
+    def __init__(self, name: str, dist: Dist | None) -> None:
+        self.name = name
+        self.value = "pkg:pipeline"
+        self.dist = dist
+
+    def load(self) -> Any:
+        raise AssertionError("listing must not import a pipeline")
+
+
+def test_list_shows_packages_and_marks_duplicates(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    entries = [
+        Entry("cards", Dist("cards-one", "1.0")),
+        Entry("cards", Dist("cards-two", "2.0")),
+        Entry("boxes", Dist("flat-boxes", "0.1.0")),
+        Entry("odd", None),
+    ]
+    monkeypatch.setattr(runtime, "entry_points", lambda group: entries)
+    assert cli.main(["list"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "NAME   PACKAGE     VERSION",
+        "boxes  flat-boxes  0.1.0",
+        "cards  cards-one   1.0      duplicate",
+        "cards  cards-two   2.0      duplicate",
+        "odd    ?           ?",
+    ]
+
+
+def test_list_says_when_nothing_is_installed(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(runtime, "entry_points", lambda group: [])
+    assert cli.main(["list"]) == 0
+    assert capsys.readouterr().out == "no pipelines are installed\n"
 
 
 def test_validate_fails_on_a_schema_error(

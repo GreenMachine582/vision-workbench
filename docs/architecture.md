@@ -17,7 +17,8 @@ A pipeline depends on the package but should import only `contracts`. Importing 
 ## How a pipeline is found, loaded, run and validated
 
 1. **Found.** A pipeline's wheel declares an entry point in the `vision.pipelines` group. The entry
-   point name is the pipeline's name. `discover()` lists them without importing anything.
+   point name is the pipeline's name. `discover()` and `vision list` list them without importing
+   anything.
 2. **Loaded.** `load_pipeline(name)` imports the object the entry point names and checks it. The
    object must be an instance, not a class. Its `contract` is checked first, so a pipeline written
    for another contract is reported as unsupported even if it lacks the other members. Then
