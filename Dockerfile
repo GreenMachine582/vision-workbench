@@ -1,5 +1,6 @@
-# The `vision` command with the base dependencies only. Add a pipeline with a derived image:
-# examples/flat-boxes/Dockerfile shows how, and docs/standalone.md explains it.
+# The last stage, built by default, is the `vision` command with the base dependencies only. Add a
+# pipeline with a derived image: examples/flat-boxes/Dockerfile shows how, and docs/standalone.md
+# explains it. `--target app` builds the browser app with the examples instead: docs/app.md.
 FROM python:3.12-slim AS build
 # The same uv as .github/workflows/ci.yml.
 RUN pip install --no-cache-dir uv==0.13.7
@@ -15,6 +16,27 @@ COPY examples/flat-boxes/pyproject.toml examples/flat-boxes/
 COPY examples/tictactoe/pyproject.toml examples/tictactoe/
 COPY src src
 RUN uv sync --locked --no-dev --no-editable
+
+# The app and the example pipelines, with their images. greentechhub-ui comes from git.
+FROM build AS app-build
+RUN apt-get update && apt-get install -y --no-install-recommends git
+COPY examples/flat-boxes examples/flat-boxes
+COPY examples/tictactoe examples/tictactoe
+RUN uv sync --locked --no-dev --no-editable --all-packages --extra app
+
+FROM python:3.12-slim AS app
+RUN useradd --create-home --uid 1000 vision
+COPY --from=app-build /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH \
+    PIP_PYTHON=/opt/venv/bin/python \
+    PYTHONUNBUFFERED=1
+WORKDIR /work
+USER vision
+EXPOSE 8790
+# A container is only reached through 0.0.0.0. The app has no login, so publish the port on the
+# host's 127.0.0.1 only. Listening there, it lets nothing be saved. Arguments to `docker run` are
+# added after these.
+ENTRYPOINT ["python", "-m", "vision_workbench.app", "--host", "0.0.0.0", "--installed"]
 
 FROM python:3.12-slim
 RUN useradd --create-home --uid 1000 vision

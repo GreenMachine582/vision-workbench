@@ -427,6 +427,7 @@ type = "feat"
 phase = "p4-app"
 owner = "lead"
 size = "s"
+status = "done"
 depends_on = ["app-frame-viewer", "docker-image"]
 acceptance = [
   "The image with the app listens on 0.0.0.0 inside the container, as an explicit setting",
