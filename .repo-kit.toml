@@ -3,11 +3,18 @@
 # https://github.com/GreenMachine582/repo-kit/blob/main/docs/configuration.md
 
 version = "0.9.0"            # the one pin; change it with `rk upgrade`
-profile = "dev-main"
+profile = "main-only"        # one trunk: `main` is the default branch and every PR's base
 
 [project]
 name = "vision-workbench"
 release_type = "python"
+extra_files = [              # release-please bumps this next to pyproject.toml
+  { path = "src/vision_workbench/__init__.py" },
+]
+
+[checks]
+# This repo's own CI jobs (.github/workflows/ci.yml) that the rulesets must require.
+required = ["test"]
 
 [tasks]
 # Open work lives in tasks.toml; TODO.md holds its generated view (docs/tasks.md).

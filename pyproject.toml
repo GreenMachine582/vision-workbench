@@ -1,6 +1,9 @@
 [project]
 name = "vision-workbench"
-version = "0.0.0"
+# The version lives in src/vision_workbench/__init__.py, which release-please bumps (an extra file in
+# .repo-kit.toml). A static version here would go stale in uv.lock on every release PR and fail
+# `uv sync --locked`; uv records no version for a dynamic one.
+dynamic = ["version"]
 description = "vision-workbench"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -12,6 +15,9 @@ dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.13"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/vision_workbench/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vision_workbench"]
