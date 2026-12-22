@@ -136,7 +136,8 @@ refused if the image or the label file changed on disk since the page was opened
 A pipeline has one page.
 
 - **Frames** on the left and **observations** on the right each fold away. **Focus frame** folds both, and **Show panels** brings them back.
-- **Zoom** with the mouse wheel, or −, +, Fit, 100% and 200%, and drag the frame to move around it.
+- **Zoom** with the mouse wheel, or −, +, Fit, 200% and Actual pixels, and drag the frame to move around it. The level
+  shown is relative to Fit, which is 100%. The zoom and the place you're looking at carry over to the next frame.
 - **Previous**, **Next** and the list change the frame without reloading the page, so unsaved code stays.
 - **Code and settings** below folds away. **Code** edits the pipeline's project, when the app was also started with
   `--pipelines` and that folder holds it. It lists the module the pipeline is loaded from and the files that imports.
