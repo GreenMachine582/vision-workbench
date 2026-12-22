@@ -43,12 +43,22 @@
 .vw-source:focus-visible { outline: 2px solid var(--gth-accent); outline-offset: -2px; }
 /* The pipeline page: side panels that fold to a narrow strip, and a stage that keeps its height. */
 .vw-panels .vw-side-body { margin-top: 0.5rem; max-height: 70vh; overflow: auto; }
-.vw-panels .vw-stage { height: 70vh; cursor: grab; touch-action: none; user-select: none; }
+.vw-panels > section { container-type: inline-size; }
+/* As tall as the frame at the stage's width, so that nothing is left over below it. */
+.vw-panels .vw-stage { height: min(70vh, calc((100cqw - 2px) / var(--vw-ratio) + 2px)); cursor: grab; touch-action: none; user-select: none; }
 .vw-panels .vw-stage:active { cursor: grabbing; }
-.vw-panels .vw-frame { max-height: 100%; height: auto; margin: auto; }
-.vw-toggle { width: 100%; }
-.vw-no-left [data-vw-side="left"] .vw-side-body, .vw-no-right [data-vw-side="right"] .vw-side-body { display: none; }
-.vw-no-left [data-vw-side="left"] span, .vw-no-right [data-vw-side="right"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.vw-panels .vw-frame { max-height: 100%; height: 100%; margin: auto; }
+.vw-side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+[data-vw-side="right"] .vw-side-head { flex-direction: row-reverse; }
+.vw-side-name { display: none; }
+.vw-no-left [data-vw-side="left"] :is(.vw-side-body, .vw-side-title),
+.vw-no-right [data-vw-side="right"] :is(.vw-side-body, .vw-side-title) { display: none; }
+/* Folded, the button is a strip with the panel's name down it. */
+.vw-no-left [data-vw-side="left"] button, .vw-no-right [data-vw-side="right"] button { width: 100%; }
+@media (min-width: 768px) {
+  .vw-no-left [data-vw-side="left"] button, .vw-no-right [data-vw-side="right"] button { height: 12rem; }
+  .vw-no-left [data-vw-side="left"] .vw-side-name, .vw-no-right [data-vw-side="right"] .vw-side-name { display: block; margin: 0.5rem auto; writing-mode: vertical-rl; }
+}
 @media (min-width: 768px) {
   .vw-panels { grid-template-columns: 14rem minmax(0, 1fr); }
   .vw-panels.vw-no-left { grid-template-columns: 2.75rem minmax(0, 1fr); }

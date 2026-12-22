@@ -14,10 +14,10 @@
     <input type="range" class="form-range vw-range" min="0" max="100" value="100" data-vw-opacity>
   </label>
   <div class="btn-group btn-group-sm" role="group" aria-label="Zoom">
-    <button type="button" class="btn btn-outline-secondary" data-vw-step="0.8" aria-label="Zoom out">&minus;</button>
-    <button type="button" class="btn btn-outline-secondary" data-vw-step="1.25" aria-label="Zoom in">+</button>
-    {% for value, text in (("fit", "Fit"), ("1", "100%"), ("2", "200%")) %}
-    <button type="button" class="btn btn-outline-secondary{% if value == 'fit' %} active{% endif %}" data-vw-zoom="{{ value }}" aria-pressed="{{ 'true' if value == 'fit' else 'false' }}">{{ text }}</button>
+    <button type="button" class="btn btn-outline-secondary" data-vw-step="0.8" aria-label="Zoom out" title="Zoom out (mouse wheel)">&minus;</button>
+    <button type="button" class="btn btn-outline-secondary" data-vw-step="1.25" aria-label="Zoom in" title="Zoom in (mouse wheel)">+</button>
+    {% for value, text, tip in (("fit", "Fit", "Show the whole frame"), ("1", "100%", "Actual size"), ("2", "200%", "Twice actual size")) %}
+    <button type="button" class="btn btn-outline-secondary{% if value == 'fit' %} active{% endif %}" data-vw-zoom="{{ value }}" title="{{ tip }}" aria-pressed="{{ 'true' if value == 'fit' else 'false' }}">{{ text }}</button>
     {% endfor %}
   </div>
 </div>
@@ -26,7 +26,7 @@
   <strong>Refused: {{ result.refusal.code }}</strong><br>{{ result.refusal.detail }}
 </div>
 {% endif %}
-<div class="vw-stage">
+<div class="vw-stage" style="--vw-ratio: {{ width / height }}">
   {#- (0, 0) is the centre of the top-left pixel, hence the half pixel. #}
   <svg class="vw-frame" viewBox="-0.5 -0.5 {{ width }} {{ height }}" data-width="{{ width }}" role="img" aria-label="Frame {{ result.frame_id }}">
     {{ caller() }}
@@ -43,8 +43,9 @@
 </div>
 {% endmacro %}
 
-{% macro vw_observation_list(result, colors) %}
-{% call gth_card(title="Observations (%d)"|format(result.observations|length), body_class="p-0") %}
+{#- Without `titled`, whatever holds it says what it is. #}
+{% macro vw_observation_list(result, colors, titled=true) %}
+{% call gth_card(title="Observations (%d)"|format(result.observations|length) if titled else none, body_class="p-0") %}
 {% if result.observations %}
 <ul class="list-group list-group-flush vw-observations">
   {% for seen in result.observations %}
