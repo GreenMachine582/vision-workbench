@@ -47,6 +47,10 @@ class LabelStore:
         index = self._index(self._index_file(pipeline))
         return {e.path: e.review == "reviewed" for e in index.entries if e.labels is not None}
 
+    def entries(self, pipeline: str) -> tuple[Entry, ...]:
+        """Every frame the pipeline's index lists."""
+        return self._index(self._index_file(pipeline)).entries
+
     def load(self, pipeline: str, frame: str) -> Stored:
         entry = _entry(self._index(self._index_file(pipeline)), frame)
         if entry is None or entry.labels is None:

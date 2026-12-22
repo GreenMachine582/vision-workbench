@@ -5,6 +5,7 @@
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
 {% block header_actions %}
+<a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/evaluation" title="How well it does on your reviewed labels"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Evaluation</a>
 <form method="post" action="/pipelines/{{ pipeline|urlencode }}/reload">
   <button class="btn btn-outline-secondary" title="Read the code and the folder again, and run every frame">
     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reload</button>
