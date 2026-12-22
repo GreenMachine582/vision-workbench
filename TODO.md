@@ -14,7 +14,6 @@ Done when a pipeline can be tuned in the browser: change its config or code, see
 
 - [ ] **(lead)** Config form generated from config_model
 - [ ] **(lead)** Define and update a pipeline's code in the app
-- [ ] **(lead)** Run the app in a container
 
 ## Phase 5: Export
 

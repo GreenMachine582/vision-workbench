@@ -87,6 +87,15 @@ def test_the_sample_pages_are_not_there(client: TestClient) -> None:
     assert client.get("/pipelines/nope/frames").status_code == 404
 
 
+def test_installed_pipelines_run_on_their_own_images_where_none_can_be_chosen() -> None:
+    """As in a container: no --frames, and no choosing."""
+    with TestClient(create_app(installed=True), base_url="http://127.0.0.1:8790") as made:
+        page = made.get(BOARD).text
+
+    assert "game-1.png" in page
+    assert "Change folder" not in page
+
+
 def test_a_missing_folder_is_reported_at_start(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -15,7 +15,7 @@
 {% if problem %}
 <div class="alert alert-danger" role="alert"><strong>They couldn't be compared.</strong> {{ problem }}</div>
 {% elif not kept %}
-{{ gth_empty_state("Nothing is kept yet. On the evaluation page, choose Keep this evaluation, then change the code or the settings.") }}
+{{ gth_empty_state("Nothing is kept yet. On the evaluation page, choose Keep this evaluation, then change the code or the settings." if can_keep else "Nothing is kept, and the app can't keep anything when it listens beyond this machine, as in a container.") }}
 {% else %}
 <p class="text-body-secondary">Kept {{ kept.kept_at.astimezone().strftime("%d %b %Y, %H:%M") }}, matched by {{ kept.match }}.
   {% if settings %}Settings changed since:

@@ -71,6 +71,17 @@ def test_only_the_apps_own_pages_may_keep(client: TestClient, folder: Path) -> N
     assert "Nothing is kept yet" in compared(client)
 
 
+def test_an_app_that_others_can_reach_keeps_nothing(folder: Path) -> None:
+    """As in a container, which listens on 0.0.0.0 and so has no key."""
+    label(folder, [{"key": "cell:0,0", "label": "cell"}])
+    app = create_app(frames=folder, installed=True)
+    with TestClient(app, base_url="http://127.0.0.1:8790") as client:
+        assert "Keep this evaluation" not in client.get(PAGE).text
+        assert keep(client, "")[0] == 403
+        assert "keep anything" in compared(client)
+    assert not (folder / "tictactoe-board.kept.json").exists()
+
+
 def test_a_kept_evaluation_is_compared_with_the_current_one(
     client: TestClient, folder: Path
 ) -> None:

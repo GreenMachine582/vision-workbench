@@ -359,6 +359,7 @@ def add_evaluation_pages(
         folder = live.folders.of(name)
         run = pipeline.results(folder)
         context: dict[str, Any] = {"pipeline": name, "kept": None, "problem": ""}
+        context["can_keep"] = bool(secret)
 
         def answer(**more: Any) -> HTMLResponse:
             return page(request, "pages/evaluation_compare.html", **(context | more))
