@@ -19,8 +19,8 @@ something unnamed, or refuse a frame it can't read, instead of guessing.
 
 > [!NOTE]
 > **Status: pre-alpha.** Listing, checking and running pipelines work today, natively and in a container you build
-> yourself. The contract is at major 0, so it may change in any release. Evaluation and export are planned, and the
-> [app](docs/app.md) only shows made-up data so far: see the [roadmap](docs/roadmap.md).
+> yourself. The contract is at major 0, so it may change in any release. Evaluation, export and an app are planned: see
+> the [roadmap](docs/roadmap.md).
 
 ## 🧩 Scope
 
