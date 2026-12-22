@@ -23,6 +23,8 @@ ten modules in one package.
 - `vision_workbench.images`: finds image files and reads them as RGB arrays.
 - `vision_workbench.overlay`: draws a result over its frame. It and `images` are the only modules
   that import Pillow, which comes with the optional extra `images`.
+- `vision_workbench.allowlist`: what pipeline code edited in the app may use, checked without running it. A guard rail,
+  not a security boundary. Standard library only.
 - `vision_workbench.colors`: the colour of each label, shared by overlays and the app. Standard library only.
 - `vision_workbench.app`: the browser app, in the `app` extra. Nothing else imports it. See [app.md](app.md).
 - `vision_workbench.cli`: the `vision` command. It may import the others, and loads `images`

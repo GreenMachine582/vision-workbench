@@ -33,15 +33,31 @@ config, stages, scores and source belong to one pipeline.
 | Config | A form made from that pipeline's config model. On `tictactoe-pieces`, try a threshold of 2 |
 | Stages | The named intermediate images a pipeline may offer. `tictactoe-pieces` offers none |
 | Evaluation | Counts by label and split, and the frames that weren't right. `tictactoe-board` has no report |
-| Code | A pipeline's source files in an editor, with a syntax check |
+| Code | A pipeline's source files in an editor, with a check of the code |
 
 On the Frames tab, selecting an outline or a row selects both. The up and down arrows step through the list, and
 Escape clears the selection.
 
 ## Editing code
 
-The editor shows made-up source. **Check syntax** parses it without running it. **Save** is off: nothing you type is
+The editor shows made-up source. **Check code** parses it and compares it with the allowlist, without running it. **Save** is off: nothing you type is
 kept, written to disk or run.
+
+### What the code may use
+
+Anything not listed in [`allowlist.py`](../src/vision_workbench/allowlist.py) is refused:
+
+- **Imports:** `numpy` and `cv2` (each function by name, none that reads or writes a file), a few names from
+  `pydantic`, `typing`, `numpy.typing`, `collections.abc`, `dataclasses` and `vision_workbench.contracts`, and names
+  from the pipeline's own files.
+- **Built-ins and attributes:** the listed ones, such as `len` and `.shape`, plus names the pipeline defines. A
+  pipeline may not reuse a name that arrays or pydantic models already have, such as `copy` or `data`.
+- **Syntax:** ordinary functions, classes, loops, `try`, `with`, `raise` and decorators. No `async`, `global`, `del`,
+  `yield` or `match`.
+
+To allow more, add the name to that file. Passing the check does **not** make code safe to run: it is a guard rail
+against mistakes and obvious misuse. It judges `.py` files only, and `vision run` in a terminal doesn't use it.
+`cv2` is allowed here, but the workbench doesn't install it: a pipeline that imports it must depend on it.
 
 Saved code will go straight to the files of pipeline projects in a folder you point the app at, so your own editor and
 git see it.
@@ -74,7 +90,7 @@ The pages are thin: they hand data to the macros in
 | `vw_schema_form` | A form for the fields that `app/forms.py` reads from a schema |
 | `vw_stage_strip` | Numbered thumbnails of stages |
 | `vw_pipeline_tabs` | The sections of one pipeline, as links |
-| `vw_code_editor` | A plain editor with line numbers and a syntax check, without highlighting |
+| `vw_code_editor` | A plain editor with line numbers and a check of the code, without highlighting |
 | `vw_filter_links` | A one-of-many filter, each choice with its own address |
 
 A component knows nothing about any one pipeline or page, so that it can move to a shared package later. Their styles

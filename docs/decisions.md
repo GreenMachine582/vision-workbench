@@ -108,6 +108,15 @@ same code, and git keeps the history. Saving is not wired up yet: [app.md](app.m
 Rejected: a site for a single pipeline, keeping edited code anywhere but the project's own files, and a richer editor such as Monaco or CodeMirror, which would need a build step
 or a large copy of someone else's files.
 
+### Code edited in the app may only use what is listed
+
+`vision_workbench.allowlist` names the imports, library functions, attributes, built-ins and syntax that pipeline code
+may use, and refuses the rest. NumPy and OpenCV are listed function by function, with nothing that reads or writes a
+file. It reads the source without running it, so the app can call it on Save and the worker again when it loads a
+pipeline. It catches mistakes and obvious misuse; it is not a sandbox, and container isolation is left for later.
+
+Rejected: allowing a library and banning only its file functions, because a new release would be allowed by default.
+
 ## Notes
 
 - Contract major 0 may change in any release. A pipeline is loaded only when its `contract` equals

@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from greentechhub_ui.navigation import NavItem, build_nav_items
 from greentechhub_ui.theme import brand_context
 
+from vision_workbench import allowlist
 from vision_workbench.app import forms, sample, sample_code, syntax
 from vision_workbench.app.guard import LocalOnly
 from vision_workbench.colors import label_colors
@@ -149,8 +150,22 @@ def create_app() -> FastAPI:
         return tab(request, name, "code", file=file, source=files[file])
 
     @app.post("/check")
-    def check(request: Request, source: str = Form("")) -> HTMLResponse:
-        """Parse what is in the editor. Nothing is saved or run."""
-        return page(request, "parts/check_result.html", problem=syntax.check(source))
+    def check(
+        request: Request,
+        source: str = Form(""),
+        pipeline: str = Form(""),
+        file: str = Form("pipeline.py"),
+    ) -> HTMLResponse:
+        """Parse what is in the editor against the allowlist. Nothing is saved or run."""
+        problem = syntax.check(source)
+        found: list[allowlist.Violation] = []
+        if problem is None:
+            # The pipeline's other files say what this one may import from them.
+            files = dict(find(pipeline).files) if pipeline else {}
+            files[file] = source
+            found = allowlist.check(files, "tictactoe")
+        return page(
+            request, "parts/check_result.html", problem=problem, violations=found, file=file
+        )
 
     return app

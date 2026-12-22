@@ -1,13 +1,15 @@
-{#- A plain source editor: line numbers, Tab to indent, a note of unsaved changes and a syntax
-    check. Behaviour is in static/components/editor.js. htmx posts the form to `check_url`, and the
+{#- A plain source editor: line numbers, Tab to indent, a note of unsaved changes and a check
+    of the code. Behaviour is in static/components/editor.js. htmx posts the form to `check_url`, and the
     answer lands under it. `blocked` says why Save is off, and is none once saving works.
     It does not highlight syntax. -#}
-{% macro vw_code_editor(filename, source, check_url, blocked=none) %}
+{% macro vw_code_editor(filename, source, check_url, pipeline="", blocked=none) %}
 <form class="vw-editor-form" data-vw-editor hx-post="{{ check_url }}" hx-target="find [data-vw-result]" hx-swap="innerHTML">
+  <input type="hidden" name="file" value="{{ filename }}">
+  <input type="hidden" name="pipeline" value="{{ pipeline }}">
   <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
     <code>{{ filename }}</code>
     <span class="text-body-secondary small me-auto" data-vw-dirty hidden>Unsaved changes</span>
-    <button type="submit" class="btn btn-sm btn-outline-secondary ms-auto">Check syntax</button>
+    <button type="submit" class="btn btn-sm btn-outline-secondary ms-auto">Check code</button>
     <button type="button" class="btn btn-sm btn-primary" {% if blocked %}disabled{% endif %}>Save</button>
   </div>
   <div class="vw-editor">
