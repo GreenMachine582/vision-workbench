@@ -146,8 +146,8 @@ def test_list_shows_packages_and_marks_duplicates(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     entries = [
-        Entry("cards", Dist("cards-one", "1.0")),
-        Entry("cards", Dist("cards-two", "2.0")),
+        Entry("boats", Dist("boats-one", "1.0")),
+        Entry("boats", Dist("boats-two", "2.0")),
         Entry("boxes", Dist("flat-boxes", "0.1.0")),
         Entry("odd", None),
     ]
@@ -155,9 +155,9 @@ def test_list_shows_packages_and_marks_duplicates(
     assert cli.main(["list"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "NAME   PACKAGE     VERSION",
+        "boats  boats-one   1.0      duplicate",
+        "boats  boats-two   2.0      duplicate",
         "boxes  flat-boxes  0.1.0",
-        "cards  cards-one   1.0      duplicate",
-        "cards  cards-two   2.0      duplicate",
         "odd    ?           ?",
     ]
 

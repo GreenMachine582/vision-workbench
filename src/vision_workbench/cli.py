@@ -45,11 +45,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument(
         "--config", type=Path, metavar="FILE", help="a JSON file with the pipeline's settings"
     )
+    run.add_argument(
+        "--overlays", action="store_true", help="also write each image with its result drawn on it"
+    )
     args = parser.parse_args(argv)
     if args.command == "list":
         return _list()
     if args.command == "run":
-        return _run(args.name, args.input, args.output, args.config)
+        return _run(args.name, args.input, args.output, args.config, args.overlays)
     return _validate(args.name)
 
 
@@ -97,13 +100,14 @@ def _validate(name: str) -> int:
     return 0
 
 
-def _run(name: str, source: Path, output: Path, config_file: Path | None) -> int:
+def _run(name: str, source: Path, output: Path, config_file: Path | None, overlays: bool) -> int:
     # File names can hold characters that a Windows console or pipe can't show.
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, TextIOWrapper):
             stream.reconfigure(errors="backslashreplace")
     try:
         from vision_workbench.images import ImageError, find_images, read_image
+        from vision_workbench.overlay import overlay_png
     except ModuleNotFoundError as error:
         if (error.name or "").split(".")[0] != "PIL":
             raise
@@ -126,13 +130,14 @@ def _run(name: str, source: Path, output: Path, config_file: Path | None) -> int
 
     # The whole name goes in, extension and subfolder too, so no two images share a result file.
     targets = {image: output / f"{image}.json" for image in images}
+    pictures = {image: output / f"{image}.overlay.png" for image in images}
     read = refused = failed = 0
     stopped = False
     step = "clearing old results"
     try:
         with closing(session):
-            # A result left from an earlier run must not pass for one from this run.
-            for target in targets.values():
+            # Files left from an earlier run must not pass for ones from this run.
+            for target in (*targets.values(), *pictures.values()):
                 target.unlink(missing_ok=True)
             for image, path in images.items():
                 step = image
@@ -144,7 +149,9 @@ def _run(name: str, source: Path, output: Path, config_file: Path | None) -> int
                     continue
                 frame = Frame(image, pixels)
                 result = validate_result(pipeline, frame, session.process(frame))
-                _write(targets[image], result.model_dump_json(indent=2))
+                _write(targets[image], (result.model_dump_json(indent=2) + "\n").encode())
+                if overlays:
+                    _write(pictures[image], overlay_png(frame, result, pipeline.labels))
                 if result.refusal is not None:
                     refused += 1
                 else:
@@ -185,12 +192,12 @@ def _describe(result: Result) -> str:
     return f"ok, observations: {len(result.observations)}, abstained: {abstained}"
 
 
-def _write(target: Path, text: str) -> None:
-    """Write through a temporary file, so a crash never leaves half a result."""
+def _write(target: Path, data: bytes) -> None:
+    """Write through a temporary file, so a crash never leaves half a file."""
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(f"{target.name}.partial")
     try:
-        partial.write_text(text + "\n", encoding="utf-8", newline="\n")
+        partial.write_bytes(data)
         partial.replace(target)
     finally:
         partial.unlink(missing_ok=True)

@@ -5,8 +5,13 @@
 This page says why the phases come in this order, and how to tell that each one is finished. The
 tasks themselves are in [TODO.md](../TODO.md), which is generated from `tasks.toml`.
 
-The order follows one idea: the contract is the part that is expensive to change, so it should meet
-two unrelated games before it is frozen, and tools should be built on something already in use.
+The order follows one idea: the contract is the part that is expensive to change. So it is tried on
+generated images first, the tools are built on something already in use, and the contract is frozen
+only after a real application has used it.
+
+An application that uses pipelines is called a consumer here. One consumer may use several
+pipelines, one for each kind of thing it looks for. They needn't know about each other: the consumer
+puts their results together.
 
 ## Phase 1: Standalone use
 
@@ -16,14 +21,18 @@ phase needs it: evaluation, export and the app all start by running a pipeline o
 **Exit test:** someone with only this repo runs a pipeline on a folder of images, and looks at the
 results drawn on them, without writing Python. It works from a published container as well.
 
-## Phase 2: A second kind of pipeline
+## Phase 2: Generated tic-tac-toe
 
-`flat-boxes` was written alongside the contract, so it can't show what the contract gets wrong. A
-real game can. This comes before evaluation because a change to the contract would change the
-stored labels and expected results too.
+`flat-boxes` was written alongside the contract, so it can't show much about what the contract gets
+wrong. A generated tic-tac-toe board asks more of it: one pipeline finds the board and its cells,
+another finds the pieces, and a caller combines the two. The exact truth is known for every image, so
+the whole test suite can use it.
 
-**Exit test:** a pipeline for a second game, in its own wheel, reads that game's saved frames
-through the same command. Every contract change it needed is written down, with the reason.
+Generated images prove the contract and the tools. They say nothing about how accurate a pipeline is
+on real images, which is why the contract isn't frozen here.
+
+**Exit test:** a caller rebuilds the whole position from two pipelines that know nothing of each
+other. What running several pipelines on one frame needs from the contract is written down.
 
 ## Phase 3: Evaluation
 
@@ -58,18 +67,19 @@ reached at all, so there the host's side of the port is published on 127.0.0.1 o
 **Exit test:** a pipeline can be tuned in the browser from frame to evaluation, and a crash or a
 hang in it leaves the app running.
 
-## Phase 6: Train Valley World
+## Phase 6: First real consumer
 
-The solver already has a working detector, so moving it early would gain little and would bend the
-contract towards one game. By this phase there are tools to show that nothing got worse. The adapter
-lives in the solver's repo, and nothing about the game comes into this one.
+An application that already has a working detector moves it behind the contract. Doing this early
+would gain that application little, and would bend the contract towards it. By this phase there are
+tools to show that nothing got worse. The adapter lives in the consumer's own repo, and nothing about
+what it looks at comes into this one.
 
-One question is left open until then: the solver retries frames once later ones have been read, so
+One question is left open until then: a detector may retry a frame once later ones have been read, so
 an early result can change. Whether a session needs a `finish()` step for that is decided on the
 evidence.
 
-**Exit test:** the solver gets the same results through Vision Workbench as from its own command.
-Two unrelated games then use the contract, and major 1 is frozen.
+**Exit test:** the consumer gets the same results through Vision Workbench as from the detector it
+had before. The contract has then been used for real, and major 1 is frozen.
 
 ## Later
 

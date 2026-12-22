@@ -3,17 +3,18 @@
 
 Done when someone with only this repo can run a pipeline on a folder of images, and look at the results, without writing Python.
 
-- [ ] **(lead)** Draw a result over its image
 - [ ] **(lead)** Publish the container image to GHCR on release
 - [ ] **(you)** Release Phase 1 and make the GHCR package public
 
-## Phase 2: A second kind of pipeline
+## Phase 2: Generated tic-tac-toe
 
-Done when a pipeline for a second, unrelated game reads its saved frames through `vision run`, and every contract change it forced is recorded.
+Done when a caller can rebuild a whole generated position from two pipelines that know nothing of each other, and what that needs from the contract is recorded.
 
-- [ ] **(you)** Pick the second game and supply saved frames
-- [ ] **(lead)** Build the second game's pipeline as its own wheel
-- [ ] **(lead)** Record every contract change the second pipeline forces
+- [ ] **(lead)** Generate tic-tac-toe images with exact ground truth
+- [ ] **(lead)** Pipeline for the tic-tac-toe board and its cells
+- [ ] **(lead)** Pipeline for the tic-tac-toe pieces
+- [ ] **(lead)** Use both tic-tac-toe pipelines in the test suite
+- [ ] **(lead)** Record what several pipelines on one frame need from the contract
 
 ## Phase 3: Evaluation
 
@@ -46,12 +47,12 @@ Done when a pipeline can be tuned in the browser: change its config or code, see
 - [ ] **(lead)** Evaluation view
 - [ ] **(lead)** Run the app in a container
 
-## Phase 6: Train Valley World
+## Phase 6: First real consumer
 
-Done when the solver reads its board through Vision Workbench with the same results as before, and contract major 1 is released.
+Done when an application gets the same results through Vision Workbench as from the detector it had before, and contract major 1 is released.
 
-- [ ] **(lead)** Adapter in the Train Valley World solver
-- [ ] **(lead)** Prove the adapter matches tvw-detect
+- [ ] **(lead)** Adapter in a consumer's own repo
+- [ ] **(lead)** Prove the adapter matches the consumer's existing detector
 - [ ] **(lead)** Decide whether a session needs finish()
 - [ ] **(lead)** Freeze contract major 1
 

@@ -92,6 +92,7 @@ phase = "p1-standalone"
 owner = "lead"
 size = "m"
 depends_on = ["vision-run"]
+status = "done"
 acceptance = [
   "An option of `vision run` writes one picture per image, with polygons, labels and scores",
   "Abstentions look different from named observations, and a refused frame shows its code",
@@ -147,56 +148,80 @@ acceptance = [
 ]
 
 # ---------------------------------------------------------------------------
-# Phase 2: A second kind of pipeline
+# Phase 2: Generated tic-tac-toe
 # ---------------------------------------------------------------------------
 
-[phases.p2-second-pipeline]
-title = "Phase 2: A second kind of pipeline"
+[phases.p2-tictactoe]
+title = "Phase 2: Generated tic-tac-toe"
 order = 2
-done_when = "a pipeline for a second, unrelated game reads its saved frames through `vision run`, and every contract change it forced is recorded."
+done_when = "a caller can rebuild a whole generated position from two pipelines that know nothing of each other, and what that needs from the contract is recorded."
 
 [[tasks]]
-id = "pick-second-game"
-title = "Pick the second game and supply saved frames"
-type = "chore"
-phase = "p2-second-pipeline"
-owner = "you"
+id = "tictactoe-generator"
+title = "Generate tic-tac-toe images with exact ground truth"
+type = "feat"
+phase = "p2-tictactoe"
+owner = "lead"
 priority = 1
 size = "s"
-summary = """
-Suggestion: the Exapunks card game, since GreenMachine582/exapunks-bots already has vision code for it. Cards on a
-table have little in common with a rail map, which is what makes it a useful test of the contract.
-"""
 acceptance = [
-  "The game is chosen, and frames from at least three separate sessions are available, with the session known for each",
-  "It is decided whether the frames may be published",
+  "The same seed gives the same RGB pixels and truth: the board's corners, each cell and each piece",
+  "Position, size, colours, line thickness, pieces and light noise vary, and there are empty boards, full boards and images with no board",
+  "It needs only numpy, and no pipeline can see the truth",
 ]
 
 [[tasks]]
-id = "second-pipeline"
-title = "Build the second game's pipeline as its own wheel"
+id = "tictactoe-board"
+title = "Pipeline for the tic-tac-toe board and its cells"
 type = "feat"
-phase = "p2-second-pipeline"
+phase = "p2-tictactoe"
 owner = "lead"
-size = "l"
-depends_on = ["pick-second-game", "vision-run"]
+size = "m"
+depends_on = ["tictactoe-generator"]
 acceptance = [
-  "It lives outside this package, installs as its own wheel and passes `vision validate`",
-  "It reads the saved frames through `vision run`, and abstains or refuses instead of guessing",
+  "It gives a board space with its homography, and nine cells with stable keys",
+  "It refuses an image with no board",
 ]
 
 [[tasks]]
-id = "contract-lessons"
-title = "Record every contract change the second pipeline forces"
-type = "docs"
-phase = "p2-second-pipeline"
+id = "tictactoe-pieces"
+title = "Pipeline for the tic-tac-toe pieces"
+type = "feat"
+phase = "p2-tictactoe"
+owner = "lead"
+size = "m"
+depends_on = ["tictactoe-generator"]
+acceptance = [
+  "It outlines each X and O, and abstains when it isn't sure which one it sees",
+  "It is in the same wheel as the board pipeline, but doesn't import or call it",
+]
+
+[[tasks]]
+id = "tictactoe-tests"
+title = "Use both tic-tac-toe pipelines in the test suite"
+type = "test"
+phase = "p2-tictactoe"
 owner = "lead"
 size = "s"
-depends_on = ["second-pipeline"]
-paths = ["docs/decisions.md", "src/vision_workbench/contracts.py"]
+depends_on = ["tictactoe-board", "tictactoe-pieces"]
 acceptance = [
-  "docs/decisions.md lists each change with the need behind it, or says that none was needed",
-  "Each change is made in the contract, and flat-boxes still passes",
+  "Both are compared with the truth over many seeds, with some held back until the end, and the rates are reported",
+  "A test rebuilds the whole position from the two results, and the docs show how",
+  "Both pass `vision validate` and work through `vision run`",
+]
+
+[[tasks]]
+id = "several-pipelines"
+title = "Record what several pipelines on one frame need from the contract"
+type = "docs"
+phase = "p2-tictactoe"
+owner = "lead"
+size = "s"
+depends_on = ["tictactoe-tests"]
+paths = ["docs/decisions.md"]
+acceptance = [
+  "docs/decisions.md says what this showed, including which work the pipelines repeat",
+  "It says what evidence would justify passing one pipeline's result to another",
 ]
 
 # ---------------------------------------------------------------------------
@@ -216,7 +241,7 @@ phase = "p3-evaluation"
 owner = "lead"
 priority = 1
 size = "m"
-depends_on = ["contract-lessons"]
+depends_on = ["several-pipelines"]
 acceptance = [
   "Each entry has a path, content hash, session, split, label file and review status",
   "A session belongs to exactly one split, and an index that breaks this is refused",
@@ -415,41 +440,42 @@ acceptance = [
 ]
 
 # ---------------------------------------------------------------------------
-# Phase 6: Train Valley World
+# Phase 6: First real consumer
 # ---------------------------------------------------------------------------
 
-[phases.p6-train-valley]
-title = "Phase 6: Train Valley World"
+[phases.p6-consumer]
+title = "Phase 6: First real consumer"
 order = 6
-done_when = "the solver reads its board through Vision Workbench with the same results as before, and contract major 1 is released."
+done_when = "an application gets the same results through Vision Workbench as from the detector it had before, and contract major 1 is released."
 
 [[tasks]]
-id = "train-valley-adapter"
-title = "Adapter in the Train Valley World solver"
+id = "consumer-adapter"
+title = "Adapter in a consumer's own repo"
 type = "feat"
-phase = "p6-train-valley"
+phase = "p6-consumer"
 owner = "lead"
 priority = 1
 size = "l"
-depends_on = ["contract-lessons", "vision-test"]
+depends_on = ["several-pipelines", "vision-test"]
 summary = """
-The code goes in GreenMachine582/train-valley-world-solver. Nothing about the game comes into this repo.
+The code goes in the consumer's repo. Nothing about what it looks at comes into this one. A consumer may need several
+pipelines, one for each kind of thing it looks for.
 """
 acceptance = [
-  "The solver's detector is offered as a `vision.pipelines` entry point and passes `vision validate`",
-  "The solver still works without Vision Workbench's app extra",
+  "The consumer's existing detector is offered as one or more `vision.pipelines` entry points that pass `vision validate`",
+  "The consumer still works without Vision Workbench's app extra",
 ]
 
 [[tasks]]
-id = "train-valley-parity"
-title = "Prove the adapter matches tvw-detect"
+id = "consumer-parity"
+title = "Prove the adapter matches the consumer's existing detector"
 type = "test"
-phase = "p6-train-valley"
+phase = "p6-consumer"
 owner = "lead"
 size = "m"
-depends_on = ["train-valley-adapter"]
+depends_on = ["consumer-adapter"]
 acceptance = [
-  "On the solver's reference frames, `vision run` and `tvw-detect` agree on every cell, label and refusal",
+  "On the consumer's reference frames, `vision run` and its existing detector agree on every observation, label and refusal",
   "Any difference is explained and accepted by the owner, not hidden by a tolerance",
 ]
 
@@ -457,32 +483,32 @@ acceptance = [
 id = "decide-session-finish"
 title = "Decide whether a session needs finish()"
 type = "docs"
-phase = "p6-train-valley"
+phase = "p6-consumer"
 owner = "lead"
 size = "s"
-depends_on = ["train-valley-parity"]
+depends_on = ["consumer-parity"]
 paths = ["docs/decisions.md"]
 summary = """
-The solver retries frames it couldn't place once later frames have been read, so an early result can change.
+A detector may retry a frame it couldn't place once later frames have been read, so an early result can change.
 `process` has no way to say so.
 """
 acceptance = [
   "docs/decisions.md records the choice, with evidence from the parity run",
-  "If it is needed, it is in the contract and both games' pipelines pass with it",
+  "If it is needed, it is in the contract, and the consumer's pipelines and the examples pass with it",
 ]
 
 [[tasks]]
 id = "freeze-contract-1"
 title = "Freeze contract major 1"
 type = "feat"
-phase = "p6-train-valley"
+phase = "p6-consumer"
 owner = "lead"
 size = "m"
-depends_on = ["decide-session-finish", "contract-lessons"]
+depends_on = ["decide-session-finish"]
 acceptance = [
   "CONTRACT_MAJOR is 1, and the docs say which changes would need a 2",
   "A test fails when the contract's schemas change by accident",
-  "The pipelines of both games, and flat-boxes, are on contract 1",
+  "The consumer's pipelines and every example are on contract 1",
 ]
 
 # ---------------------------------------------------------------------------
@@ -503,7 +529,7 @@ phase = "later"
 owner = "lead"
 depends_on = ["app-frame-viewer", "dataset-index"]
 acceptance = [
-  "Frames from two different games can be labelled and reviewed in the app, and saved to the dataset index",
+  "Images from two unrelated sources can be labelled and reviewed in the app, and saved to the dataset index",
 ]
 
 [[tasks]]

@@ -13,7 +13,7 @@ def demo(tmp_path_factory: pytest.TempPathFactory) -> ConsumerEnv:
     env = ConsumerEnv(tmp_path_factory.mktemp("vision-demo"))
     write_guide_files(env.root)
     env.install(f"vision-workbench[images] @ {REPO.as_uri()}")
-    env.install("./brightness")
+    env.install("./brightness", REPO / "examples" / "flat-boxes")
     return env
 
 
@@ -44,3 +44,18 @@ def test_the_guides_config_changes_the_outcome(demo: ConsumerEnv) -> None:
     printed = demo.run([*command, "--config", "strict.json"])
     assert "abstained: 1" in printed
     assert shown(printed)
+
+
+def test_the_guides_drawing_gets_an_overlay(demo: ConsumerEnv) -> None:
+    demo.run([demo.python, "make_drawing.py"])
+    command: list[str | Path] = [
+        demo.vision,
+        "run",
+        "flat-boxes",
+        "drawing.png",
+        "out-boxes",
+        "--overlays",
+    ]
+    assert "observations: 4, abstained: 1" in demo.run(command)
+    assert (demo.root / "out-boxes" / "drawing.png.overlay.png").is_file()
+    assert (GUIDE.parent / "images" / "overlay.png").is_file()

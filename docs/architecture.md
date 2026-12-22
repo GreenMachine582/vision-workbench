@@ -3,7 +3,7 @@
 # 🏗️ Architecture
 
 vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
-four modules in one package.
+five modules in one package.
 
 ## Modules
 
@@ -11,13 +11,14 @@ four modules in one package.
   standard library, numpy and pydantic.
 - `vision_workbench.runtime`: finds, loads and checks pipelines. It may import only the standard
   library, pydantic and `vision_workbench.contracts`.
-- `vision_workbench.images`: finds image files and reads them as RGB arrays. It is the only module
-  that imports Pillow, which comes with the optional extra `images`.
-- `vision_workbench.cli`: the `vision` command. It may import the others, and loads `images` only
-  for `vision run`.
+- `vision_workbench.images`: finds image files and reads them as RGB arrays.
+- `vision_workbench.overlay`: draws a result over its frame. It and `images` are the only modules
+  that import Pillow, which comes with the optional extra `images`.
+- `vision_workbench.cli`: the `vision` command. It may import the others, and loads `images`
+  and `overlay` only for `vision run`.
 
 A pipeline depends on the package but should import only `contracts`. Importing `contracts` or
-`runtime` never loads `cli`, `images` or any future app code. `tests/test_import_boundary.py` checks this.
+`runtime` never loads `cli`, `images`, `overlay` or any future app code. `tests/test_import_boundary.py` checks this.
 
 ## How a pipeline is found, loaded, run and validated
 
