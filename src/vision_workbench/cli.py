@@ -9,12 +9,18 @@ from datetime import UTC, datetime
 import numpy as np
 
 from vision_workbench.contracts import Frame
-from vision_workbench.runtime import load_pipeline, validate_result
+from vision_workbench.runtime import discover, load_pipeline, validate_result
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="vision", description="Work with vision pipelines.")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser(
+        "list",
+        help="show the installed pipelines",
+        description="Show each installed pipeline and the package it comes from. "
+        "Nothing is imported, so a broken pipeline is listed too.",
+    )
     validate = commands.add_parser(
         "validate",
         help="check that an installed pipeline keeps to the contract",
@@ -23,7 +29,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     validate.add_argument("name", help="the pipeline's entry point name")
     args = parser.parse_args(argv)
+    if args.command == "list":
+        return _list()
     return _validate(args.name)
+
+
+def _list() -> int:
+    rows = []
+    for name, entries in discover().items():
+        note = "duplicate" if len(entries) > 1 else ""
+        for entry in entries:
+            package, version = (entry.dist.name, entry.dist.version) if entry.dist else ("?", "?")
+            rows.append((name, package, version, note))
+    if not rows:
+        print("no pipelines are installed")
+        return 0
+    rows.insert(0, ("NAME", "PACKAGE", "VERSION", ""))
+    widths = [max(len(row[column]) for row in rows) for column in range(3)]
+    for *cells, note in rows:
+        line = "  ".join(cell.ljust(width) for cell, width in zip(cells, widths, strict=True))
+        print(f"{line}  {note}".rstrip())
+    return 0
 
 
 def _validate(name: str) -> int:

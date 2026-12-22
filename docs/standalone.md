@@ -8,7 +8,7 @@ container.
 is like installing any other package. A container is a tidy way to ship a pipeline, not a reason to
 run one from someone you don't trust.
 
-What exists today is the contract, the Python API and `vision validate`. There is no command that
+What exists today is the contract, the Python API, `vision list` and `vision validate`. There is no command that
 runs a pipeline on images yet, so this guide uses a short script. The [roadmap](roadmap.md) says
 what comes next.
 
@@ -64,6 +64,20 @@ flat-boxes is valid
 `vision validate` loads the pipeline, checks its schemas and runs it on one blank frame. It exits
 with 0 when the pipeline is valid and 1 when it isn't. It doesn't tell you whether the pipeline is
 any good at its job.
+
+`vision list` shows what is installed, without importing it:
+
+```sh
+uv run vision list
+```
+
+```text
+NAME        PACKAGE     VERSION
+flat-boxes  flat-boxes  0.0.0
+```
+
+Two packages that offer the same name are both listed and marked `duplicate`. Neither can be used
+until you uninstall one.
 
 ## Write your own pipeline
 
@@ -287,7 +301,7 @@ planes, such as a game board, each with a 3x3 matrix that maps its points to ima
 
 | Message | What to do |
 |---|---|
-| `no pipeline named 'x'; installed: ...` | Install the pipeline into this environment, or fix the name. The name is the entry point's, not the package's |
+| `no pipeline named 'x'; installed: ...` | Install the pipeline into this environment, or fix the name: `vision list` shows them. The name is the entry point's, not the package's |
 | `2 pipelines are named 'x': ...` | Uninstall one of the two packages it lists |
 | `'x' needs contract 1; this runtime supports 0` | Use versions of the pipeline and Vision Workbench that share a contract |
 | `'x' names the class Pipeline; its entry point must name an instance` | Point the entry point at an object, such as `pipeline = Pipeline()` |
