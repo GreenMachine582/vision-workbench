@@ -451,6 +451,7 @@ owner = "lead"
 priority = 1
 size = "l"
 depends_on = ["vision-test", "vision-evaluate"]
+status = "done"
 acceptance = [
   "It runs validate, test and evaluate, and builds nothing if any fails or accuracy is under the pipeline's own threshold",
   "It refuses a source tree with uncommitted changes",
