@@ -18,8 +18,8 @@ checks what they return against a small contract. That contract lets a pipeline 
 something unnamed, or refuse a frame it can't read, instead of guessing.
 
 > [!NOTE]
-> **Status: pre-alpha.** Listing, checking and running pipelines work today, natively and in a container you build
-> yourself. The contract is at major 0, so it may change in any release. Evaluation, export and an app are planned: see
+> **Status: pre-alpha.** Listing, checking, running and testing pipelines work today, natively and in a container you build
+> yourself. The contract is at major 0, so it may change in any release. Accuracy reports, export and an app are planned: see
 > the [roadmap](docs/roadmap.md).
 
 ## 🧩 Scope
@@ -78,6 +78,7 @@ uv run pytest
 | `vision run <name> <input> <output>` | Run a pipeline on an image or a folder, and write one JSON result for each image. Needs the `images` extra |
 | `vision run ... --overlays` | Also write each image with its result drawn on it |
 | `vision run ... --config <file>` | Use settings from a JSON file |
+| `vision test <name> <index> <expected>` | Compare the results on a [dataset](docs/datasets.md) with recorded ones. `--record` records them |
 
 `vision <command> --help` has the details, and the guide lists the
 [exit codes](docs/standalone.md#run-it-on-images).

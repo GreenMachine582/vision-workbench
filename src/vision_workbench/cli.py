@@ -1,17 +1,21 @@
 """The `vision` command."""
 
 import argparse
+import math
 import sys
 from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from io import TextIOWrapper
+from itertools import groupby
 from pathlib import Path
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from vision_workbench.contracts import Frame, Pipeline, Result
+from vision_workbench.dataset import DatasetError, Entry, load_dataset
+from vision_workbench.expected import Expected, Recorded, Tolerances, differences
 from vision_workbench.runtime import PipelineError, discover, load_pipeline, validate_result
 
 
@@ -48,11 +52,46 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument(
         "--overlays", action="store_true", help="also write each image with its result drawn on it"
     )
+    test = commands.add_parser(
+        "test",
+        help="compare a pipeline's results on a dataset with the expected ones",
+        description="Run a pipeline on every frame of a dataset and compare each result with the "
+        "recorded one, in the recorded order. Each dataset session gets its own pipeline session.",
+        epilog="Exit codes: 0, nothing differs, or the results were recorded; 1, a result differs "
+        "or the pipeline failed; 2, nothing was compared.",
+    )
+    test.add_argument("name", help="the pipeline's entry point name")
+    test.add_argument("index", type=Path, help="the dataset's index file")
+    test.add_argument("expected", type=Path, help="the file of expected results")
+    test.add_argument(
+        "--record",
+        action="store_true",
+        help="write the expected results from this run, instead of comparing with them",
+    )
+    test.add_argument(
+        "--config", type=Path, metavar="FILE", help="a JSON file with the pipeline's settings"
+    )
+    defaults = Tolerances()
+    for option, default, what in (
+        ("--score-tolerance", defaults.score, "a score"),
+        ("--pixel-tolerance", defaults.pixels, "a polygon point or a space, in pixels,"),
+        ("--data-tolerance", defaults.data, "a number in an observation's data"),
+    ):
+        test.add_argument(
+            option,
+            type=_tolerance,
+            default=default,
+            metavar="N",
+            help=f"how far {what} may move (default: {default:g})",
+        )
     args = parser.parse_args(argv)
     if args.command == "list":
         return _list()
     if args.command == "run":
         return _run(args.name, args.input, args.output, args.config, args.overlays)
+    if args.command == "test":
+        tolerances = Tolerances(args.score_tolerance, args.pixel_tolerance, args.data_tolerance)
+        return _test(args.name, args.index, args.expected, args.record, args.config, tolerances)
     return _validate(args.name)
 
 
@@ -101,19 +140,12 @@ def _validate(name: str) -> int:
 
 
 def _run(name: str, source: Path, output: Path, config_file: Path | None, overlays: bool) -> int:
-    # File names can hold characters that a Windows console or pipe can't show.
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, TextIOWrapper):
-            stream.reconfigure(errors="backslashreplace")
+    _show_any_name()
     try:
         from vision_workbench.images import ImageError, find_images, read_image
         from vision_workbench.overlay import overlay_png
     except ModuleNotFoundError as error:
-        if (error.name or "").split(".")[0] != "PIL":
-            raise
-        return _fail(
-            "reading images needs the optional extra `images`: install vision-workbench[images]", 2
-        )
+        return _without_pillow(error)
 
     try:
         images = find_images(source)
@@ -168,6 +200,138 @@ def _run(name: str, source: Path, output: Path, config_file: Path | None, overla
     not_run = len(images) - read - refused - failed
     print(f"{summary}, not run: {not_run}" if not_run else summary)
     return 1 if failed or stopped else 0
+
+
+def _test(
+    name: str,
+    index_file: Path,
+    expected_file: Path,
+    record: bool,
+    config_file: Path | None,
+    tolerances: Tolerances,
+) -> int:
+    _show_any_name()
+    try:
+        from vision_workbench.images import ImageError, read_image
+    except ModuleNotFoundError as error:
+        return _without_pillow(error)
+
+    folder = index_file.parent
+    try:
+        entries = {entry.path: entry for entry in load_dataset(index_file).entries}
+        if not entries:
+            return _fail(f"{index_file} lists no frames", 2)
+        if record:
+            used = [index_file, *(folder / path for path in entries)]
+            used += [folder / entry.labels for entry in entries.values() if entry.labels]
+            if expected_file.resolve() in {path.resolve() for path in used}:
+                return _fail(f"{expected_file} is part of the dataset", 2)
+            # Sessions in the order the index first names them, and each one's frames together.
+            sessions = list(dict.fromkeys(entry.session for entry in entries.values()))
+            order = sorted(entries.values(), key=lambda entry: sessions.index(entry.session))
+            recorded: dict[str, Result] = {}
+        else:
+            recorded = {}
+            expected = _read_expected(expected_file)
+            for item in expected.frames:
+                recorded[item.result.frame_id] = item.result
+            problems = _mismatches(expected, entries)
+            if problems:
+                for problem in problems:
+                    _fail(problem)
+                return _fail("nothing was compared; record the results again with --record", 2)
+            order = [entries[item.result.frame_id] for item in expected.frames]
+        pipeline = load_pipeline(name)
+        config = _read_config(pipeline, config_file)
+    except (DatasetError, PipelineError, OSError) as error:
+        return _fail(str(error), 2)
+
+    results: list[Recorded] = []
+    changed = 0
+    step = "opening the pipeline"
+    try:
+        for session_name, group in groupby(order, key=lambda entry: entry.session):
+            step = "opening the pipeline"
+            with closing(pipeline.open(config)) as session:
+                for entry in group:
+                    step = entry.path
+                    frame = Frame(entry.path, read_image(folder / entry.path))
+                    result = validate_result(pipeline, frame, session.process(frame))
+                    # Through JSON, so it is compared as it would be stored.
+                    result = Result.model_validate_json(result.model_dump_json())
+                    results.append(Recorded(session=session_name, result=result))
+                    if not record:
+                        height, width = frame.pixels.shape[:2]
+                        found = list(
+                            differences(recorded[entry.path], result, (width, height), tolerances)
+                        )
+                        changed += bool(found)
+                        for difference in found:
+                            print(f"{entry.path}: {difference}")
+                step = "closing the session"
+    except ImageError as error:
+        return _fail(f"{step}: {error}")
+    except Exception as error:  # the pipeline's own code runs here, and any exception is a failure
+        return _fail(f"{step}: stopped: {type(error).__name__}: {error}")
+
+    if not record:
+        print(f"frames: {len(results)}, same: {len(results) - changed}, different: {changed}")
+        return 1 if changed else 0
+    try:
+        text = Expected(version=1, frames=tuple(results)).model_dump_json(indent=2)
+        _write(expected_file, (text + "\n").encode())
+    except OSError as error:
+        return _fail(str(error))
+    print(f"recorded {len(results)} frames in {expected_file}")
+    return 0
+
+
+def _read_expected(path: Path) -> Expected:
+    if not path.is_file():
+        raise DatasetError(f"no expected results at {path}; record them with --record")
+    try:
+        return Expected.model_validate_json(path.read_text(encoding="utf-8-sig"))
+    except (UnicodeDecodeError, ValidationError) as error:
+        raise DatasetError(f"{path} isn't a file of expected results: {error}") from error
+
+
+def _mismatches(expected: Expected, entries: dict[str, Entry]) -> list[str]:
+    """Frames that the index and the expected results don't agree on."""
+    problems = []
+    for frame in expected.frames:
+        path = frame.result.frame_id
+        if path not in entries:
+            problems.append(f"frame {path!r} has an expected result, but isn't in the index")
+        elif entries[path].session != frame.session:
+            problems.append(
+                f"frame {path!r} was recorded in session {frame.session!r}, "
+                f"and is now in {entries[path].session!r}"
+            )
+    known = {frame.result.frame_id for frame in expected.frames}
+    problems += [f"frame {path!r} has no expected result" for path in entries if path not in known]
+    return problems
+
+
+def _tolerance(text: str) -> float:
+    value = float(text)
+    if not 0 <= value < math.inf:
+        raise argparse.ArgumentTypeError(f"{text} isn't 0 or more")
+    return value
+
+
+def _show_any_name() -> None:
+    """File names can hold characters that a Windows console or pipe can't show."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
+
+
+def _without_pillow(error: ModuleNotFoundError) -> int:
+    if (error.name or "").split(".")[0] != "PIL":
+        raise error
+    return _fail(
+        "reading images needs the optional extra `images`: install vision-workbench[images]", 2
+    )
 
 
 def _fail(message: str, code: int = 1) -> int:

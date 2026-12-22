@@ -263,6 +263,7 @@ phase = "p3-evaluation"
 owner = "lead"
 size = "m"
 depends_on = ["dataset-index"]
+status = "done"
 acceptance = [
   "Expected results are stored with the frame order they were recorded in, and are replayed in that order",
   "Scores, polygons and numeric data have tolerances; labels and refusal codes must match exactly",
