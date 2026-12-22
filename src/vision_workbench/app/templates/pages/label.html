@@ -5,15 +5,11 @@
 {% from "components/label_editor.html" import vw_label_editor %}
 {% from "components/label_state.html" import vw_label_state %}
 
-{% block header_actions %}
-<a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/frames{% if current %}?frame={{ current|urlencode }}{% endif %}">Back to results</a>
-{% endblock %}
-
 {% block body %}
 {% if not run.info %}
 {{ gth_alert("This pipeline didn't run: " ~ run.error, kind="danger") }}
 {% elif not folder %}
-{{ gth_alert("This pipeline has no image folder yet. Choose one on its page, under Back to results.", kind="info") }}
+{{ gth_alert("This pipeline has no image folder yet. Choose one on its page, from Back.", kind="info") }}
 {% elif run.frames %}
 {% set base = "/pipelines/" ~ pipeline|urlencode ~ "/label" %}
 <p>

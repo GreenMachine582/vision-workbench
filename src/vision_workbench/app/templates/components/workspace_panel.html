@@ -2,15 +2,16 @@
     static/components/panel.js. It needs `project`, `sources`, `has_workspace` and what
     parts/live_config.html does. -#}
 {% from "toast.html" import gth_alert %}
+{% from "tabs.html" import gth_tabs %}
 {% from "components/code_editor.html" import vw_code_editor %}
-<details class="card mt-3" data-vw-panel open>
-  <summary class="card-header fw-semibold">Code, settings and stages</summary>
-  <div class="card-body">
-    <div class="nav nav-pills mb-3">
-      <button type="button" class="nav-link active" data-vw-tab="code" aria-pressed="true" title="Edit the code this pipeline runs">Code</button>
-      <button type="button" class="nav-link" data-vw-tab="config" aria-pressed="false" title="Change the settings it runs with">Config</button>
-      <button type="button" class="nav-link" data-vw-tab="stages" aria-pressed="false" title="See the images it works from">Stages</button>
-    </div>
+<section class="card mt-3 overflow-hidden" data-vw-panel data-vw-tabs aria-label="Code, settings and stages">
+  <button type="button" class="btn btn-sm btn-outline-secondary vw-collapse" data-vw-collapse aria-expanded="true" aria-label="Collapse the section" title="Collapse the section"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
+  {% call(key) gth_tabs("vw-panel", [
+    {"key": "code", "label": "Code", "icon": "code-slash"},
+    {"key": "config", "label": "Config", "icon": "sliders"},
+    {"key": "stages", "label": "Stages", "icon": "layers"},
+  ], tabs_class="vw-tabs") %}
+    {% if key == "code" %}
     <div data-vw-pane="code">
       {% if project %}
       {% set base = "/code/" ~ (project|urlencode) %}
@@ -39,7 +40,8 @@
       <p class="mb-0">To edit the code here, also start the app with <code>--pipelines</code> and the folder that holds the pipeline's project.</p>
       {% endif %}
     </div>
-    <div data-vw-pane="config" hidden>
+    {% elif key == "config" %}
+    <div data-vw-pane="config">
       <p>Settings change how the pipeline reads a frame, without editing its code. Applying them runs the frames again. Nothing is written to your files, and a restart of the app goes back to the defaults.</p>
       {% if about %}<p>{{ about }}</p>{% endif %}
       <div class="vw-narrow">{% include "parts/live_config.html" %}</div>
@@ -48,7 +50,8 @@
       <pre class="vw-data border rounded p-2 vw-narrow">{{ config|tojson(indent=2) }}</pre>
       {% endif %}
     </div>
-    <div data-vw-pane="stages" hidden>
+    {% else %}
+    <div data-vw-pane="stages">
       <p>A stage is an image the pipeline works from on the way to its answer, such as the pixels it took to be something. Where a frame is read wrongly, the first stage that looks wrong is the place to start.</p>
       {% if run.info.stages %}
       <p class="form-text">The frame on show is run again, on its own, to draw these.</p>
@@ -71,5 +74,6 @@ class Session:
         ...  # the rest of what process did</pre>
       {% endif %}
     </div>
-  </div>
-</details>
+    {% endif %}
+  {% endcall %}
+</section>
