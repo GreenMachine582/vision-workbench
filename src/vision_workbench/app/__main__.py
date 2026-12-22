@@ -67,14 +67,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             "so only do this behind something that limits who can",
             file=sys.stderr,
         )
-    # After the #, the key stays in the browser: it is never part of a request's address.
     address = f"http://127.0.0.1:{args.port}"
     if args.pipelines:
-        print(f"Edit code at {address}/code#key={secret}", flush=True)
+        print(f"Edit code at {address}/code", flush=True)
     if args.label:
-        print(f"Label frames at {address}/pipelines#key={secret}", flush=True)
+        print(f"Label frames at {address}/pipelines", flush=True)
     elif choosing:
-        print(f"Choose image folders at {address}/pipelines#key={secret}", flush=True)
+        print(f"Choose image folders at {address}/pipelines", flush=True)
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
 

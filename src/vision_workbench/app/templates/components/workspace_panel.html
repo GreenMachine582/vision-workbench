@@ -1,18 +1,20 @@
-{#- The section under the frames: the pipeline's code and its settings. Behaviour is in
+{#- The section under the frames: the pipeline's code, settings and stages. Behaviour is in
     static/components/panel.js. It needs `project`, `sources`, `has_workspace` and what
     parts/live_config.html does. -#}
 {% from "toast.html" import gth_alert %}
 {% from "components/code_editor.html" import vw_code_editor %}
 <details class="card mt-3" data-vw-panel open>
-  <summary class="card-header fw-semibold">Code and settings</summary>
+  <summary class="card-header fw-semibold">Code, settings and stages</summary>
   <div class="card-body">
     <div class="nav nav-pills mb-3">
       <button type="button" class="nav-link active" data-vw-tab="code" aria-pressed="true" title="Edit the code this pipeline runs">Code</button>
       <button type="button" class="nav-link" data-vw-tab="config" aria-pressed="false" title="Change the settings it runs with">Config</button>
+      <button type="button" class="nav-link" data-vw-tab="stages" aria-pressed="false" title="See the images it works from">Stages</button>
     </div>
     <div data-vw-pane="code">
       {% if project %}
       {% set base = "/code/" ~ (project|urlencode) %}
+      {% if sources|length > 1 %}
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2" role="group" aria-label="Files">
         <span class="small text-body-secondary">This pipeline</span>
         {% for file, source in sources %}
@@ -20,6 +22,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary{% if loop.first %} active{% endif %}" data-vw-file="{{ file }}" title="Edit {{ file }}">{{ file }}</button>
         {% endfor %}
       </div>
+      {% endif %}
       {% for file, source in sources %}
       <div data-vw-source="{{ file }}"{% if not loop.first %} hidden{% endif %}>
         {% if source %}
@@ -43,6 +46,29 @@
       {% if config %}
       <p class="mb-1 mt-3">What <code>vision run --config</code> would take:</p>
       <pre class="vw-data border rounded p-2 vw-narrow">{{ config|tojson(indent=2) }}</pre>
+      {% endif %}
+    </div>
+    <div data-vw-pane="stages" hidden>
+      <p>A stage is an image the pipeline works from on the way to its answer, such as the pixels it took to be something. Where a frame is read wrongly, the first stage that looks wrong is the place to start.</p>
+      {% if run.info.stages %}
+      <p class="form-text">The frame on show is run again, on its own, to draw these.</p>
+      <div data-vw-stages aria-live="polite">{% if not run.frames %}<p class="mb-0">There are no frames to run.</p>{% endif %}</div>
+      {% else %}
+      <p>This pipeline has none. They are optional, and are added in its code, not here: name them on the pipeline, and give its sessions a <code>process_stages</code> that shows each one.</p>
+      <pre class="border rounded p-2">from vision_workbench.contracts import ShowStage
+
+class Pipeline:
+    stages: ClassVar[tuple[str, ...]] = ("mask",)
+
+class Session:
+    def process(self, frame: Frame) -> Result:
+        return self.process_stages(frame, None)
+
+    def process_stages(self, frame: Frame, show: ShowStage | None) -> Result:
+        mask = ...  # True where there is something, or a grey or RGB image
+        if show:
+            show("mask", mask)
+        ...  # the rest of what process did</pre>
       {% endif %}
     </div>
   </div>

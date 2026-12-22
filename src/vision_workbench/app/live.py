@@ -13,14 +13,16 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from numpy.typing import NDArray
 from PIL import Image
 
 from vision_workbench.app import forms
 from vision_workbench.app.folders import Folders
-from vision_workbench.app.workspace import Workspace, used_by
+from vision_workbench.app.workspace import Workspace, used_by, worth_showing
 from vision_workbench.colors import label_colors
 from vision_workbench.contracts import Frame, Result
 from vision_workbench.images import ImageError, find_images, read_image
@@ -53,16 +55,43 @@ class Run:
     traceback: str = ""
 
 
+@dataclass(frozen=True)
+class Stages:
+    """The images a pipeline showed for one frame, as PNG by name, or why there are none."""
+
+    images: dict[str, bytes] = field(default_factory=dict)
+    error: str = ""
+    traceback: str = ""
+
+
 class _Pipeline:
     def __init__(self, name: str) -> None:
         self.worker = Worker(name, checked=True)
         self.lock = threading.Lock()
         self.run: Run | None = None
         self._ran_on: Path | None = None
+        # A second session draws the stages, so that looking at them can't change the results.
+        self._drawing: Worker | None = None
+        self._drawn: tuple[tuple[Path, str], Stages] | None = None  # the last frame's
+
+    def stages(self, folder: Path, frame: str) -> Stages:
+        with self.lock:
+            if self._drawn is None or self._drawn[0] != (folder, frame):
+                if self._drawing is None:
+                    self._drawing = Worker(self.worker.name, self.worker.config, checked=True)
+                self._drawn = (folder, frame), _stages(self._drawing, folder, frame)
+            return self._drawn[1]
+
+    def _forget_stages(self) -> None:
+        drawing, self._drawing, self._drawn = self._drawing, None, None
+        if drawing is not None:
+            with suppress(WorkerError):
+                drawing.close()
 
     def results(self, folder: Path | None) -> Run:
         with self.lock:
             if self.run is None or self._ran_on != folder:
+                self._forget_stages()
                 self.run = _run(self.worker, folder)
                 self._ran_on = folder
             return self.run
@@ -71,6 +100,7 @@ class _Pipeline:
         with self.lock:
             with suppress(WorkerError):  # it is being thrown away, broken or not
                 self.worker.close()
+            self._forget_stages()
             self.run = None
 
     def configure(self, config: dict[str, Any] | None) -> str:
@@ -86,6 +116,7 @@ class _Pipeline:
             with suppress(WorkerError):
                 self.worker.close()
             self.worker = new
+            self._forget_stages()
             self.run = None
             return ""
 
@@ -138,6 +169,23 @@ def _run(worker: Worker, folder: Path | None) -> Run:
     return Run(info=info, frames=frames)
 
 
+def _png(pixels: NDArray[np.uint8]) -> bytes:
+    buffer = BytesIO()
+    Image.fromarray(pixels).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def _stages(worker: Worker, folder: Path, frame: str) -> Stages:
+    try:
+        pixels = read_image(find_images(folder)[frame])
+        _, images = worker.process_stages(Frame(frame, pixels))
+    except KeyError:
+        return Stages(error="The frame is no longer in the folder. Reload the page.")
+    except (WorkerError, ImageError) as error:
+        return Stages(error=str(error), traceback=getattr(error, "traceback", ""))
+    return Stages({image.name: _png(image.pixels) for image in images})
+
+
 def add_pages(
     app: FastAPI,
     page: Callable[..., HTMLResponse],
@@ -152,7 +200,7 @@ def add_pages(
         files = workspace.projects()[project]
         module = discover()[name][0].value.partition(":")[0]
         # A module that isn't listed, as in a subpackage, leaves no way to tell: show them all.
-        used = used_by(files, module) or list(files)
+        used = worth_showing(used_by(files, module) or files, files)
         sources = [(file, workspace.read(files[file])) for file in used]
         return {"project": project, "sources": sources}
 
@@ -239,6 +287,41 @@ def add_pages(
         live.pipeline(name).reload()
         return RedirectResponse(f"/pipelines/{name}/frames", status_code=303)
 
+    def image_response(png: bytes) -> Response:
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    def stages_of(name: str, frame: str) -> tuple[tuple[str, ...], Stages]:
+        pipeline = live.pipeline(name)
+        folder = live.folders.of(name)
+        run = pipeline.results(folder)
+        if folder is None or run.info is None or frame not in run.frames:
+            raise HTTPException(404, "no such frame")
+        if not run.info.stages:
+            return (), Stages()
+        return run.info.stages, pipeline.stages(folder, frame)
+
+    @app.get("/pipelines/{name}/stages")
+    def stages(request: Request, name: str, frame: str, stage: str = "") -> HTMLResponse:
+        names, drawn = stages_of(name, frame)
+        if stage not in names:
+            stage = next((each for each in names if each in drawn.images), "")
+        return page(
+            request,
+            "parts/live_stages.html",
+            pipeline=name,
+            frame=frame,
+            names=names,
+            stage=stage,
+            drawn=drawn,
+        )
+
+    @app.get("/pipelines/{name}/stage-image")
+    def stage_image(name: str, frame: str, stage: str) -> Response:
+        png = stages_of(name, frame)[1].images.get(stage)
+        if png is None:
+            raise HTTPException(404, "no such stage")
+        return image_response(png)
+
     @app.get("/frame-image")
     def frame_image(frame: str, pipeline: str = "") -> Response:
         """The pixels as the pipeline gets them, so outlines sit where it put them."""
@@ -250,7 +333,4 @@ def add_pages(
             pixels = read_image(path)
         except (KeyError, ImageError) as error:
             raise HTTPException(404, "no such frame") from error
-        buffer = BytesIO()
-        Image.fromarray(pixels).save(buffer, "PNG")
-        headers = {"Cache-Control": "no-store"}
-        return Response(buffer.getvalue(), media_type="image/png", headers=headers)
+        return image_response(_png(pixels))

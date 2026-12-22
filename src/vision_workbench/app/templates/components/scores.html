@@ -1,0 +1,74 @@
+{#- Scores that lead to what is behind them: every number, bar and box is a link.
+    `url(**filters)` gives the address that lists those items. Looks in
+    static/components/components.css. Needs htmx and Bootstrap's colours. -#}
+
+{% set vw_tones = {"correct": "success", "wrong": "danger", "missed": "warning", "extra": "info", "abstained": "secondary", "refused": "dark"} %}
+
+{#- Replaces the element with id `target`, and keeps the address for the back button. -#}
+{% macro vw_drill(url, target) -%}
+href="{{ url }}" hx-get="{{ url }}" hx-target="#{{ target }}" hx-select="#{{ target }}" hx-swap="outerHTML" hx-push-url="true"
+{%- endmacro %}
+
+{#- `cards` is a list of (value, title, text, url). -#}
+{% macro vw_score_cards(cards, target) %}
+<div class="vw-cards mb-2">
+  {% for value, title, text, url in cards %}
+  <a class="card vw-card text-reset text-decoration-none" {{ vw_drill(url, target) }}>
+    <span class="card-body">
+      <span class="d-block fs-2 fw-bold">{{ value }}</span>
+      <span class="d-block fw-semibold">{{ title }}</span>
+      <span class="d-block small text-body-secondary">{{ text }}</span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{#- A bar for each label, in a part for each outcome. `rows` is a list of (label, counts). -#}
+{% macro vw_outcome_bars(rows, url, target) %}
+{% for label, counts in rows %}
+<div class="d-flex align-items-center gap-2 mb-2">
+  <a class="vw-bar-name fw-bold text-truncate" title="Everything counted under {{ label }}" {{ vw_drill(url(label=label), target) }}>{{ label }}</a>
+  <div class="vw-bar">
+    {% for outcome in ("correct", "wrong", "missed", "extra", "abstained") %}
+    {% set number = counts|attr(outcome) %}
+    {% if number %}
+    <a class="vw-bar-part text-bg-{{ vw_tones[outcome] }}" style="flex-grow: {{ number }}" {{ vw_drill(url(label=label, outcome=outcome), target) }}>{{ number }} {{ outcome }}</a>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+{% endmacro %}
+
+{#- What was expected (down) against what was said (across). `rows` is a list of
+    (truth, [(said, number)]), with "" for nothing. -#}
+{% macro vw_said_table(rows, labels, url, target) %}
+<div class="table-responsive">
+  <table class="table table-sm table-bordered text-center align-middle mb-0">
+    <thead><tr><th scope="col"><span class="small text-body-secondary">expected ↓ said →</span></th>
+      {% for said in labels %}<th scope="col">{{ said }}</th>{% endfor %}<th scope="col">nothing</th></tr></thead>
+    <tbody>
+      {% for truth, cells in rows %}
+      <tr><th scope="row">{{ truth or "nothing" }}</th>
+        {% for said, number in cells %}
+        <td{% if number %} class="table-{{ 'success' if truth == said and truth else 'danger' }}"{% endif %}>
+          {% if number %}<a class="d-block text-reset fw-bold" aria-label="Expected {{ truth or 'nothing' }}, said {{ said or 'nothing' }}: {{ number }}" {{ vw_drill(url(truth=truth, said=said), target) }}>{{ number }}</a>
+          {% elif truth or said %}<span class="text-body-secondary">0</span>{% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{#- A cut-out of a frame: the label dashed, what was seen solid. -#}
+{% macro vw_crop(image, size, view, expected, seen, name) %}
+<svg class="vw-crop" viewBox="{{ view }}" role="img" aria-label="{{ name }}">
+  <image href="{{ image }}" x="-0.5" y="-0.5" width="{{ size[0] }}" height="{{ size[1] }}"/>
+  {% if seen and seen.polygon %}<polygon class="vw-seen" points="{% for x, y in seen.polygon %}{{ x }},{{ y }} {% endfor %}"/>{% endif %}
+  {% if expected and expected.polygon %}<polygon class="vw-expected" points="{% for x, y in expected.polygon %}{{ x }},{{ y }} {% endfor %}"/>{% endif %}
+</svg>
+{% endmacro %}

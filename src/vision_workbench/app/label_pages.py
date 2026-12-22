@@ -1,8 +1,8 @@
 """Label a frame by correcting what a pipeline saw on it.
 
 The page starts from the saved labels, or else from the pipeline's observations. Saving needs the
-key made at this start, and the labels stay unreviewed until the person says they have looked over
-the whole frame for anything missed.
+key the app gives its own pages, and the labels stay unreviewed until the person says they have
+looked over the whole frame for anything missed.
 """
 
 import json
@@ -27,15 +27,9 @@ def add_label_pages(
     app: FastAPI,
     page: Callable[..., HTMLResponse],
     live: Live,
+    store_of: Callable[[Path], LabelStore],
     secret: str,
 ) -> None:
-    stores: dict[Path, LabelStore] = {}
-
-    def store_of(folder: Path) -> LabelStore:
-        """One for each folder, so that two saves in it take turns."""
-        root = folder.resolve(strict=True)
-        return stores.setdefault(root, LabelStore(root))
-
     @app.get("/pipelines/{name}/label")
     def label(request: Request, name: str, frame: str = "", start: str = "") -> HTMLResponse:
         pipeline = live.pipeline(name)
@@ -82,9 +76,7 @@ def add_label_pages(
             return page(request, "parts/label_result.html", status, message=message, **context)
 
         if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
-            return answer(
-                403, "Not saved. Open the address the app printed when it started, then try again."
-            )
+            return answer(403, "Not saved. Reload the page, then try again.")
         live.pipeline(name)  # 404 unless it is installed
         form = await request.form()
         frame = str(form.get("frame", ""))

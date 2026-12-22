@@ -13,7 +13,7 @@ from typing import Any
 
 import greentechhub_ui
 from fastapi import FastAPI, Form, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from greentechhub_ui.navigation import NavItem, build_nav_items
@@ -23,7 +23,7 @@ from vision_workbench import allowlist
 from vision_workbench.app import forms, new_pipeline, sample, syntax
 from vision_workbench.app.folders import Folders, parse
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
-from vision_workbench.app.workspace import Refused, Workspace
+from vision_workbench.app.workspace import Refused, Workspace, worth_showing
 from vision_workbench.colors import label_colors
 from vision_workbench.images import ImageError
 from vision_workbench.runtime import discover
@@ -93,6 +93,13 @@ def create_app(
         context["csp_nonce"] = request.state.csp_nonce
         return templates.TemplateResponse(request, name, context, status_code=status)
 
+    if secret:
+
+        @app.get("/key")
+        def key() -> PlainTextResponse:
+            """For the app's own pages: `LocalOnly` and the same-origin rule keep others out."""
+            return PlainTextResponse(secret, headers={"Cache-Control": "no-store"})
+
     @app.get("/")
     def home() -> RedirectResponse:
         return RedirectResponse("/pipelines")
@@ -103,12 +110,23 @@ def create_app(
         _add_sample_pages(app, page)
     else:
         add_pages(app, page, live, workspace)
+        from vision_workbench.app.evaluation import add_evaluation_pages
+        from vision_workbench.app.labels import LabelStore
+
+        stores: dict[Path, LabelStore] = {}
+
+        def store_of(folder: Path) -> LabelStore:
+            """One for each folder of frames, so that two saves in it take turns."""
+            root = folder.resolve(strict=True)
+            return stores.setdefault(root, LabelStore(root))
+
+        add_evaluation_pages(app, page, live, store_of)  # reads the labels, and writes nothing
         if folders.choosing:
             _add_folder_pages(app, page, live.pipeline, folders, secret)
         if label and secret:
             from vision_workbench.app.label_pages import add_label_pages
 
-            add_label_pages(app, page, live, secret)
+            add_label_pages(app, page, live, store_of, secret)
     _add_code_pages(app, page, workspace, secret, ran)
     return app
 
@@ -257,7 +275,7 @@ def _add_folder_pages(
         if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
             return answer(
                 403,
-                "Not changed. Open the address the app printed when it started, then try again.",
+                "Not changed. Reload the page, then try again.",
             )
         running = pipeline(name)  # 404 unless it is installed
         try:
@@ -292,7 +310,7 @@ def _add_new_pipeline_pages(
     """Make a pipeline project in the workspace, and install one the app made. `installed` is
     called after each install."""
     busy = threading.Lock()
-    no_key = "Open the address the app printed when it started, then try again."
+    no_key = "Reload the page, then try again."
 
     def keyed(sent: str) -> bool:
         return secrets.compare_digest(sent.encode(), secret.encode())
@@ -402,20 +420,26 @@ def _add_code_pages(
             request,
             "pages/projects.html",
             folder=workspace and workspace.root,
-            projects=workspace.projects() if workspace else {},
+            projects={
+                name: worth_showing(files, files)
+                for name, files in (workspace.projects() if workspace else {}).items()
+            },
         )
 
     @app.get("/code/{project}")
     def project_code(request: Request, project: str, file: str = "") -> HTMLResponse:
         files = project_files(project)
         assert workspace
+        shown = worth_showing(files, files)
         if file not in files:
-            file = next(iter(files))
+            file = shown[0]
+        elif file not in shown:  # asked for by its address
+            shown = [*shown, file]
         return page(
             request,
             "pages/project.html",
             project=project,
-            files=list(files),
+            files=shown,
             file=file,
             path=files[file],
             source=workspace.read(files[file]),
@@ -460,9 +484,7 @@ def _add_code_pages(
         status = 200
         if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
             status = 403
-            context["message"] = (
-                "Not saved. Open the address the app printed when it started, then try again."
-            )
+            context["message"] = "Not saved. Copy your changes, reload the page, then try again."
         elif problem := syntax.check(source):
             status = 422
             context["message"] = f"Not saved. Line {problem.line or 1}: {problem.message}"

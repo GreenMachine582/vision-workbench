@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import threading
 import tomllib
+from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -123,6 +124,28 @@ class Workspace:
                 raise Refused("This uses what pipeline code may not.", found)
             _replace(path.resolve(), data)
             return digest(data)
+
+
+def worth_showing(files: Iterable[str], paths: dict[str, Path]) -> list[str]:
+    """`files` without each `__init__.py` that holds nothing to edit, unless that is all of them."""
+    files = list(files)
+    return [file for file in files if not _empty_init(paths[file])] or files
+
+
+def _empty_init(path: Path) -> bool:
+    """Whether this is an `__init__.py` with at most a docstring and comments."""
+    if path.name != "__init__.py":
+        return False
+    try:
+        body = ast.parse(path.read_bytes()).body
+    except (OSError, SyntaxError, ValueError):
+        return False
+    return not body or (
+        len(body) == 1
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    )
 
 
 def used_by(files: dict[str, Path], module: str) -> list[str]:

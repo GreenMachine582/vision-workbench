@@ -2,11 +2,10 @@
 
 # 🖥️ The app
 
-The browser app is at an early stage. Given a folder of images, it runs the installed pipelines on them and draws
-what they see, you can [label frames](#labelling-frames) by correcting it, and it can
-[edit and save the source](#editing-code) of your pipeline projects. The config, stages,
-evaluation and code tabs of a pipeline have no backend yet: without a folder of images, the app shows them with
-**made-up data**. They come with the app phase of the [roadmap](roadmap.md).
+The browser app is at an early stage. It runs each installed pipeline on a folder of images and draws what it sees, you can [label frames](#labelling-frames) by correcting it, and it can
+[edit and save the source](#editing-code) of your pipeline projects, and see a pipeline's
+[scores](#evaluation) on your labels. Started with no options, the app shows its pages with **made-up data**.
+The rest comes with the app phase of the [roadmap](roadmap.md).
 
 ## Run it
 
@@ -17,7 +16,8 @@ uv sync
 uv run python -m vision_workbench.app --frames my-frames
 ```
 
-Then open <http://127.0.0.1:8790>. `--port` picks another port. Leave out `--frames` for the preview with made-up data.
+Then open the address it prints, and [give each pipeline its folder](#your-frames). `--port` picks another port. With
+no options at all, you get the preview with made-up data.
 Outside a clone, install `vision-workbench[app]` next to your pipelines.
 
 To edit the source of your own pipelines, name the folder that holds their projects:
@@ -26,15 +26,15 @@ To edit the source of your own pipelines, name the folder that holds their proje
 uv run python -m vision_workbench.app --pipelines path/to/folder
 ```
 
-Then open the address it prints, which carries the key that saving needs.
+Then open the address it prints.
 
-To label the frames of a folder, add `--label`, and open the address it prints:
+To label frames, add `--label`:
 
 ```sh
 uv run python -m vision_workbench.app --frames my-frames --label
 ```
 
-The options work together.
+The options work together. `--frames` is optional with either of the others.
 
 There is no login, so it listens on 127.0.0.1 unless `--host` says otherwise. It also refuses requests that name
 another host, and requests that other sites make your browser send. Neither check stops someone who can reach another
@@ -43,8 +43,18 @@ or `--label`.
 
 ## Your frames
 
-The list shows each installed pipeline. Opening one runs it over every image in the folder and its subfolders, in the
-same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's default config. Frames are
+**Each pipeline has its own folder of images.** On a pipeline's page, paste the folder's full path and choose **Use
+this folder** (in Explorer, **Copy as path** gives it). A new pipeline can be given its folder as you create it. A
+pipeline without one says so and runs on nothing.
+
+- The choices are remembered after a restart, by the pipeline's name, in `.vision-workbench/folders.json` in your
+  home folder.
+- `--frames` only offers a folder: the form starts with it filled in, and nothing runs on it until you choose it.
+- Choosing a folder has the same guards as [saving code](#editing-code), because it says which files the app reads
+  and shows. With `--host` set to another address nothing can be chosen, and every pipeline runs on `--frames`.
+
+The list shows each installed pipeline and its folder. Opening one runs it over every image in the folder and its
+subfolders, in the same order and in one session, as [`vision run`](standalone.md) does, with the pipeline's default config. Frames are
 drawn with their outlines, abstentions and refusals.
 
 - **Reload** starts a new worker and runs the folder again, so that it sees code and images you have changed. Until
@@ -72,8 +82,9 @@ With `--label`, a frame's page has **Label this frame**. It lists what the pipel
 accepted only once you tick that you looked over the whole frame for anything missed. Saving a draft of a reviewed
 frame makes it `unreviewed` again.
 
-Each pipeline has its own [dataset](datasets.md) in the folder of frames: `<pipeline>.index.json`, with label files
-under `labels/<pipeline>/`. Score it with:
+Each pipeline has its own [dataset](datasets.md) in its folder of images: `<pipeline>.index.json`, with label files
+under `labels/<pipeline>/`. Labels stay with their images: choose another folder and you see that folder's labels, and
+choose the first one again to get its labels back. Score a dataset with:
 
 ```sh
 vision evaluate tictactoe-pieces my-frames/tictactoe-pieces.index.json report.json --match box
@@ -82,12 +93,12 @@ vision evaluate tictactoe-pieces my-frames/tictactoe-pieces.index.json report.js
 The index lists only the frames you have saved. A frame's session is its subfolder, or else the folder's name, and a
 new session goes in the split `test`. Edit the index to change a split.
 
-Saving writes only those files, and needs the key made at this start, as [saving code](#editing-code) does. It is
+Saving writes only those files, and has the same guards as [saving code](#editing-code). It is
 refused if the image or the label file changed on disk since the page was opened.
 
 ## The pipeline page
 
-With `--frames`, a pipeline has one page.
+A pipeline has one page.
 
 - **Frames** on the left and **observations** on the right each fold away. **Focus frame** folds both, and **Show panels** brings them back.
 - **Zoom** with the mouse wheel, or −, +, Fit, 100% and 200%, and drag the frame to move around it.
@@ -97,10 +108,26 @@ With `--frames`, a pipeline has one page.
   The top bar's **Code** page has every file. A save runs the frames again.
 - **Config** shows each setting of the pipeline's config model, with what its docstring says (the model needs
   `use_attribute_docstrings=True`). **Apply** runs the frames with those values until the app stops. Nothing is written.
+- **Stages** shows the [images a pipeline works from](architecture.md#stages) on the frame on show. A second session
+  runs that frame on its own, so the results above don't change, and a stage that depends on earlier frames can
+  differ. For a pipeline with no stages it says how to add them.
+
+## Evaluation
+
+**Evaluation** on a pipeline's page scores it against the reviewed [labels](#labelling-frames) in
+that folder. No report file is needed, and nothing is written.
+
+- It shows precision, recall, abstentions and refusals, a bar for each label, and a table of what was said instead
+  of what you labelled. Every number, bar and box lists the items behind it.
+- Each item shows a cut-out of the frame, with your label dashed and what the pipeline saw solid, and links to the
+  frame and, with `--label`, to its labels.
+- **Match by key** and **Match by box** pair labels with observations as `vision evaluate`'s `--match` does.
+- It scores the results the frames page shows, run in one session. `vision evaluate` gives each session of the
+  dataset its own, so a pipeline that remembers earlier frames may score a little differently there.
 
 ## Pages
 
-With `--frames`, each pipeline has that page only. The preview without it has all of these.
+Each pipeline has that page, Evaluation and Label. The preview without it has these.
 
 The app manages every installed pipeline. The list is the home page, and each pipeline has its own tabs, because
 config, stages, scores and source belong to one pipeline.
@@ -133,7 +160,7 @@ tool. `uv sync` in the app's environment removes the pipeline again; its page un
 button. That button only builds a project whose `pyproject.toml` is still the one the app wrote. To get rid of a
 pipeline, delete its folder and run `uv pip uninstall <name>`.
 
-Creating and installing need what saving needs: 127.0.0.1 and the key. A name that is in use, or already installed, is
+Creating and installing have the same guards as saving. A name that is in use, or already installed, is
 refused, and nothing that exists is overwritten. An empty folder is fine; the folder itself must exist.
 
 ## Editing code
@@ -141,15 +168,17 @@ refused, and nothing that exists is overwritten. An empty folder is fine; the fo
 **Check code** parses what is in the editor and compares it with the allowlist, without running it.
 
 With `--pipelines`, **Code** in the top bar lists each project in that folder: one with a `pyproject.toml` and its
-packages under `src/`. **Save** writes straight to the file, so your own editor and git see it. It keeps the file's
+packages under `src/`. The files are listed only when there is more than one to choose from: an `__init__.py` with
+nothing but a docstring isn't counted. The code is coloured as PyCharm does it, in light and dark. **Save** writes straight to the file, so your own editor and git see it. It keeps the file's
 line endings. A pipeline's page over real frames edits its project the same way. The Code tab of the preview shows made-up source and can't save it.
 
 Save writes nothing unless all of this holds:
 
 - The app was started with a pipeline folder, and listens on 127.0.0.1.
-- The request carries the key made at this start. It is printed after the `#` of the address, which the browser keeps
-  to itself, and the page remembers it for that address. The checks on other sites don't stop other programs or users
-  on the same machine. They can still read the source.
+- The request comes from one of the app's own pages. It carries a key that the page asks the app for just before
+  saving, so a page left open across a restart still works. Another website can't read that key or send it, and the
+  app refuses requests that name another host. **Any other program or user on the same computer can get the key**, and
+  so can save code, which then runs as you. Don't use `--pipelines` on a computer you share.
 - The file is one the page lists: a `.py` file at the top of a package, still inside the folder after following
   links. Save never writes `pyproject.toml` or creates a file.
 - The file on disk is as it was when you opened it.
@@ -198,7 +227,7 @@ The pages are thin: they hand data to the macros in
 | `vw_schema_form` | A form for the fields that `app/forms.py` reads from a schema |
 | `vw_stage_strip` | Numbered thumbnails of stages |
 | `vw_pipeline_tabs` | The sections of one pipeline, as links |
-| `vw_code_editor` | A plain editor with line numbers and a check of the code, without highlighting |
+| `vw_code_editor` | An editor with line numbers, Python colours and a check of the code |
 | `vw_filter_links` | A one-of-many filter, each choice with its own address |
 | `workspace_panel.html` | The foldable Code and Config section under the frames |
 | `vw_label_editor`, `vw_label_state` | A frame's items to correct, with boxes drawn by dragging; a frame's review state |

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% set page_title = pipeline %}
+{% set page_subtitle = "How well does it read the frames? Compared with the labels you have reviewed." %}
+{% from "badge.html" import gth_badge %}
+{% from "empty_state.html" import gth_empty_state %}
+{% from "components/scores.html" import vw_tones, vw_drill, vw_score_cards, vw_outcome_bars, vw_said_table, vw_crop %}
+
+{% block header_actions %}
+<a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/frames" title="The frames, code and settings"><i class="bi bi-images" aria-hidden="true"></i> Frames</a>
+{% endblock %}
+
+{#- Frames to label or to open, with a link to each. -#}
+{% macro frame_links(names) %}
+{% set page = "label" if labelling else "frames" %}
+{% for name in names[:12] %}
+<a class="btn btn-sm btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/{{ page }}?frame={{ name|urlencode }}">{{ name }}</a>
+{% endfor %}
+{% if names|length > 12 %}<span class="small text-body-secondary align-self-center">and {{ names|length - 12 }} more</span>{% endif %}
+{% endmacro %}
+
+{% block body %}
+<div id="vw-eval">
+{% if not run.info %}
+<div class="alert alert-danger" role="alert"><strong>This pipeline didn't run.</strong>
+  <div style="white-space: pre-wrap">{{ run.error }}</div></div>
+{% elif not folder %}
+{{ gth_empty_state("No score yet: this pipeline has no image folder. Choose one on its frames page.", icon="folder") }}
+{% elif problem %}
+<div class="alert alert-danger" role="alert"><strong>The labels couldn't be scored.</strong> {{ problem }}</div>
+<a class="btn btn-outline-secondary" href="{{ other[1] }}">Match by {{ other[0] }} instead</a>
+{% else %}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <div class="btn-group btn-group-sm" role="group" aria-label="How labels are paired with what was seen">
+    {% for value, text, hint in (("key", "Match by key", "Pair each label with the observation of the same key"), ("box", "Match by box", "Pair each label with the observation whose outline overlaps it by half or more")) %}
+    <a class="btn btn-outline-secondary{% if match == value %} active{% endif %}" title="{{ hint }}" href="?match={{ value }}{% if split %}&split={{ split|urlencode }}{% endif %}"{% if match == value %} aria-current="true"{% endif %}>{{ text }}</a>
+    {% endfor %}
+  </div>
+  {% if scored.splits|length > 1 %}
+  <div class="btn-group btn-group-sm" role="group" aria-label="Split">
+    {% for each in scored.splits %}
+    <a class="btn btn-outline-secondary{% if split == each %} active{% endif %}" href="?match={{ match }}&split={{ each|urlencode }}"{% if split == each %} aria-current="true"{% endif %}>{{ each }} split</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if not split %}
+{{ gth_empty_state("No score yet: none of these frames has reviewed labels. Label a frame, check it over, and choose Mark reviewed." if labelling else "No score yet: none of these frames has reviewed labels. Start the app with --label to make them.", icon="clipboard-x") }}
+{% else %}
+{% set total = report.total %}
+{% set named = total.correct + total.wrong + total.extra %}
+{% set possible = total.correct + total.wrong + total.missed %}
+{% if match == "key" and not total.correct and not total.wrong and total.missed and total.extra %}
+<div class="alert alert-warning">No label has the same key as anything the pipeline saw, so nothing was paired.
+  <a href="?match=box&split={{ split|urlencode }}">Match by box</a> pairs them by where they are.</div>
+{% endif %}
+{{ vw_score_cards([
+  (percent(total.precision), "Right when it names something", "%d of %d named were right. This is precision: open it to see the ones named wrongly."|format(total.correct, named), url(outcome="named-wrongly")),
+  (percent(total.recall), "Of what is there, named right", "%d of %d. This is recall: open it to see the ones wrong or missed."|format(total.correct, possible), url(outcome="mistakes")),
+  (total.abstained, "Times it would not guess", "Not counted as a mistake.", url(outcome="abstained")),
+  (report.refused, "Frames it refused", "%d labelled things on them are in no count."|format(report.labelled_on_refused), url(outcome="refused")),
+], "vw-eval") }}
+<p class="small text-body-secondary">Scored on {{ report.frames }} reviewed frames. Click any number, bar or box to list what is behind it.</p>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-7">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h6">Where it goes wrong, by label</h2>
+      {{ vw_outcome_bars(report.labels.items()|list, url, "vw-eval") }}
+      {% if not report.labels %}<p class="text-body-secondary mb-0">Nothing was labelled or named on these frames.</p>{% endif %}
+    </div></div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h6">What it said instead</h2>
+      {{ vw_said_table(matrix, labels, url, "vw-eval") }}
+    </div></div>
+  </div>
+</div>
+
+<section class="card mb-3" aria-labelledby="vw-listed">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <h2 class="h6 mb-0 me-auto" id="vw-listed">
+        {% if not chosen.chosen %}To review{% else %}Showing
+          {%- if chosen.outcome %} {{ chosen.outcome|replace("-", " ") }}{% endif %}
+          {%- if chosen.label is not none %} under {{ chosen.label }}{% endif %}
+          {%- if chosen.truth is not none %} expected {{ chosen.truth or "nothing" }}, said {{ chosen.said or "nothing" }}{% endif %}
+        {%- endif %} <span class="text-body-secondary fw-normal">({{ found }})</span>
+      </h2>
+      {% if chosen.chosen %}<a class="btn btn-sm btn-outline-secondary" {{ vw_drill(url(), "vw-eval") }}>Back to all to review</a>{% endif %}
+    </div>
+    <p class="small text-body-secondary mb-1">Dashed outline: your label. Solid: what the pipeline saw.</p>
+    <ul class="list-unstyled mb-0">
+      {% for row in rows %}
+      {% set item = row.item %}
+      {% set name = row.frame.path %}
+      <li class="vw-item">
+        {{ vw_crop("/frame-image?frame=" ~ (name|urlencode) ~ "&pipeline=" ~ (pipeline|urlencode), row.size, row.view, item.expected if item else none, item.seen if item else none, "Part of " ~ name) }}
+        <div class="vw-item-text">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <strong>{{ name }}</strong>
+            {% set outcome = item.outcome if item else "refused" %}
+            <span class="badge text-bg-{{ vw_tones[outcome] }}">{{ outcome }}</span>
+          </div>
+          {% if row.frame.refusal %}
+          <div>Refused: {{ row.frame.refusal.code }}. {{ row.frame.refusal.detail }}</div>
+          {% endif %}
+          {% if item %}
+          <div>
+            {% if item.expected %}Expected <strong>{{ item.expected.label }}</strong>{% else %}Nothing is labelled here{% endif %}{% if item.seen %}, saw <strong>{{ item.seen.label if item.seen.label is not none else "no label" }}</strong>
+            <span class="text-body-secondary">({{ item.seen.key }}{% if item.seen.score is not none %}, score {{ "%.2f"|format(item.seen.score) }}{% endif %})</span>{% elif not row.frame.refusal %}, saw nothing{% endif %}.
+          </div>
+          {% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-sm btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/frames?frame={{ name|urlencode }}">Open frame</a>
+          {% if labelling %}<a class="btn btn-sm btn-outline-secondary" title="If the label is what's wrong, correct it" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ name|urlencode }}">Check label</a>{% endif %}
+        </div>
+      </li>
+      {% else %}
+      <li class="py-2 text-body-secondary">Nothing of this kind.</li>
+      {% endfor %}
+    </ul>
+    {% if found > rows|length %}<p class="small text-body-secondary mb-0">The first {{ rows|length }} are listed. Pick a bar or a box to narrow them.</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if scored.left_out %}
+<div class="alert alert-warning">
+  <strong>Reviewed frames that aren't scored: {{ scored.left_out|length }}.</strong>
+  <ul class="mb-0">{% for name, why in scored.left_out[:12] %}<li>{{ name }}: {{ why }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if scored.unreviewed %}
+<div class="mb-3">
+  <h2 class="h6">Not scored, for want of reviewed labels: {{ scored.unreviewed|length }}</h2>
+  <div class="d-flex flex-wrap gap-2">{{ frame_links(scored.unreviewed) }}</div>
+</div>
+{% endif %}
+<details class="small text-body-secondary">
+  <summary>What the outcomes mean</summary>
+  <dl class="mb-0">
+    <dt>correct</dt><dd>It named something with the label you gave it.</dd>
+    <dt>wrong</dt><dd>It named something differently from your label.</dd>
+    <dt>missed</dt><dd>You labelled something and it saw nothing there.</dd>
+    <dt>extra</dt><dd>It named something you didn't label.</dd>
+    <dt>abstained</dt><dd>It saw something and would not name it.</dd>
+    <dt>refused</dt><dd>It would not read the frame at all.</dd>
+  </dl>
+  <p class="mb-0">These are the pipeline's results as shown on its frames page, run in one session. <code>vision evaluate</code> gives each subfolder its own session, so a pipeline that remembers earlier frames may score a little differently there.</p>
+</details>
+{% endif %}
+</div>
+{% endblock %}

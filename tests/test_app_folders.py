@@ -191,3 +191,22 @@ def test_frames_must_be_a_folder(tmp_path: Path, capsys: pytest.CaptureFixture[s
     with pytest.raises(SystemExit):
         main(["--frames", str(tmp_path / "one.png")])
     assert "--frames needs a folder" in capsys.readouterr().err
+
+
+def test_stages_and_scores_use_the_pipelines_own_folder(
+    client: TestClient, boards: Path, pieces: Path
+) -> None:
+    choose(client, PIECES, pieces)
+    choose(client, BOARD, boards)
+
+    stages = client.get(f"{BOARD}/stages", params={"frame": "boards-1.png"})
+    assert stages.status_code == 200
+    other = client.get(f"{BOARD}/stages", params={"frame": "pieces-2.png"})
+    assert other.status_code == 404
+
+    scores = client.get(f"{PIECES}/evaluation").text
+    assert "pieces" in scores and "boards-1.png" not in scores
+
+
+def test_scores_wait_for_a_folder(client: TestClient) -> None:
+    assert client.get(f"{BOARD}/evaluation").status_code == 200
