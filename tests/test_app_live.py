@@ -1,5 +1,6 @@
 """The app's pages over a folder of real frames, run through the examples in worker processes."""
 
+import re
 from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path
@@ -28,7 +29,7 @@ def folder(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def client(folder: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(folder), base_url="http://127.0.0.1:8790") as made:
+    with TestClient(create_app(frames=folder), base_url="http://127.0.0.1:8790") as made:
         yield made
 
 
@@ -91,3 +92,36 @@ def test_a_missing_folder_is_reported_at_start(
 ) -> None:
     assert main(["--frames", str(tmp_path / "nope")]) == 2
     assert "no such file or folder" in capsys.readouterr().err
+
+
+def test_a_save_runs_the_frames_again(
+    folder: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    projects = tmp_path_factory.mktemp("projects")
+    package = projects / "demo" / "src" / "demo"
+    package.mkdir(parents=True)
+    (projects / "demo" / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
+    (package / "__init__.py").write_text("SIZE = 1\n")
+    app = create_app(projects, "key", frames=folder)
+    with TestClient(app, base_url="http://127.0.0.1:8790") as client:
+        client.get(BOARD)
+        (folder / "new.png").write_bytes((folder / "blank.png").read_bytes())
+        page = client.get("/code/demo").text
+        digest = re.search(r'name="digest" value="([^"]+)"', page)
+        assert digest
+        saved = client.post(
+            "/code/demo/save",
+            data={"file": "demo/__init__.py", "source": "SIZE = 2\n", "digest": digest[1]},
+            headers={"x-vw-key": "key"},
+        )
+
+        assert saved.status_code == 200
+        assert "new.png" in client.get(BOARD).text
+
+
+def test_saving_is_only_for_this_machine(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["--pipelines", str(tmp_path), "--host", "0.0.0.0"])
+    assert "only works on 127.0.0.1" in capsys.readouterr().err

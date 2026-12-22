@@ -4,11 +4,13 @@ A page on another site can make the visitor's browser send requests to 127.0.0.1
 pointing its own domain name there. The Host check stops the second, the other checks the first.
 """
 
+import secrets
 from urllib.parse import urlsplit
 
+from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
@@ -25,6 +27,37 @@ class LocalOnly:
             await PlainTextResponse(why, status_code=403)(scope, receive, send)
             return
         await self.app(scope, receive, send)
+
+
+class ContentPolicy:
+    """Only the app's own scripts run, so text from a pipeline can't act as one and save code.
+
+    Inline scripts need this request's nonce, which templates read from `request.state.csp_nonce`.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        nonce = secrets.token_urlsafe(16)
+        scope.setdefault("state", {})["csp_nonce"] = nonce
+        policy = (
+            f"default-src 'self'; script-src 'self' 'nonce-{nonce}'; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
+            "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        )
+
+        async def with_policy(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Content-Security-Policy"] = policy
+                headers["X-Content-Type-Options"] = "nosniff"
+            await send(message)
+
+        await self.app(scope, receive, with_policy)
 
 
 def refusal(request: Request) -> str | None:

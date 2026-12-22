@@ -3,8 +3,9 @@
 # 🖥️ The app
 
 The browser app is at an early stage. Given a folder of images, it runs the installed pipelines on them and draws
-what they see. The config, stages, evaluation and code pages have no backend yet: without a folder, the app shows them
-with **made-up data**. They come with the app phase of the [roadmap](roadmap.md).
+what they see, and it can [edit and save the source](#editing-code) of your pipeline projects. The config, stages,
+evaluation and code tabs of a pipeline have no backend yet: without a folder of images, the app shows them with
+**made-up data**. They come with the app phase of the [roadmap](roadmap.md).
 
 ## Run it
 
@@ -18,9 +19,19 @@ uv run python -m vision_workbench.app --frames my-frames
 Then open <http://127.0.0.1:8790>. `--port` picks another port. Leave out `--frames` for the preview with made-up data.
 Outside a clone, install `vision-workbench[app]` next to your pipelines.
 
+To edit the source of your own pipelines, name the folder that holds their projects:
+
+```sh
+uv run python -m vision_workbench.app --pipelines path/to/folder
+```
+
+Then open the address it prints, which carries the key that saving needs.
+
+Both options work together.
+
 There is no login, so it listens on 127.0.0.1 unless `--host` says otherwise. It also refuses requests that name
 another host, and requests that other sites make your browser send. Neither check stops someone who can reach another
-address you listen on, so only use `--host` behind something that limits who can.
+address you listen on, so only use `--host` behind something that limits who can. It can't be combined with `--pipelines`.
 
 ## Your frames
 
@@ -39,7 +50,7 @@ drawn with their outlines, abstentions and refusals.
 
 ## Pages
 
-With a folder there are the Pipelines and Frames pages. The preview without one has all of these.
+With `--frames`, each pipeline has its Frames page only. The preview without it has all of these.
 
 The app manages every installed pipeline. The list is the home page, and each pipeline has its own tabs, because
 config, stages, scores and source belong to one pipeline.
@@ -53,14 +64,32 @@ config, stages, scores and source belong to one pipeline.
 | Stages | The named intermediate images a pipeline may offer. `tictactoe-pieces` offers none |
 | Evaluation | Counts by label and split, and the frames that weren't right. `tictactoe-board` has no report |
 | Code | A pipeline's source files in an editor, with a check of the code |
+| Code (top bar) | With `--pipelines`, the projects in your folder, to edit and save |
 
 On the Frames tab, selecting an outline or a row selects both. The up and down arrows step through the list, and
 Escape clears the selection.
 
 ## Editing code
 
-The editor is in the preview only, and shows made-up source. **Check code** parses it and compares it with the allowlist, without running it. **Save** is off: nothing you type is
-kept, written to disk or run.
+**Check code** parses what is in the editor and compares it with the allowlist, without running it.
+
+With `--pipelines`, **Code** in the top bar lists each project in that folder: one with a `pyproject.toml` and its
+packages under `src/`. **Save** writes straight to the file, so your own editor and git see it. It keeps the file's
+line endings. A pipeline's own Code tab is in the preview only, shows made-up source and can't save it.
+
+Save writes nothing unless all of this holds:
+
+- The app was started with a pipeline folder, and listens on 127.0.0.1.
+- The request carries the key made at this start. It is printed after the `#` of the address, which the browser keeps
+  to itself, and the page remembers it for that address. The checks on other sites don't stop other programs or users
+  on the same machine. They can still read the source.
+- The file is one the page lists: a `.py` file at the top of a package, still inside the folder after following
+  links. `pyproject.toml` is never written, and no file is created.
+- The file on disk is as it was when you opened it.
+- The code keeps to the allowlist. A fault already in another file doesn't stop you; one your edit causes there does.
+
+A Content-Security-Policy lets only the app's own scripts run, so that text from a pipeline can't act as one and save
+code.
 
 ### What the code may use
 
@@ -83,22 +112,10 @@ that nothing imports, such as `generate.py` in the tic-tac-toe example, doesn't 
 (`.pyc` outside `__pycache__`, `.pyd`, `.so`) are refused.
 `cv2` is allowed here, but the workbench doesn't install it: a pipeline that imports it must depend on it.
 
-Saved code will go straight to the files of pipeline projects in a folder you point the app at, so your own editor and
-git see it.
-
-Running edited code means that a web page can run code on your computer, with all your permissions. A worker process
-keeps a crash or a hang from stopping the app, but it is **not a sandbox**. So these come first:
-
-- Editing is allowed only when the app is started with a pipeline folder, and is refused when it listens beyond
-  127.0.0.1.
-- A secret made at each start, part of the address the app prints, is needed to save or run. The checks on other sites
-  don't stop other programs or users on the same machine.
-- It writes only inside that folder, after following links, and refuses to overwrite a file that changed on disk since
-  it was opened. Pipelines installed from anywhere else are read-only.
-- A Content-Security-Policy stops text that came from a pipeline running as script in the page, which could then save
-  code.
-- Each pipeline runs in its own [worker process](architecture.md#running-a-pipeline-in-a-worker), with a time limit.
-  The app already runs pipelines this way.
+Saved code runs with all your permissions when something runs it: `vision run`, or the app's frames pages. A save
+drops the kept results, so the next visit to a pipeline's frames runs the new code, if the pipeline is installed from
+that folder (`uv pip install -e`). Its [worker process](architecture.md#running-a-pipeline-in-a-worker) keeps a crash
+or a hang from stopping the app, but is **not a sandbox**.
 
 ## Components
 
@@ -116,6 +133,8 @@ The pages are thin: they hand data to the macros in
 | `vw_pipeline_tabs` | The sections of one pipeline, as links |
 | `vw_code_editor` | A plain editor with line numbers and a check of the code, without highlighting |
 | `vw_filter_links` | A one-of-many filter, each choice with its own address |
+
+The files of your folder are read and written by `app/workspace.py`.
 
 A component knows nothing about any one pipeline or page, so that it can move to a shared package later. Their styles
 and script are in [`app/static/components`](../src/vision_workbench/app/static/components). Keep made-up data in
