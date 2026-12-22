@@ -21,7 +21,7 @@ images = ["pillow>=11"]  # reads image files for `vision run`
 vision = "vision_workbench.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.13", "pillow>=11", "flat-boxes"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.13", "pillow>=11", "flat-boxes", "tictactoe"]
 
 [build-system]
 requires = ["hatchling"]
@@ -37,11 +37,12 @@ packages = ["src/vision_workbench"]
 default-groups = ["dev"]
 
 [tool.uv.workspace]
-members = ["examples/flat-boxes"]
+members = ["examples/flat-boxes", "examples/tictactoe"]
 
 [tool.uv.sources]
 vision-workbench = { workspace = true }
 flat-boxes = { workspace = true }
+tictactoe = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -55,4 +56,4 @@ select = ["E", "F", "I", "UP", "B", "SIM", "PTH"]
 
 [tool.mypy]
 strict = true
-files = ["src", "examples/flat-boxes/src", "tests"]
+files = ["src", "examples/flat-boxes/src", "examples/tictactoe/src", "tests"]

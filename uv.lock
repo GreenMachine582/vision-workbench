@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "flat-boxes",
+    "tictactoe",
     "vision-workbench",
 ]
 
@@ -636,6 +637,21 @@ wheels = [
 ]
 
 [[package]]
+name = "tictactoe"
+version = "0.0.0"
+source = { editable = "examples/tictactoe" }
+dependencies = [
+    { name = "numpy" },
+    { name = "vision-workbench" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "vision-workbench", editable = "." },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -676,6 +692,7 @@ dev = [
     { name = "pillow" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "tictactoe" },
 ]
 
 [package.metadata]
@@ -693,4 +710,5 @@ dev = [
     { name = "pillow", specifier = ">=11" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.6" },
+    { name = "tictactoe", editable = "examples/tictactoe" },
 ]

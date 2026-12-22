@@ -5,16 +5,6 @@ Done when someone with only this repo can run a pipeline on a folder of images, 
 
 - [ ] **(you)** Release Phase 1 and make the GHCR package public
 
-## Phase 2: Generated tic-tac-toe
-
-Done when a caller can rebuild a whole generated position from two pipelines that know nothing of each other, and what that needs from the contract is recorded.
-
-- [ ] **(lead)** Generate tic-tac-toe images with exact ground truth
-- [ ] **(lead)** Pipeline for the tic-tac-toe board and its cells
-- [ ] **(lead)** Pipeline for the tic-tac-toe pieces
-- [ ] **(lead)** Use both tic-tac-toe pipelines in the test suite
-- [ ] **(lead)** Record what several pipelines on one frame need from the contract
-
 ## Phase 3: Evaluation
 
 Done when one command says how good a pipeline is on frames from sessions it wasn't tuned on, and another fails when a change makes it worse.

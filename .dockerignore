@@ -6,4 +6,5 @@
 !LICENSE
 !src
 !examples/flat-boxes/pyproject.toml
+!examples/tictactoe/pyproject.toml
 **/__pycache__

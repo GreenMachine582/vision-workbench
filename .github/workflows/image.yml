@@ -15,6 +15,7 @@ on:
       - .github/workflows/image.yml
       - Dockerfile
       - examples/flat-boxes/**
+      - examples/tictactoe/pyproject.toml
       - pyproject.toml
       - src/**
       - uv.lock

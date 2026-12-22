@@ -54,7 +54,7 @@ have no known time), and an observation's `score` (a rule may have no measure of
 
 ## Writing a pipeline
 
-Start from `examples/flat-boxes`. It needs a package with:
+Start from `examples/flat-boxes`. `examples/tictactoe` shows two pipelines in one wheel. A pipeline needs a package with:
 
 - an entry point in `[project.entry-points."vision.pipelines"]` naming an instance;
 - an object with `contract`, `labels`, `data_model`, `config_model` and `open`;

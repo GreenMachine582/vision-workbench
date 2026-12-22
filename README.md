@@ -30,6 +30,7 @@ something unnamed, or refuse a frame it can't read, instead of guessing.
 | Runtime | **Pipelines found by name.** Each is checked when it loads, and so is every result | `vision_workbench.runtime` |
 | Commands | **The same tools for every pipeline**, from a terminal or a container | `vision` |
 | Example | **A small pipeline to copy from**, in a wheel of its own | [examples/flat-boxes](examples/flat-boxes) |
+| Two together | **Two pipelines on one image**, and how to combine their results | [examples/tictactoe](examples/tictactoe) |
 
 **Not goals:** detection algorithms, which belong in pipelines; application state, or deciding what to do about what was seen;
 running pipelines you don't trust. Loading a pipeline runs its code, and a container doesn't change that.
