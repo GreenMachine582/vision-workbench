@@ -122,3 +122,9 @@ def test_the_installed_command_lists_the_packages(consumer: ConsumerEnv) -> None
 @pytest.mark.parametrize("name", ["pipe_one", "pipe_two"])
 def test_the_installed_command_validates(consumer: ConsumerEnv, name: str) -> None:
     assert f"{name} is valid" in consumer.run([consumer.vision, "validate", name])
+
+
+def test_run_names_the_extra_that_the_base_install_lacks(consumer: ConsumerEnv) -> None:
+    error = consumer.run([consumer.vision, "run", "pipe_one", ".", "out"], expect=2)
+    assert "vision-workbench[images]" in error
+    assert not (consumer.root / "out").exists()

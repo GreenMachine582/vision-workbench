@@ -5,7 +5,8 @@ Run computer vision pipelines that are installed as ordinary Python wheels. A pi
 returns against a small contract. The contract is at major 0 and may change in any release.
 
 To try it on its own, from an empty folder to a result, follow the
-[standalone guide](docs/standalone.md). It covers installing, writing a pipeline, and Docker.
+[standalone guide](docs/standalone.md). It covers installing, writing a pipeline, running it
+on images, and Docker.
 
 In a clone, this checks the example pipeline, `examples/flat-boxes`:
 

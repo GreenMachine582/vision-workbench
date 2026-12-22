@@ -1,16 +1,14 @@
 # Use Vision Workbench on its own
 
 This guide needs nothing but this repo. You will install Vision Workbench, check the example
-pipeline, write a pipeline of your own, run it on images from Python, and then do the same in a
-container.
+pipeline, write a pipeline of your own, run it on images, and then do the same in a container.
 
 **Pipelines are code you trust.** Loading one runs its Python with your permissions. Installing one
 is like installing any other package. A container is a tidy way to ship a pipeline, not a reason to
 run one from someone you don't trust.
 
-What exists today is the contract, the Python API, `vision list` and `vision validate`. There is no command that
-runs a pipeline on images yet, so this guide uses a short script. The [roadmap](roadmap.md) says
-what comes next.
+What exists today is the contract, the Python API, and the commands `vision list`, `vision validate`
+and `vision run`. The [roadmap](roadmap.md) says what comes next.
 
 ## Install
 
@@ -23,9 +21,12 @@ same in Windows PowerShell and a Linux shell, except where the guide says otherw
 mkdir vision-demo
 cd vision-demo
 uv venv --python 3.12
-uv pip install "vision-workbench @ git+https://github.com/GreenMachine582/vision-workbench"
+uv pip install "vision-workbench[images] @ git+https://github.com/GreenMachine582/vision-workbench"
 uv run vision --help
 ```
+
+`[images]` is an optional extra that adds Pillow, which `vision run` needs to read image files.
+Without it you get only numpy and pydantic, which is enough for everything else.
 
 That installs the newest commit on `main`. For repeatable installs, add `@` and a commit, or a
 release tag from the [releases page](https://github.com/GreenMachine582/vision-workbench/releases)
@@ -173,7 +174,7 @@ pipeline = Pipeline()
 FROM vision-workbench
 USER root
 COPY . /tmp/pipeline
-RUN pip install --no-cache-dir /tmp/pipeline pillow && rm -rf /tmp/pipeline
+RUN pip install --no-cache-dir "vision-workbench[images]" /tmp/pipeline && rm -rf /tmp/pipeline
 USER vision
 ```
 
@@ -190,13 +191,6 @@ After you change the code, install it again with
 
 ## Run it on images
 
-Vision Workbench doesn't read image files itself. A `Frame` takes a numpy array: `uint8`, height x
-width x 3, in RGB order. Pillow can make one:
-
-```sh
-uv pip install pillow
-```
-
 `make_frames.py` makes four small test images. Skip it if you have images of your own.
 
 ```python
@@ -212,59 +206,77 @@ Image.new("RGB", (64, 48), (128, 128, 128)).save(folder / "dusk.png")
 Image.new("RGB", (4, 4), (10, 10, 10)).save(folder / "speck.png")
 ```
 
-`run_images.py` runs a pipeline on every PNG in a folder and writes one JSON file for each.
-
-```python
-import sys
-from contextlib import closing
-from pathlib import Path
-
-import numpy as np
-from PIL import Image
-
-from vision_workbench.contracts import Frame
-from vision_workbench.runtime import load_pipeline, validate_result
-
-name, frames, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
-out.mkdir(parents=True, exist_ok=True)
-pipeline = load_pipeline(name)
-with closing(pipeline.open()) as session:
-    for path in sorted(frames.glob("*.png")):
-        with Image.open(path) as image:
-            frame = Frame(path.stem, np.asarray(image.convert("RGB")))
-        result = validate_result(pipeline, frame, session.process(frame))
-        (out / f"{path.stem}.json").write_text(result.model_dump_json(indent=2), encoding="utf-8")
-        if result.refusal is not None:
-            print(f"{path.stem}: refused, {result.refusal.code}: {result.refusal.detail}")
-        for seen in result.observations:
-            print(f"{path.stem}: {seen.key} = {seen.label or '(abstained)'}")
-```
+`vision run` takes a pipeline, an image or a folder, and a folder for the results:
 
 ```sh
 uv run python make_frames.py
-uv run python run_images.py brightness frames out
+uv run vision run brightness frames out
 ```
 
 ```text
-day: image = bright
-dusk: image = (abstained)
-night: image = dark
-speck: refused, too_small: 4x4 is under 8x8
+day.png: ok, observations: 1, abstained: 0
+dusk.png: ok, observations: 1, abstained: 1
+night.png: ok, observations: 1, abstained: 0
+speck.png: refused, too_small: 4x4 is under 8x8
+images: 4, read: 3, refused: 1, failed: 0
 ```
 
-To change the settings, build the pipeline's own config and pass it to `open`:
-`pipeline.open(pipeline.config_model(dark_below=20))`.
+**Which images.** A folder is searched with its subfolders for `.bmp`, `.jpg`, `.jpeg`, `.png`,
+`.tif`, `.tiff` and `.webp` files. Other files are ignored.
 
-One session handles all the frames here. A session may remember things between frames, such as a
-calibration, so the order can matter. Open a new session to start afresh.
+**Order.** One session handles every image, and a session may remember things between frames, such
+as a calibration, so the order can matter. Images go in name order, folder by folder, compared
+character by character. It is the same on Windows and Linux. Capitals come before small letters, and
+`frame10.png` comes before `frame2.png`, so pad numbers with zeros: `frame02.png`.
 
-## Read a result
+**Results.** Each image gets one JSON file, named after the whole file name: `frames/a/cat.png`
+gives `out/a/cat.png.json`. The images' old results are deleted at the start of a run, so a result
+you find for one of them is always from the last run. Results for images you have since removed
+stay. The results folder can't be inside the folder of images.
 
-`out/dusk.json` holds this:
+**Colour.** Images are turned upright using their EXIF data and converted to 8-bit RGB. Transparent
+areas are laid over black. 16-bit PNGs keep the top 8 bits. Other 16-bit greyscale files, and
+floating-point ones, fail with a message, because nothing in them says which value is white. Colour
+profiles are ignored.
+
+**When something goes wrong.** An image that can't be read is reported, counted as failed and
+skipped, and the run goes on. If the pipeline raises, or returns an invalid result, the run stops
+there, because its session may be broken. The results already written are kept.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Every image was read or refused |
+| 1 | At least one image, or the pipeline, failed |
+| 2 | Nothing was run: a missing path, no images, an unknown pipeline, a bad config or a missing extra |
+
+### Change the settings
+
+Put them in a JSON file. They are checked against the pipeline's `config_model`.
+
+`strict.json` calls an image dark only when it is almost black:
 
 ```json
 {
-  "frame_id": "dusk",
+  "dark_below": 5
+}
+```
+
+```sh
+uv run vision run brightness frames/night.png out-strict --config strict.json
+```
+
+```text
+night.png: ok, observations: 1, abstained: 1
+images: 1, read: 1, refused: 0, failed: 0
+```
+
+## Read a result
+
+`out/dusk.png.json` holds this:
+
+```json
+{
+  "frame_id": "dusk.png",
   "status": "ok",
   "spaces": [],
   "observations": [
@@ -308,7 +320,10 @@ planes, such as a game board, each with a 3x3 matrix that maps its points to ima
 | `'x' (...) failed to load: ModuleNotFoundError: ...` | Add the missing package to the pipeline's `dependencies` and install it again |
 | `undeclared label 'x'` | Add the label to the pipeline's `labels` |
 | `data doesn't match ...` | Make the observation's `data` fit the pipeline's `data_model` |
-| `pixels must be uint8, not ...` or `pixels must be a non-empty HxWx3 array, not ...` | Convert the image to 8-bit RGB first, as `image.convert("RGB")` does above |
+| `reading images needs the optional extra` ... | Install `vision-workbench[images]`, from git as above |
+| `no such file or folder: ...` or `no images in ...` | Check the path. In a container, check the `-v` mounts too |
+| `... not a readable image: ...` | The file is damaged, or isn't really an image |
+| `... its pixels are I;16, not 8-bit` ... | Convert the image to 8-bit yourself, choosing which value is white |
 
 ## Use a container
 
@@ -330,19 +345,22 @@ docker build -t brightness ./brightness
 docker run --rm brightness validate brightness
 ```
 
-To run it on images, mount the frames read-only and an output folder. The image's command is
-`vision`, so running a script needs `--entrypoint python`. In PowerShell:
+`vision-workbench[images]` in that Dockerfile adds the extra that reads images. The base image doesn't
+have it. The package itself is already there, so pip only adds Pillow. The line works only in an
+image built on `vision-workbench`: anywhere else, pip would look for the package on PyPI.
+
+To run it on images, mount the frames read-only and an output folder. In PowerShell:
 
 ```powershell
 mkdir -Force out
-docker run --rm --entrypoint python -v "${PWD}/run_images.py:/work/run_images.py:ro" -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run_images.py brightness frames out
+docker run --rm -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run brightness frames out
 ```
 
 On Linux, also run as yourself, so the container can write to your folder and you own the results:
 
 ```sh
 mkdir -p out
-docker run --rm --user "$(id -u):$(id -g)" --entrypoint python -v "${PWD}/run_images.py:/work/run_images.py:ro" -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run_images.py brightness frames out
+docker run --rm --user "$(id -u):$(id -g)" -v "${PWD}/frames:/work/frames:ro" -v "${PWD}/out:/work/out" brightness run brightness frames out
 ```
 
 Create `out` first: otherwise Docker on Linux creates it as root, and nothing can be written to it.
