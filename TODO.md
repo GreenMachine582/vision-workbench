@@ -9,7 +9,6 @@ Done when someone with only this repo can run a pipeline on a folder of images, 
 
 Done when one command says how good a pipeline is on frames from sessions it wasn't tuned on, and another fails when a change makes it worse.
 
-- [ ] **(lead)** `vision test` compares saved frames with expected results
 - [ ] **(lead)** Score results by key and by box overlap
 - [ ] **(lead)** `vision evaluate` writes an accuracy report
 

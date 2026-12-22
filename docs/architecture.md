@@ -3,7 +3,7 @@
 # 🏗️ Architecture
 
 vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
-six modules in one package.
+seven modules in one package.
 
 ## Modules
 
@@ -13,13 +13,15 @@ six modules in one package.
   library, pydantic and `vision_workbench.contracts`.
 - `vision_workbench.dataset`: reads a [dataset's index](datasets.md) and checks its files. It may
   import only the standard library and pydantic.
+- `vision_workbench.expected`: recorded results, and how to compare them with new ones. It may
+  import only the standard library, numpy, pydantic and `vision_workbench.contracts`.
 - `vision_workbench.images`: finds image files and reads them as RGB arrays.
 - `vision_workbench.overlay`: draws a result over its frame. It and `images` are the only modules
   that import Pillow, which comes with the optional extra `images`.
 - `vision_workbench.colors`: the colour of each label, shared by overlays and the app. Standard library only.
 - `vision_workbench.app`: the browser app, in the `app` extra. Nothing else imports it. See [app.md](app.md).
 - `vision_workbench.cli`: the `vision` command. It may import the others, and loads `images`
-  and `overlay` only for `vision run`.
+  and `overlay` only for `vision run` and `vision test`.
 
 A pipeline depends on the package but should import only `contracts`. Importing `contracts` or
 `runtime` never loads `cli`, `images`, `overlay` or `app`. `tests/test_import_boundary.py` checks this.

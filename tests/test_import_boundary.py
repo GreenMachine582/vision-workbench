@@ -64,6 +64,10 @@ def disallowed_imports(source: str, allowed_exact: set[str], allowed_top: set[st
 CONTRACTS_ALLOWED: tuple[set[str], set[str]] = (set(), STDLIB | {"numpy", "pydantic"})
 RUNTIME_ALLOWED: tuple[set[str], set[str]] = ({"vision_workbench.contracts"}, STDLIB | {"pydantic"})
 DATASET_ALLOWED: tuple[set[str], set[str]] = (set(), STDLIB | {"pydantic"})
+EXPECTED_ALLOWED: tuple[set[str], set[str]] = (
+    {"vision_workbench.contracts"},
+    STDLIB | {"numpy", "pydantic"},
+)
 
 
 @pytest.mark.parametrize(
@@ -72,6 +76,7 @@ DATASET_ALLOWED: tuple[set[str], set[str]] = (set(), STDLIB | {"pydantic"})
         ("contracts.py", CONTRACTS_ALLOWED),
         ("runtime.py", RUNTIME_ALLOWED),
         ("dataset.py", DATASET_ALLOWED),
+        ("expected.py", EXPECTED_ALLOWED),
     ],
 )
 def test_modules_import_only_what_is_allowed(file: str, allowed: tuple[set[str], set[str]]) -> None:
