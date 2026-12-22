@@ -3,6 +3,16 @@
 <div{% if problem.line %} data-vw-line="{{ problem.line }}"{% endif %}>
   {{ gth_alert(("Line %d: "|format(problem.line) if problem.line else "") ~ problem.message, kind="danger") }}
 </div>
+{% elif violations %}
+{% set here = violations|selectattr("file", "equalto", file)|list %}
+<div{% if here %} data-vw-line="{{ here[0].line }}"{% endif %}>
+  {{ gth_alert("The syntax is fine, but this uses what pipeline code may not. Nothing was saved or run.", kind="danger") }}
+  <ul class="small">
+    {% for each in violations %}
+    <li>{% if each.file != file %}<code>{{ each.file }}</code>, {% endif %}line {{ each.line }}: {{ each.message }}</li>
+    {% endfor %}
+  </ul>
+</div>
 {% else %}
-{{ gth_alert("The syntax is fine. Nothing was saved or run.", kind="success") }}
+{{ gth_alert("The syntax is fine and it keeps to the allowlist. Nothing was saved or run.", kind="success") }}
 {% endif %}

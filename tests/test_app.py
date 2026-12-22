@@ -1,4 +1,4 @@
-"""The app's pages, its guard against other sites, its config form and its syntax check."""
+"""The app's pages, its guard against other sites, its config form and its code check."""
 
 import numpy as np
 import pytest
@@ -166,7 +166,7 @@ def test_a_pipeline_with_no_settings_says_so(client: TestClient) -> None:
 def test_the_syntax_check_runs_nothing(client: TestClient) -> None:
     text = "raise SystemExit('ran')"
     assert syntax.check(text) is None
-    assert "syntax is fine" in client.post("/check", data={"source": text}).text
+    assert "may not" in client.post("/check", data={"source": text}).text
 
 
 @pytest.mark.parametrize(
@@ -192,3 +192,12 @@ def test_a_new_pipeline_starts_out_valid() -> None:
     frame = Frame("f", np.zeros((4, 4, 3), np.uint8))
     result = pipeline.open().process(frame)  # type: ignore[attr-defined]
     validate_result(pipeline, frame, result)  # type: ignore[arg-type]
+
+
+def test_the_check_reads_a_file_with_the_pipelines_others(client: TestClient) -> None:
+    data = {"pipeline": "tictactoe-pieces", "file": "pieces.py"}
+    good = client.post("/check", data=data | {"source": "from .pixels import foreground\n"})
+    assert "keeps to the allowlist" in good.text
+    bad = client.post("/check", data=data | {"source": "x = 1\nimport os\n"})
+    assert "line 2" in bad.text
+    assert 'data-vw-line="2"' in bad.text

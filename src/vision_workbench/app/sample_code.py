@@ -45,9 +45,10 @@ pipeline = Pipeline()
 _PIXELS = '''"""What both pipelines share."""
 
 import numpy as np
+from numpy.typing import NDArray
 
 
-def foreground(pixels: np.ndarray) -> np.ndarray:
+def foreground(pixels: NDArray[np.uint8]) -> NDArray[np.bool_]:
     """The pixels that differ from the frame's border."""
     gray = pixels.mean(axis=2)
     return np.abs(gray - np.median(gray[0])) > 64

@@ -419,6 +419,7 @@ size = "l"
 depends_on = ["app-frame-viewer"]
 acceptance = [
   "Saving needs a pipeline folder named at start and that start's secret, and is refused when listening beyond 127.0.0.1",
+  "Pipeline code that uses anything outside the allowlist is refused, on Save and again when the worker loads it",
   "Only files inside that folder are written, after following links, never one changed on disk since it was opened",
   "Pipelines installed from outside the folder are read-only",
   "A saved change runs in the pipeline's own worker process, and the docs say this is not a sandbox",
