@@ -102,6 +102,18 @@ def file_hash(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def dataset_hash(index_file: Path, index: Index) -> str:
+    """One SHA-256 for what `index` lists and what its label files hold.
+
+    It changes when a frame, a label or an entry does, and not with the index file's layout.
+    """
+    digest = hashlib.sha256(index.model_dump_json().encode())
+    for entry in index.entries:
+        if entry.labels is not None:
+            digest.update(file_hash(index_file.parent / entry.labels).encode())
+    return digest.hexdigest()
+
+
 def load_dataset(index_file: Path) -> Index:
     """Read an index and check every frame it lists against the files beside it."""
     try:

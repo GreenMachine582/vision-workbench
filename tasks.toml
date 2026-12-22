@@ -279,6 +279,7 @@ phase = "p3-evaluation"
 owner = "lead"
 size = "m"
 depends_on = ["dataset-index"]
+status = "done"
 acceptance = [
   "One scorer matches observations by key, and one by box overlap with a set threshold",
   "Each observation counts as correct, wrong, missed, extra or abstained",
@@ -293,6 +294,7 @@ phase = "p3-evaluation"
 owner = "lead"
 size = "m"
 depends_on = ["scorers"]
+status = "done"
 acceptance = [
   "It reports each split and each label, as JSON and as readable text",
   "Refusals and abstentions are counted apart from mistakes",
