@@ -13,7 +13,7 @@ from typing import Any
 
 import greentechhub_ui
 from fastapi import FastAPI, Form, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from greentechhub_ui.navigation import NavItem, build_nav_items
@@ -86,6 +86,13 @@ def create_app(
         context["current_path"] = request.url.path
         context["csp_nonce"] = request.state.csp_nonce
         return templates.TemplateResponse(request, name, context, status_code=status)
+
+    if secret:
+
+        @app.get("/key")
+        def key() -> PlainTextResponse:
+            """For the app's own pages: `LocalOnly` and the same-origin rule keep others out."""
+            return PlainTextResponse(secret, headers={"Cache-Control": "no-store"})
 
     @app.get("/")
     def home() -> RedirectResponse:
@@ -248,7 +255,7 @@ def _add_new_pipeline_pages(
     """Make a pipeline project in the workspace, and install one the app made. `installed` is
     called after each install."""
     busy = threading.Lock()
-    no_key = "Open the address the app printed when it started, then try again."
+    no_key = "Reload the page, then try again."
 
     def keyed(sent: str) -> bool:
         return secrets.compare_digest(sent.encode(), secret.encode())
@@ -395,9 +402,7 @@ def _add_code_pages(
         status = 200
         if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
             status = 403
-            context["message"] = (
-                "Not saved. Open the address the app printed when it started, then try again."
-            )
+            context["message"] = "Not saved. Copy your changes, reload the page, then try again."
         elif problem := syntax.check(source):
             status = 422
             context["message"] = f"Not saved. Line {problem.line or 1}: {problem.message}"
