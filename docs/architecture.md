@@ -3,7 +3,7 @@
 # 🏗️ Architecture
 
 vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
-five modules in one package.
+six modules in one package.
 
 ## Modules
 
@@ -11,6 +11,8 @@ five modules in one package.
   standard library, numpy and pydantic.
 - `vision_workbench.runtime`: finds, loads and checks pipelines. It may import only the standard
   library, pydantic and `vision_workbench.contracts`.
+- `vision_workbench.dataset`: reads a [dataset's index](datasets.md) and checks its files. It may
+  import only the standard library and pydantic.
 - `vision_workbench.images`: finds image files and reads them as RGB arrays.
 - `vision_workbench.overlay`: draws a result over its frame. It and `images` are the only modules
   that import Pillow, which comes with the optional extra `images`.

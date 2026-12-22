@@ -87,6 +87,7 @@ uv run pytest
 | Doc | Covers |
 |---|---|
 | [docs/standalone.md](docs/standalone.md) | 🚀 From an empty folder to a result: install, write a pipeline, run it, read the results, use Docker |
+| [docs/datasets.md](docs/datasets.md) | 🗂️ The index of a dataset: saved frames, their labels, and the split each session is in |
 | [docs/architecture.md](docs/architecture.md) | 🏗️ The modules, what may import what, and how a pipeline is found, loaded, run and checked |
 | [docs/decisions.md](docs/decisions.md) | ⚖️ Why it is built this way, and what was rejected |
 | [docs/roadmap.md](docs/roadmap.md) | 🗺️ The phases, why they come in this order, and how each one is known to be finished |
