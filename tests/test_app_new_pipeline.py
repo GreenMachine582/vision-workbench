@@ -52,14 +52,14 @@ def contents(folder: Path) -> list[str]:
 
 
 def test_an_empty_folder_offers_a_new_pipeline(client: TestClient) -> None:
-    for address in ("/code", "/pipelines"):
+    for address in ("/code", "/pipelines"):  # one list
         assert 'href="/pipelines/new"' in client.get(address).text
     assert 'hx-post="/pipelines/new"' in client.get("/pipelines/new").text
 
 
 def test_without_a_folder_the_page_says_how_to_turn_it_on() -> None:
     client = TestClient(create_app(), base_url="http://127.0.0.1:8790")
-    assert "--pipelines" in client.get("/pipelines/new").text
+    assert "Adding is off" in client.get("/pipelines/new").text
     assert create(client, "my-pipeline")[0] == 404
 
 

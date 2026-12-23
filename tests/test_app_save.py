@@ -133,7 +133,7 @@ def test_a_link_out_of_the_folder_is_not_followed(folder: Path, tmp_path: Path) 
 
 def test_without_a_folder_nothing_is_written(folder: Path) -> None:
     client = TestClient(create_app(), base_url="http://127.0.0.1:8790")
-    assert "Editing is off" in client.get("/code").text
+    assert "/code/demo" not in client.get("/pipelines").text
     assert save(client, "x = 2\n", key="")[0] == 404
     assert board(folder).read_bytes() == ORIGINAL
 

@@ -74,7 +74,7 @@ def test_only_the_apps_own_pages_may_keep(client: TestClient, folder: Path) -> N
 def test_an_app_that_others_can_reach_keeps_nothing(folder: Path) -> None:
     """As in a container, which listens on 0.0.0.0 and so has no key."""
     label(folder, [{"key": "cell:0,0", "label": "cell"}])
-    app = create_app(frames=folder, installed=True)
+    app = create_app(frames=folder)
     with TestClient(app, base_url="http://127.0.0.1:8790") as client:
         assert "Keep this evaluation" not in client.get(PAGE).text
         assert keep(client, "")[0] == 403

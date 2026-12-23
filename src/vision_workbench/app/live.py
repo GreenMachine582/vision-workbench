@@ -272,19 +272,36 @@ def add_pages(
 
     @app.get("/pipelines")
     def pipelines(request: Request) -> HTMLResponse:
-        found = [
-            (name, [entry.dist for entry in entries if entry.dist])
-            for name, entries in discover().items()
+        directories = workspace.directories() if workspace else {}
+        rows, shown = [], set()
+        for name, entries in discover().items():
+            dists = [entry.dist for entry in entries if entry.dist]
+            project = workspace.project_of(dists[0].name) if workspace and dists else None
+            shown.add(project)
+            rows.append(
+                {
+                    "name": name,
+                    "dists": dists,
+                    "project": project,
+                    "images": live.folders.of(name),
+                    "example": example_of(name),
+                    "installed": True,
+                }
+            )
+        # Code folders whose pipeline isn't installed beside the app, so it can't be run yet.
+        rows += [
+            {"name": project, "project": project, "installed": False}
+            for project in directories
+            if project not in shown
         ]
-        folders = {name: live.folders.of(name) for name, _ in found}
-        examples = {name: example_of(name) for name, _ in found}
-        return page(
-            request,
-            "pages/live_pipelines.html",
-            pipelines=found,
-            folders=folders,
-            examples=examples,
-        )
+        for row in rows:
+            directory = directories.get(str(row["project"]))
+            row["code"] = directory
+            # One that is only there for being in the --pipelines folder can't be taken off.
+            row["removable"] = bool(
+                directory and workspace and workspace.saved and directory.parent != workspace.folder
+            )
+        return page(request, "pages/live_pipelines.html", pipelines=rows)
 
     @app.get("/pipelines/{name}")
     def pipeline_home(name: str) -> RedirectResponse:
@@ -296,7 +313,11 @@ def add_pages(
         pipeline = live.pipeline(name)
         folder = live.folders.of(name)
         run = pipeline.results(folder)
+        builds = discover()[name][0].dist
+        project = workspace.project_of(builds.name) if workspace and builds else None
         context: dict[str, Any] = {
+            "code_folder": workspace.directories()[project] if workspace and project else None,
+            "setting_code": bool(workspace and workspace.saved),
             "pipeline": name,
             "run": run,
             "folder": folder,
