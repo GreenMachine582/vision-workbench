@@ -437,6 +437,17 @@ acceptance = [
   "CI starts it and loads the page",
 ]
 
+[[tasks]]
+id = "google-drive"
+title = "Read and write pipeline code and images on Google Drive"
+type = "feat"
+phase = "p4-app"
+owner = "lead"
+acceptance = [
+  "The app connects to Google Drive, and reads and writes pipeline code and images in subfolders of a chosen folder",
+  "docs/decisions.md first records how to sign in, where the tokens are kept, and how this fits avoiding hosting user data",
+]
+
 # ---------------------------------------------------------------------------
 # Phase 5: Export
 # ---------------------------------------------------------------------------
