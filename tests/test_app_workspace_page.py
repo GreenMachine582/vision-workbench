@@ -2,6 +2,7 @@
 
 import shutil
 from collections.abc import Iterator
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from tictactoe_images import generate
 
+from vision_workbench import allowlist, structure
 from vision_workbench.app.server import create_app
 from vision_workbench.app.workspace import used_by
 
@@ -105,6 +107,17 @@ def test_used_files_follow_every_way_of_importing(tmp_path: Path) -> None:
     assert used[0] == "pkg/main.py"
     assert set(used) == set(sources) - {"pkg/unused.py"}
     assert used_by(files, "pkg.sub.module") == []
+
+
+def test_a_pipeline_without_stages_is_shown_code_that_passes_the_check(client: TestClient) -> None:
+    page = client.get("/pipelines/flat-boxes/frames").text
+    sample = unescape(page.split("data-vw-python>")[1].split("</pre>")[0])
+
+    assert "This pipeline has none yet" in page and "process_stages" not in page
+    source = f'{sample}\n\nLABELS = ["target"]\n'
+    assert allowlist.check({"mine.py": source}, "mine") == []
+    assert structure.check(source, "mine.py") == []
+    assert structure.stages(source) == ("mask",)
 
 
 def test_the_stages_of_a_frame_are_drawn_on_request(client: TestClient) -> None:

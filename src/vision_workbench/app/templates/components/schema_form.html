@@ -39,7 +39,7 @@
       step=field.step, min=field.minimum, max=field.maximum, errors=problems, help_text=help) }}
   {% endif %}
   {% else %}
-  <p class="text-body-secondary">This pipeline has no settings.</p>
+  <p class="text-body-secondary">This pipeline has no settings. To add one, give <code>run</code> another parameter with a value to start from, such as <code>contrast: int = setting(60, low=0, high=255, help="What it does")</code>, and import <code>setting</code> from <code>vision_workbench.authoring</code>.</p>
   {% endfor %}
   </div>
   <div class="d-flex gap-2">

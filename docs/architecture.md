@@ -129,9 +129,9 @@ frame the session has read.
 
 ### Stages
 
-A pipeline may offer the images it works from. It names them in order in `stages`, and its sessions add
-`process_stages(frame, show)`, which calls `show(name, image)` as it goes (`StagedPipeline` and `StagedSession` in
-`contracts`). An image is a mask (bool) or grey or RGB (uint8). A host that wants them asks the worker:
+A pipeline may offer the images it works from. One written as functions asks for `show` in `run` and calls
+`show(name, image)` as it goes. One written as classes names them in order in `stages`, and its sessions add
+`process_stages(frame, show)`, which makes the same calls (`StagedPipeline` and `StagedSession` in `contracts`). An image is a mask (bool) or grey or RGB (uint8). A host that wants them asks the worker:
 
 ```python
 # images: StageImage(name, pixels), in the declared order
