@@ -186,12 +186,12 @@ def run(image: Image):
 - **`Data`**, a pydantic model, is optional. It says what each `Found`'s `data` holds.
 
 The file doesn't define `pipeline`. When the runtime finds that name missing, and `run` or `LABELS` there, it makes the
-pipeline from them. `examples/tictactoe/src/tictactoe/board.py` is written this way.
+pipeline from them. The examples are all written this way, each in one file, and
+`examples/tictactoe` has two pipelines in one wheel.
 
 ### With classes
 
-The contract itself is still there for a pipeline that needs more, such as `finish`. `examples/flat-boxes` shows it, and
-`examples/tictactoe` has one pipeline of each sort in one wheel. It needs a package with:
+The contract itself is still there for a pipeline that needs more, such as `finish`. It needs a package with:
 
 - an entry point in `[project.entry-points."vision.pipelines"]` naming an instance;
 - an object with `contract`, `labels`, `data_model`, `config_model` and `open`;

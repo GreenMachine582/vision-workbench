@@ -175,6 +175,52 @@ def bounds(mask: Mask | None) -> tuple[int, int, int, int] | None:
     return int(columns[0]), int(rows[0]), int(columns[-1]) + 1, int(rows[-1]) + 1
 
 
+def runs(present: Mask) -> list[tuple[int, int]]:
+    """Where each stretch of True starts and stops in one row or column of a mask."""
+    edges = np.flatnonzero(np.diff(present.astype(np.int8), prepend=0, append=0))
+    return [(int(start), int(stop)) for start, stop in edges.reshape(-1, 2)]
+
+
+def longest_run(present: Mask) -> tuple[int, int]:
+    """Where the longest stretch of True starts and stops, or (0, 0) if there is none."""
+    return max(runs(present), key=lambda run: run[1] - run[0], default=(0, 0))
+
+
+def shapes(mask: Mask) -> list[tuple[int, int, Mask]]:
+    """Each group of touching pixels as (left, top, its own pixels), in reading order."""
+    parts: list[tuple[int, int, int]] = []  # each run of pixels, as (row, start, stop)
+    parent: list[int] = []  # another run of the same group, or itself
+
+    def root(part: int) -> int:
+        while parent[part] != part:
+            part = parent[part]
+        return part
+
+    above = range(0)
+    for row, present in enumerate(mask):
+        first = len(parts)
+        for start, stop in runs(present):
+            parent.append(len(parts))
+            for other in above:
+                if parts[other][1] <= stop and start <= parts[other][2]:  # corners touch too
+                    parent[root(other)] = root(len(parts))
+            parts.append((row, start, stop))
+        above = range(first, len(parts))
+
+    groups: dict[int, list[tuple[int, int, int]]] = {}
+    for index, part in enumerate(parts):
+        groups.setdefault(root(index), []).append(part)
+    found = []
+    for group in groups.values():
+        rows, starts, stops = zip(*group, strict=True)
+        left, top = min(starts), min(rows)
+        shape = np.zeros((max(rows) + 1 - top, max(stops) - left), np.bool_)
+        for row, start, stop in group:
+            shape[row - top, start - left : stop - left] = True
+        found.append((left, top, shape))
+    return sorted(found, key=lambda each: (each[1], each[0]))
+
+
 # --- what makes the pipeline
 
 

@@ -1,7 +1,7 @@
 # tictactoe
 
 Two example pipelines in one wheel, and the images to try them on. They use only numpy and
-vision-workbench. The board is written as functions, and the pieces as classes. For the smallest example, see `flat-boxes`.
+vision-workbench. Each pipeline is one file, with a `LABELS` list and a `run` function. For the smallest example, see `flat-boxes`.
 
 | Pipeline | What it gives | When it won't say |
 | --- | --- | --- |

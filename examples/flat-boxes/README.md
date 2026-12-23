@@ -1,7 +1,7 @@
 # flat-boxes
 
 An example pipeline for vision-workbench. It finds flat-coloured boxes on a plain background.
-It uses only numpy and `vision_workbench.contracts`.
+It uses only numpy and vision-workbench.
 
 - Pure red, green and blue boxes get that label. Boxes of any other colour are reported with no
   label.
@@ -14,5 +14,5 @@ Check it with:
 uv run vision validate flat-boxes
 ```
 
-`src/flat_boxes/pipeline.py` shows the members a pipeline must provide. `detect.py` holds the
-detection, which doesn't depend on the contract.
+It is all in `src/flat_boxes/pipeline.py`: a `LABELS` list and a `run` function, which uses `memory` for the
+background and has one setting.
