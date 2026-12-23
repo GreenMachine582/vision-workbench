@@ -10,7 +10,8 @@ vision export path/to/my-pipeline dist
 ```
 
 The first folder is the pipeline's project, and the second is where the wheel goes. It needs `uv`
-and `git`, so it doesn't run in the [container](standalone.md#use-a-container).
+and `git`, so it doesn't run in the [command's container](standalone.md#use-a-container). The app has
+an [Export button](app.md#exporting), which also works in the app's container.
 
 ## Say what it must pass
 
