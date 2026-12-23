@@ -75,9 +75,9 @@ would gain that application little, and would bend the contract towards it. By t
 tools to show that nothing got worse. The adapter lives in the consumer's own repo, and nothing about
 what it looks at comes into this one.
 
-One question is left open until then: a detector may retry a frame once later ones have been read, so
-an early result can change. Whether a session needs a `finish()` step for that is decided on the
-evidence.
+A detector may retry a frame once later ones have been read, so an early result can change. The
+evidence showed that a session needs a `finish()` step for that, and it has one
+([decisions](decisions.md#a-session-may-revise-earlier-results-at-the-end)).
 
 **Exit test:** the consumer gets the same results through Vision Workbench as from the detector it
 had before. The contract has then been used for real, and major 1 is frozen.

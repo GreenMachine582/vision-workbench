@@ -345,6 +345,9 @@ exception is neither. It is a bug in the pipeline.
 planes, such as a page or a board, each with a 3x3 matrix that maps its points to image pixels.
 [Architecture](architecture.md) has the full rules.
 
+A pipeline may [revise earlier results](architecture.md#revising-earlier-results) after the last image. `vision run`
+then overwrites those files and prints a `revised:` line for each.
+
 ## Common errors
 
 | Message | What to do |

@@ -27,7 +27,6 @@ Done when an application gets the same results through Vision Workbench as from 
 
 - [ ] **(lead)** Adapter in a consumer's own repo
 - [ ] **(lead)** Prove the adapter matches the consumer's existing detector
-- [ ] **(lead)** Decide whether a session needs finish()
 - [ ] **(lead)** Freeze contract major 1
 
 ## Phase 7: Self-hosting

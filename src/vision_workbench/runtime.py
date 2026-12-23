@@ -6,7 +6,14 @@ from typing import cast
 
 from pydantic import BaseModel, ValidationError
 
-from vision_workbench.contracts import CONTRACT_MAJOR, Frame, Pipeline, Result
+from vision_workbench.contracts import (
+    CONTRACT_MAJOR,
+    Frame,
+    Pipeline,
+    Result,
+    RevisingSession,
+    Session,
+)
 
 ENTRY_POINT_GROUP = "vision.pipelines"
 
@@ -80,6 +87,44 @@ def validate_result(pipeline: Pipeline, frame: Frame, result: object) -> Result:
         raise InvalidResultError(
             f"the result is for frame {result.frame_id!r}, not {frame.frame_id!r}"
         )
+    _check_observations(pipeline, result)
+    return result
+
+
+def can_finish(session: Session) -> bool:
+    """Whether `session` is a `RevisingSession`, which may revise results at the end."""
+    return callable(getattr(session, "finish", None))
+
+
+def finish_session(
+    pipeline: Pipeline, session: Session, frame_ids: Collection[str]
+) -> tuple[Result, ...]:
+    """End `session` and return the results it revises, once they have been checked.
+
+    `frame_ids` are the frames it has returned a result for. Empty for a session that can't finish.
+    Only `close` may follow.
+    """
+    if not can_finish(session):
+        return ()
+    revised = cast(RevisingSession, session).finish()
+    if not isinstance(revised, Sequence):
+        raise InvalidResultError(f"finish returned {type(revised).__name__}, not a sequence")
+    seen: set[str] = set()
+    for result in revised:
+        if not isinstance(result, Result):
+            raise InvalidResultError(f"finish returned a {type(result).__name__}, not a Result")
+        if result.frame_id not in frame_ids:
+            raise InvalidResultError(
+                f"finish revised frame {result.frame_id!r}, which has no result to replace"
+            )
+        if result.frame_id in seen:
+            raise InvalidResultError(f"finish revised frame {result.frame_id!r} twice")
+        seen.add(result.frame_id)
+        _check_observations(pipeline, result)
+    return tuple(revised)
+
+
+def _check_observations(pipeline: Pipeline, result: Result) -> None:
     for seen in result.observations:
         if seen.label is not None and seen.label not in pipeline.labels:
             raise InvalidResultError(f"observation {seen.key!r}: undeclared label {seen.label!r}")
@@ -90,7 +135,6 @@ def validate_result(pipeline: Pipeline, frame: Frame, result: object) -> Result:
                 f"observation {seen.key!r}: data doesn't match "
                 f"{pipeline.data_model.__name__}: {error}"
             ) from error
-    return result
 
 
 def _describe(entry: EntryPoint) -> str:

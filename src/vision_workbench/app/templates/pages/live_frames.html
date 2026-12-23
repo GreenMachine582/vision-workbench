@@ -55,6 +55,9 @@
 {% if setting_code %}{{ vw_code_folder(pipeline, code_folder) }}{% endif %}
 {#- Picking a frame replaces #vw-view alone, so that unsaved code below stays. #}
 <div id="vw-view">
+{% if run.unfinished %}
+<div class="alert alert-warning" role="alert"><strong>These are first results.</strong> The pipeline failed while revising them: {{ run.unfinished }}</div>
+{% endif %}
 {% if not run.info %}
 {{ failure("This pipeline didn't run.", run.error, run.traceback) }}
 {% elif run.frames %}
@@ -68,7 +71,7 @@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <a class="btn btn-sm btn-outline-secondary" title="Previous frame" rel="prev" href="{{ base }}{{ previous|urlencode }}" {{ vw_swap(base ~ (previous|urlencode), "vw-view") }}>Previous</a>
       <a class="btn btn-sm btn-outline-secondary" title="Next frame" rel="next" href="{{ base }}{{ next|urlencode }}" {{ vw_swap(base ~ (next|urlencode), "vw-view") }}>Next</a>
-      <strong>{{ current }}</strong><span class="text-body-secondary me-auto">{{ position }}</span>
+      <strong>{{ current }}</strong><span class="text-body-secondary me-auto">{{ position }}{% if shown.revised %}, revised after the last frame{% endif %}</span>
       {% if labelling %}
       <a class="btn btn-sm btn-primary" title="Correct what the pipeline saw, and save it as a label" href="/pipelines/{{ pipeline|urlencode }}/label?frame={{ current|urlencode }}"><i class="bi bi-tags" aria-hidden="true"></i> Label this frame</a>
       {% endif %}

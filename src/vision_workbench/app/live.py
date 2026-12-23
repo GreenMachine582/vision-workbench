@@ -9,7 +9,7 @@ import secrets
 import threading
 from collections.abc import Callable, Mapping
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -45,6 +45,8 @@ class Shown:
     """Width and height, when the image could be read."""
     error: str = ""
     traceback: str = ""
+    revised: bool = False
+    """Whether the pipeline changed the result after it had read the later frames."""
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,8 @@ class Run:
     frames: dict[str, Shown] = field(default_factory=dict)
     error: str = ""
     traceback: str = ""
+    unfinished: str = ""
+    """Why the results are still the first ones, when `finish` failed."""
 
 
 @dataclass(frozen=True)
@@ -210,7 +214,15 @@ def _run(worker: Worker, folder: Path | None) -> Run:
             trace = getattr(error, "traceback", "")
             frames[name] = Shown(size=size, error=str(error), traceback=trace)
             failures += 1
-    return Run(info=info, frames=frames)
+    unfinished = ""
+    try:
+        for result in worker.finish():
+            shown = frames[result.frame_id]
+            if result != shown.result:
+                frames[result.frame_id] = replace(shown, result=result, revised=True)
+    except WorkerError as error:
+        unfinished = str(error)
+    return Run(info=info, frames=frames, unfinished=unfinished)
 
 
 def _png(pixels: NDArray[np.uint8]) -> bytes:
