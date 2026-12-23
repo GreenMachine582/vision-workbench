@@ -1,13 +1,8 @@
 {% from "toast.html" import gth_alert %}
+{% from "components/violations.html" import vw_violations %}
 <div{% if saved %} data-vw-saved="{{ saved }}"{% endif %}
   {%- set here = violations|selectattr("file", "equalto", file)|list %}
   {%- if line is defined and line %} data-vw-line="{{ line }}"{% elif here %} data-vw-line="{{ here[0].line }}"{% endif %}>
   {{ gth_alert(message, kind="success" if saved else "danger") }}
-  {% if violations %}
-  <ul class="small">
-    {% for each in violations %}
-    <li>{% if each.file != file %}<code>{{ each.file }}</code>, {% endif %}line {{ each.line }}: {{ each.message }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
+  {% if violations %}{{ vw_violations(violations, file) }}{% endif %}
 </div>

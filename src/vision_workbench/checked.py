@@ -8,7 +8,7 @@ Like the allowlist, this is a guard rail against mistakes, **not a sandbox**.
 """
 
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from importlib.abc import Loader, MetaPathFinder
 from importlib.machinery import ModuleSpec
 from importlib.util import find_spec, spec_from_file_location
@@ -17,6 +17,7 @@ from types import ModuleType
 
 from vision_workbench.allowlist import check
 from vision_workbench.runtime import PipelineError, discover
+from vision_workbench.structure import check as check_structure
 
 _COMPILED = frozenset({".pyc", ".pyd", ".so"})
 
@@ -26,13 +27,23 @@ class CodeRefusedError(PipelineError, ImportError):
 
 
 class _Checked(MetaPathFinder, Loader):
-    def __init__(self, package: str, root: Path, files: dict[str, bytes], single: bool) -> None:
+    def __init__(
+        self,
+        package: str,
+        root: Path,
+        files: dict[str, bytes],
+        single: bool,
+        entry: Mapping[str, str],
+    ) -> None:
         self.package = package
         self.single = single
         """Whether the pipeline is one module, `root`/`package`.py, and not a folder."""
         self.root = root
         self.files = files
         self.violations = check(files, package)
+        for file, name in entry.items():  # what the entry point asks which file for
+            if file in files:
+                self.violations += check_structure(files[file], file, name)
 
     def find_spec(
         self, fullname: str, path: Sequence[str] | None, target: ModuleType | None = None
@@ -65,7 +76,7 @@ class _Checked(MetaPathFinder, Loader):
         name = path.relative_to(self.root).as_posix()
         refused = [each for each in self.violations if each.file == name]
         if refused:
-            listed = "\n".join(f"{v.file}, line {v.line}: {v.message}" for v in refused)
+            listed = "\n".join(str(each) for each in refused)
             raise CodeRefusedError(f"the app won't run this code:\n{listed}")
         source = self.files.get(name)
         if source is not None:  # a folder without __init__.py has nothing to run
@@ -93,7 +104,10 @@ def guard(name: str) -> None:
         files = {f"{package}.py": Path(spec.origin).read_bytes()}
     else:
         raise CodeRefusedError(f"{package!r} isn't one folder or file of Python source")
-    sys.meta_path.insert(0, _Checked(package, root, files, single))
+    inside = entries[0].module.split(".")[1:]
+    file = f"{package}.py" if single else "/".join(inside) + ".py" if inside else "__init__.py"
+    asked = {file: entries[0].attr} if entries[0].attr else {}
+    sys.meta_path.insert(0, _Checked(package, root, files, single, asked))
 
 
 def _sources(root: Path) -> dict[str, bytes]:

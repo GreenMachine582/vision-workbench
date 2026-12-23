@@ -14,7 +14,6 @@ from consumer_env import REPO
 from guide import FILE_BLOCK
 from numpy.typing import NDArray
 from PIL import Image
-from tictactoe import board, pieces
 from tictactoe_images import Box, Kind, Truth, generate
 
 from vision_workbench import cli
@@ -165,14 +164,14 @@ def test_neither_pipeline_loads_the_other(module: str, others: set[str]) -> None
     assert not loaded & {f"tictactoe.{other}" for other in others}
 
 
-@pytest.mark.parametrize("module", [board, pieces])
-def test_the_order_of_images_makes_no_difference(module: Any) -> None:
+@pytest.mark.parametrize("name", ["tictactoe-board", "tictactoe-pieces"])
+def test_the_order_of_images_makes_no_difference(name: str) -> None:
     frames = [
         Frame(f"{seed}-{kind}", generate(seed, kind)[0]) for seed in range(5) for kind in KINDS
     ]
 
     def results(order: list[Frame]) -> dict[str, Result]:
-        session = module.pipeline.open()
+        session = load_pipeline(name).open()
         return {frame.frame_id: session.process(frame) for frame in order}
 
     assert results(frames) == results(frames[::-1])

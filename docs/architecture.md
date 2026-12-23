@@ -3,14 +3,18 @@
 # 🏗️ Architecture
 
 vision-workbench runs computer vision pipelines that are installed as ordinary Python wheels. It has
-eleven modules in one package.
+thirteen modules in one package.
 
 ## Modules
 
 - `vision_workbench.contracts`: the types a pipeline and its host agree on. It may import only the
   standard library, numpy and pydantic.
+- `vision_workbench.authoring`: makes a pipeline from [a file of functions](#writing-a-pipeline), and has helpers for
+  writing one. It may import only the standard library, numpy, pydantic, `contracts` and `structure`.
+- `vision_workbench.structure`: reads such a file without running it, and says what is missing or wrong and what to
+  write instead. It may import only the standard library and `allowlist`.
 - `vision_workbench.runtime`: finds, loads and checks pipelines. It may import only the standard
-  library, pydantic and `vision_workbench.contracts`.
+  library, pydantic, `contracts` and `authoring`.
 - `vision_workbench.worker`: runs a pipeline [in its own process](#running-a-pipeline-in-a-worker). It and
   `vision_workbench.worker_child`, which is that process, may import only the standard library, numpy, `contracts`,
   `runtime` and each other.
@@ -35,7 +39,7 @@ eleven modules in one package.
   and `overlay` only for the commands that read images: `run`, `test` and
   `evaluate`.
 
-A pipeline depends on the package but should import only `contracts`. Importing `contracts` or
+A pipeline depends on the package but should import only `authoring` or `contracts`. Importing `contracts` or
 `runtime` never loads `cli`, `images`, `overlay` or `app`. `tests/test_import_boundary.py` checks this.
 
 ## How a pipeline is found, loaded, run and validated
@@ -156,7 +160,38 @@ have no known time), and an observation's `score` (a rule may have no measure of
 
 ## Writing a pipeline
 
-Start from `examples/flat-boxes`. `examples/tictactoe` shows two pipelines in one wheel. A pipeline needs a package with:
+Write a file with two things in it, and name it in the project's entry point as `my_package.pipeline:pipeline`:
+
+```python
+from vision_workbench.authoring import Found, Image, bounds, box, foreground
+
+LABELS = ["target"]
+
+
+def run(image: Image):
+    found = bounds(foreground(image))
+    return [Found(label="target", outline=box(*found))] if found else []
+```
+
+- **`LABELS`** lists every label it may give, written out so that it can be read without running the code.
+- **`run`** is called once for each image. It returns a list of `Found`, or `[]` when there is nothing. `grid` gives a
+  whole board of cells, and a named plane, in one go.
+- **`memory`**, if `run` asks for it, keeps things from one image to the next: `memory["board"] = board`, then
+  `memory.get("board")`. It starts empty in each session.
+- **`show`**, if `run` asks for it, gives a picture of a step to the [stages](#stages): `show("mask", mask)`. The names
+  are found by reading the code. If they are worked out while it runs, or `show` is called from another file, list them
+  in `STAGES`.
+- **Any other parameter** is a setting: `contrast: int = setting(60, low=0, high=255, help="...")`.
+- **`raise Refuse("no_board", "why")`** refuses an image.
+- **`Data`**, a pydantic model, is optional. It says what each `Found`'s `data` holds.
+
+The file doesn't define `pipeline`. When the runtime finds that name missing, and `run` or `LABELS` there, it makes the
+pipeline from them. `examples/tictactoe/src/tictactoe/board.py` is written this way.
+
+### With classes
+
+The contract itself is still there for a pipeline that needs more, such as `finish`. `examples/flat-boxes` shows it, and
+`examples/tictactoe` has one pipeline of each sort in one wheel. It needs a package with:
 
 - an entry point in `[project.entry-points."vision.pipelines"]` naming an instance;
 - an object with `contract`, `labels`, `data_model`, `config_model` and `open`;

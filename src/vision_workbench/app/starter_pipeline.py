@@ -1,76 +1,40 @@
-"""Finds one thing in a frame.
+"""Finds one thing in an image.
 
-This starts as the smallest pipeline that does something: it puts a box round everything that isn't
-the colour of the top-left pixel. Replace `find` with your own, and list your labels in `LABELS`.
+It already works: it puts a box round whatever stands out from a plain background. Change it a step
+at a time, and press Check code when you want to know that it still fits together.
+
+LABELS  every label this pipeline may give. Add yours here first.
+run     called once for each image. It returns a list of what it found, or [] for nothing.
+
+`run` can also take `memory`, to keep something for the next image: `memory["last"] = found`, then
+`memory.get("last")`. Any other parameter is a setting, which the Config tab shows as a form.
 """
 
-from collections.abc import Collection
-from typing import ClassVar
+from vision_workbench.authoring import Found, Image, Mask, Show, bounds, box, foreground, setting
 
-import numpy as np
-from numpy.typing import NDArray
-from pydantic import BaseModel, ConfigDict, Field
-
-from vision_workbench.contracts import CONTRACT_MAJOR, Frame, Observation, Result
-
-LABELS = ("target",)
+LABELS = ["target"]
 
 
-def find(pixels: NDArray[np.uint8], tolerance: int) -> tuple[int, int, int, int] | None:
-    """The left, top, right and bottom of what differs from the top-left pixel, if anything does."""
-    difference = np.abs(pixels.astype(int) - pixels[0, 0].astype(int))
-    mask = difference.max(axis=2) > tolerance
-    if not mask.any():
-        return None
-    columns = np.flatnonzero(mask.any(axis=0))
-    rows = np.flatnonzero(mask.any(axis=1))
-    return int(columns[0]), int(rows[0]), int(columns[-1]) + 1, int(rows[-1]) + 1
+def run(
+    image: Image,
+    show: Show,
+    contrast: int = setting(60, low=0, high=255, help="How far a colour is from the background's"),
+) -> list[Found]:
+    # Step 1: which pixels matter? `show` puts a picture of a step in the Stages tab.
+    mask = foreground(image, contrast)
+    if mask is None:
+        return []
+    show("mask", mask)
+
+    # Step 2: where is the thing you're looking for?
+    found = find(mask)
+    if found is None:
+        return []
+
+    # Step 3: say what it is, and where.
+    return [Found(label="target", outline=box(*found))]
 
 
-class Data(BaseModel):
-    """What each observation carries besides its outline."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
-class Config(BaseModel):
-    """The settings that the app shows as a form."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid", use_attribute_docstrings=True)
-
-    tolerance: int = Field(default=30, ge=0, le=255)
-    """How far a pixel's colour must be from the top-left one's to count."""
-
-
-class Pipeline:
-    contract: ClassVar[int] = CONTRACT_MAJOR
-    labels: ClassVar[Collection[str]] = LABELS
-    data_model: ClassVar[type[BaseModel]] = Data
-    config_model: ClassVar[type[BaseModel]] = Config
-
-    def open(self, config: Config | None = None) -> "Session":
-        return Session(config or Config())
-
-
-class Session:
-    def __init__(self, config: Config) -> None:
-        self.config = config
-
-    def process(self, frame: Frame) -> Result:
-        box = find(frame.pixels, self.config.tolerance)
-        if box is None:
-            return Result(frame_id=frame.frame_id, status="ok")
-        left, top, right, bottom = box
-        seen = Observation(
-            key="target",
-            kind="target",
-            label="target",
-            polygon=((left, top), (right, top), (right, bottom), (left, bottom)),
-        )
-        return Result(frame_id=frame.frame_id, status="ok", observations=(seen,))
-
-    def close(self) -> None:
-        pass
-
-
-pipeline = Pipeline()
+def find(mask: Mask) -> tuple[int, int, int, int] | None:
+    """The left, top, right and bottom of the thing. Replace this with your own."""
+    return bounds(mask)

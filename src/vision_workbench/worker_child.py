@@ -12,15 +12,18 @@ import sys
 import traceback
 from datetime import datetime
 from io import TextIOWrapper
+from pathlib import Path
 from typing import IO, Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
+from vision_workbench.authoring import AuthoringError
 from vision_workbench.checked import guard
 from vision_workbench.contracts import Frame, Pipeline, Result, Session, StagedSession
 from vision_workbench.runtime import (
     InvalidResultError,
+    PipelineError,
     can_finish,
     declared_stages,
     discover,
@@ -154,6 +157,21 @@ class _Running:
         revised = finish_session(self.pipeline, self.session, self.seen)
         return {"results": [result.model_dump_json() for result in revised]}
 
+    def place(self, error: Exception) -> str:
+        """Which line of the pipeline's own code raised, to add to the message."""
+        if self.pipeline is None or isinstance(error, PipelineError):
+            return ""  # those already say where, or aren't about a line
+        package = discover()[self.name][0].module.split(".")[0]
+        module = sys.modules.get(package)
+        places = list(getattr(module, "__path__", ())) or [getattr(module, "__file__", None) or ""]
+        for each in reversed(traceback.extract_tb(error.__traceback__)):
+            path = Path(each.filename)
+            for place in places:
+                if place and path.is_relative_to(place):
+                    file = path.name if path == Path(place) else path.relative_to(place).as_posix()
+                    return f"\nat {file}, line {each.lineno}: {each.line}"
+        return ""
+
     def close(self) -> None:
         session, self.session = self.session, None
         if session is not None:
@@ -193,7 +211,10 @@ def main() -> None:
                 running.close()
             send(replies, {"ok": True, **reply}, images)
         except Exception as error:  # the pipeline's own code runs here, and can raise anything
-            message = f"{type(error).__name__}: {error}"
+            # An AuthoringError is written to be read by itself.
+            known = isinstance(error, AuthoringError)
+            message = str(error) if known else f"{type(error).__name__}: {error}"
+            message += running.place(error)
             send(replies, {"ok": False, "error": message, "traceback": traceback.format_exc()})
 
 

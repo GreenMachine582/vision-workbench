@@ -208,6 +208,8 @@ def test_a_traceback_comes_with_a_pipeline_error(worker: Worker) -> None:
         worker.process(frame("raise"))
 
     assert "scripted.py" in caught.value.traceback
+    assert "\nat scripted.py, line " in str(caught.value)
+    assert str(caught.value).endswith(': raise RuntimeError("no luck")')
 
 
 def test_a_hang_is_stopped_and_the_next_frame_runs(installed: Path) -> None:

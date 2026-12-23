@@ -1,5 +1,6 @@
 """Find installed pipelines, load them and check what they return."""
 
+import sys
 from collections.abc import Collection, Sequence
 from importlib.metadata import EntryPoint, entry_points
 from typing import cast
@@ -65,7 +66,7 @@ def load_pipeline(name: str) -> Pipeline:
         sources = ", ".join(_describe(entry) for entry in entries)
         raise DuplicatePipelineError(f"{len(entries)} pipelines are named {name!r}: {sources}")
     try:
-        loaded = entries[0].load()
+        loaded = _load(entries[0])
     except Exception as error:  # importing runs the pipeline's own code, which can raise anything
         raise InvalidPipelineError(
             f"{name!r} ({_describe(entries[0])}) failed to load: {type(error).__name__}: {error}"
@@ -135,6 +136,22 @@ def _check_observations(pipeline: Pipeline, result: Result) -> None:
                 f"observation {seen.key!r}: data doesn't match "
                 f"{pipeline.data_model.__name__}: {error}"
             ) from error
+
+
+def _load(entry: EntryPoint) -> object:
+    """The object an entry point names, or if its module doesn't define that but is written as
+    functions, the pipeline made from them.
+    """
+    try:
+        return entry.load()
+    except AttributeError:
+        module = sys.modules.get(entry.module)  # not there if the error came from importing it
+        if hasattr(module, entry.attr) or not (hasattr(module, "run") or hasattr(module, "LABELS")):
+            raise
+    from vision_workbench.authoring import wrap
+
+    assert module is not None
+    return wrap(module)
 
 
 def _describe(entry: EntryPoint) -> str:
