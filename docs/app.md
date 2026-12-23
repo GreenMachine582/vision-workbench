@@ -56,6 +56,9 @@ puts the running version's code back over any other change. Labels saved on thei
 ### Updating
 
 **Settings** shows the version in use and the newest [release](https://github.com/GreenMachine582/vision-workbench/releases).
+It asks GitHub when the page is opened, and keeps the answer for five minutes; **Check again** asks at once.
+The last few releases' notes are listed under it. When a page is opened and a newer release is found, a message says
+so, once for each release until the app restarts.
 **Update** downloads that release's source, installs it with the dependencies its lock file names, installs your
 pipelines into it and restarts on it. If it doesn't start, the version before it comes back. **Go back** returns to
 that version by hand, once.

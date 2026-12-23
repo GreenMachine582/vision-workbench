@@ -111,6 +111,7 @@ def create_app(
         crumbs = trail(request.url.path, str(frame))
         context["nav_breadcrumbs"] = lambda _: crumbs  # over greentechhub-ui's, from the nav
         context["csp_nonce"] = request.state.csp_nonce
+        context["update_notices"] = getattr(app.state, "update_notices", False)
         return templates.TemplateResponse(request, name, context, status_code=status)
 
     if secret:

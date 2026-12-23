@@ -14,11 +14,18 @@ from vision_workbench.app.server import create_app
 from vision_workbench.app.workspace import Refused, Workspace
 
 KEY = "the-secret-made-at-this-start"
+NOTES = {
+    "tag": "v999.0.0",
+    "date": "2026-12-23",
+    "url": "https://github.com/GreenMachine582/vision-workbench/releases/tag/v999.0.0",
+    "sections": [("Features", ["app: something <new>"])],
+}
 
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setattr(updates, "latest_release", lambda: "v999.0.0")
+    monkeypatch.setattr(updates, "releases", lambda: [NOTES])
     app = create_app(secret=KEY, chosen=tmp_path / "folders.json", updates=tmp_path)
     return TestClient(app, base_url="http://127.0.0.1:8790")
 
@@ -34,17 +41,64 @@ def test_the_newer_release_is_offered(client: TestClient) -> None:
     found = client.get("/update").text
     assert f"v{vision_workbench.__version__}" in found
     assert "Update to v999.0.0" in found
+    assert "Update available" in found
     assert "Go back" not in found
+
+
+def test_check_again_asks_github_though_the_answer_is_fresh(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert "Update available" in client.get("/update").text
+    current = f"v{vision_workbench.__version__}"
+    monkeypatch.setattr(updates, "latest_release", lambda: current)
+    assert "Update available" in client.get("/update").text  # remembered
+    found = client.post("/update/check", headers={"X-VW-Key": KEY}).text
+    assert "Up to date" in found
+    assert "Update to" not in found
+
+
+def test_a_check_that_fails_says_so(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    def latest() -> str:
+        raise updates.Failed("no network")
+
+    monkeypatch.setattr(updates, "latest_release", latest)
+    found = client.get("/update").text
+    assert "Check failed" in found
+    assert "no network" in found
+    assert "Check again" in found
+
+
+def test_the_release_notes_are_listed_as_text(client: TestClient) -> None:
+    found = client.get("/update").text
+    assert "app: something &lt;new&gt;" in found
+    assert "All releases on GitHub" in found
+
+
+def test_notes_keep_their_headings_and_drop_their_links() -> None:
+    body = (
+        "## [1.0.0](https://x) (2026-01-01)\n\n### Features\n\n"
+        "* **app:** a [thing](https://x) ([#1](https://x)) ([abc123](https://x))\n"
+    )
+    assert updates.sections(body) == [("Features", ["app: a thing"])]
+
+
+def test_a_newer_release_is_announced_once(client: TestClient) -> None:
+    assert 'hx-get="/update/notice"' in client.get("/settings").text
+    first = client.get("/update/notice")
+    assert first.status_code == 204
+    assert "v999.0.0 is out." in first.headers["HX-Trigger"]
+    assert "HX-Trigger" not in client.get("/update/notice").headers
 
 
 def test_nothing_is_offered_without_a_folder_for_releases(tmp_path: Path) -> None:
     app = create_app(secret=KEY, chosen=tmp_path / "folders.json")
     client = TestClient(app, base_url="http://127.0.0.1:8790")
     assert "/update" not in client.get("/settings").text
+    assert client.get("/update/notice").status_code == 404
     assert client.post("/update", headers={"X-VW-Key": KEY}).status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/update", "/update/back"])
+@pytest.mark.parametrize("path", ["/update", "/update/back", "/update/check"])
 def test_only_the_apps_own_pages_change_the_version(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:

@@ -2,6 +2,7 @@
 {% set page_title = "Settings" %}
 {% set page_subtitle = "For the app as a whole. Each pipeline's own folders are set on its page." %}
 {% from "folder_picker.html" import gth_folder_picker %}
+{% from "components/update_card.html" import vw_update_checking %}
 
 {% block body %}
 <div class="vw-narrow" data-vw-key>
@@ -20,9 +21,9 @@
 </div>
 {% if updating %}
 <div class="vw-narrow mt-4">
-  <h2 class="h5">Updates</h2>
-  <div hx-get="/update" hx-trigger="load" hx-swap="outerHTML"><p>Checking for a newer release…</p></div>
+  {{ vw_update_checking() }}
 </div>
 {% endif %}
-<p class="form-text mt-4">The app keeps its settings, and which folders you chose, in <code class="text-break">{{ kept_in }}</code>.</p>
+<p class="mt-4 mb-1"><a href="https://github.com/GreenMachine582/vision-workbench" target="_blank" rel="noopener"><i class="bi bi-github" aria-hidden="true"></i> Vision Workbench on GitHub</a></p>
+<p class="form-text">The app keeps its settings, and which folders you chose, in <code class="text-break">{{ kept_in }}</code>.</p>
 {% endblock %}

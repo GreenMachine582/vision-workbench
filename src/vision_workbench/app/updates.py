@@ -17,12 +17,13 @@ import tempfile
 import threading
 import time
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
+from greentechhub_ui import toast
 
 import vision_workbench
 from vision_workbench.app import launcher
@@ -30,6 +31,7 @@ from vision_workbench.app import launcher
 REPOSITORY = "GreenMachine582/vision-workbench"
 # Whoever runs the container may point these elsewhere, to try an update before it is released.
 LATEST = "VW_LATEST_URL"
+RELEASES = "VW_RELEASES_URL"
 ARCHIVE = "VW_ARCHIVE_URL"
 _TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 _INSTALL_LIMIT = 900  # seconds
@@ -58,6 +60,49 @@ def latest_release() -> str:
         raise Failed(f"Couldn't ask GitHub for the newest release: {error}") from error
     numbers(str(tag))
     return str(tag)
+
+
+def releases() -> list[dict[str, Any]]:
+    """The last few published releases and what each one's notes list, newest first."""
+    url = os.environ.get(RELEASES) or (
+        f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=5"
+    )
+    request = urllib.request.Request(url, headers={"User-Agent": "vision-workbench"})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as reply:
+            return [
+                _release(found)
+                for found in json.load(reply)
+                if not (found["draft"] or found["prerelease"])
+                and _TAG.fullmatch(str(found["tag_name"]))
+            ]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Failed(f"Couldn't load the release notes: {error}") from error
+
+
+def _release(found: Mapping[str, Any]) -> dict[str, Any]:
+    tag = str(found["tag_name"])
+    return {
+        "tag": tag,
+        "date": str(found["published_at"] or "")[:10],
+        "url": f"https://github.com/{REPOSITORY}/releases/tag/{tag}",
+        "sections": sections(str(found["body"] or "")),
+    }
+
+
+def sections(notes: str) -> list[tuple[str, list[str]]]:
+    """The headings and bullets of a release's notes, as plain text: no links or HTML of theirs."""
+    found: list[tuple[str, list[str]]] = []
+    for line in notes.splitlines():
+        if line.startswith("### "):
+            found.append((line[4:].strip(), []))
+        elif line.startswith(("* ", "- ")):
+            text = re.sub(r"\s*\(\[[^\]]*\]\([^)]*\)\)", "", line[2:])  # its PR and commit
+            text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text).replace("**", "").replace("`", "")
+            if not found:
+                found.append(("Changes", []))
+            found[-1][1].append(text.strip())
+    return [(heading, items) for heading, items in found if items]
 
 
 def install_release(data: Path, tag: str) -> None:
@@ -117,33 +162,75 @@ class Updates:
         self.error = ""
         self._busy = threading.Lock()
         self._latest = ("", 0.0)
+        self._releases: tuple[list[dict[str, Any]], float] = ([], 0.0)
+        self._told = ""  # the newer release that has been announced
 
-    def latest(self) -> str:
+    def latest(self, again: bool = False) -> str:
+        """The newest release, as last asked unless that was a while ago, or `again` is asked."""
         tag, when = self._latest
-        if not tag or time.monotonic() - when > _CHECK_AGAIN:
+        if again or not tag or time.monotonic() - when > _CHECK_AGAIN:
             tag = latest_release()
             self._latest = (tag, time.monotonic())
         return tag
 
-    def shown(self) -> dict[str, Any]:
-        """What the Settings page says."""
-        state = launcher.read_state(self.data)
-        previous = state["previous"]
-        if previous == launcher.IMAGE:
-            previous = f"v{state['image_version']}"
-        newest, unknown = "", ""
+    def releases(self, again: bool = False) -> list[dict[str, Any]]:
+        found, when = self._releases
+        if again or not found or time.monotonic() - when > _CHECK_AGAIN:
+            found = releases()
+            self._releases = (found, time.monotonic())
+        return found
+
+    def news(self) -> str:
+        """The newer release's tag the first time it is found, and nothing after that."""
         try:
             newest = self.latest()
+        except Failed:
+            return ""
+        if newest == self._told or numbers(newest) <= numbers(vision_workbench.__version__):
+            return ""
+        self._told = newest
+        return newest
+
+    def shown(self, again: bool = False) -> dict[str, Any]:
+        """What the Settings page says."""
+        state = launcher.read_state(self.data)
+        image = f"v{state['image_version']}"
+        previous, pending = (
+            image if version == launcher.IMAGE else version
+            for version in (state["previous"], state["pending"])
+        )
+        newest, unknown = "", ""
+        try:
+            newest = self.latest(again)
         except Failed as failed:
             unknown = str(failed)
+        minutes = int((time.monotonic() - self._latest[1]) // 60)
+        checked = f"{minutes} min ago" if minutes else "just now"
         current = vision_workbench.__version__
+        notes, unread = [], ""
+        try:
+            notes = [
+                release
+                | {
+                    "installed": numbers(release["tag"]) == numbers(current),
+                    "new": numbers(release["tag"]) > numbers(current),
+                }
+                for release in self.releases(again)
+            ]
+        except Failed as failed:
+            unread = str(failed)
         return {
+            "releases": notes,
+            "unread": unread,
+            "repository": f"https://github.com/{REPOSITORY}",
             "current": f"v{current}",
             "newest": newest,
             "newer": bool(newest) and numbers(newest) > numbers(current),
+            "notes": f"https://github.com/{REPOSITORY}/releases/tag/{newest}" if newest else "",
+            "checked": checked if newest else "",
             "unknown": unknown,
             "previous": previous,
-            "working": self.working or (f"Starting {state['pending']}" if state["pending"] else ""),
+            "working": self.working or (f"Starting {pending}" if pending else ""),
             "error": self.error or state["failed"],
             "problems": state["problems"],
         }
@@ -201,10 +288,27 @@ class Updates:
 def add_update_pages(
     app: FastAPI, page: Callable[..., HTMLResponse], updates: Updates, secret: str
 ) -> None:
-    """Both changes take the key, as saving does: only the app's own pages may make them."""
+    """Every post takes the key, as saving does: only the app's own pages may make them."""
 
-    def fragment(request: Request, status: int = 200) -> HTMLResponse:
-        return page(request, "parts/update.html", status, update=updates.shown())
+    def fragment(request: Request, again: bool = False) -> HTMLResponse:
+        return page(request, "parts/update.html", 200, update=updates.shown(again))
+
+    def announce(response: Response) -> Response:
+        if tag := updates.news():
+            response.headers["HX-Trigger"] = toast(
+                f"{tag} is out.",
+                "info",
+                title="New release",
+                action={"label": "Open Settings", "url": "/settings"},
+                duration=0,
+            )
+        return response
+
+    app.state.update_notices = True
+
+    @app.get("/update/notice")
+    def notice() -> Response:
+        return announce(Response(status_code=204))
 
     def keyed(sent: str) -> None:
         if not secrets.compare_digest(sent.encode(), secret.encode()):
@@ -213,6 +317,13 @@ def add_update_pages(
     @app.get("/update")
     def show(request: Request) -> HTMLResponse:
         return fragment(request)
+
+    @app.post("/update/check")
+    def check(request: Request, x_vw_key: str = Header("")) -> HTMLResponse:
+        keyed(x_vw_key)
+        found = fragment(request, again=True)
+        announce(found)
+        return found
 
     @app.post("/update")
     def update(request: Request, x_vw_key: str = Header("")) -> HTMLResponse:

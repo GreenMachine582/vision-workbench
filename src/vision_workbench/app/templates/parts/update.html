@@ -1,23 +1,2 @@
-{#- The version in use and the newest release. While one is installed or started it asks again every
-    few seconds; a request made while the app restarts fails, and the next one finds it. -#}
-<div id="vw-update" data-vw-key{% if update.working %} hx-get="/update" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-  <p>This is <strong>{{ update.current }}</strong>.
-    {% if update.newer %}<strong>{{ update.newest }}</strong> is out.
-    {% elif update.newest %}The newest release is {{ update.newest }}.{% endif %}
-  </p>
-  {% if update.unknown %}<div class="alert alert-warning" role="status">{{ update.unknown }}</div>{% endif %}
-  {% if update.error %}<div class="alert alert-danger text-break" role="alert">{{ update.error }}</div>{% endif %}
-  {% if update.problems %}
-  <div class="alert alert-warning" role="status">These pipelines couldn't be installed in this version: {{ update.problems|join(", ") }}. The container's log says why.</div>
-  {% endif %}
-  {% if update.working %}
-  <p role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ update.working }}… The app restarts when it is ready.</p>
-  {% else %}
-    {% if update.newer %}
-    <button type="button" class="btn btn-primary" hx-post="/update" hx-target="#vw-update" hx-swap="outerHTML" hx-disabled-elt="this">Update to {{ update.newest }}</button>
-    {% endif %}
-    {% if update.previous %}
-    <button type="button" class="btn btn-outline-secondary" hx-post="/update/back" hx-target="#vw-update" hx-swap="outerHTML" hx-disabled-elt="this">Go back to {{ update.previous }}</button>
-    {% endif %}
-  {% endif %}
-</div>
+{% from "components/update_card.html" import vw_update %}
+{{ vw_update(update) }}
