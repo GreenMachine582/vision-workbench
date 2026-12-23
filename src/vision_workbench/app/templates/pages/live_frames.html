@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 {% set page_title = pipeline %}
 {% from "components/example_mark.html" import vw_example_mark %}
-{% set page_title %}{{ pipeline }}{% if example %} {{ vw_example_mark("Example pipeline: it comes with its own images, to show what a pipeline looks like") }}{% endif %}{% endset %}
 {% set page_subtitle = run.info.package ~ " " ~ run.info.version if run.info else none %}
 {% from "components/folder_picker.html" import vw_folder_picker %}
 {% from "components/code_folder.html" import vw_code_folder %}
 {% from "components/frame_list.html" import vw_frame_list, vw_swap %}
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
-{% block title %}· {{ pipeline }}{% endblock %}
+{% block page_mark %}{% if example %}{{ vw_example_mark("Example pipeline: it comes with its own images, to show what a pipeline looks like") }}{% endif %}{% endblock %}
 
 {% block header_actions %}
 <a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/evaluation" title="How well it does on your reviewed labels"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Evaluation</a>

@@ -7,7 +7,7 @@
 
 {% macro _title(label, tone, icon) %}
 <div class="d-flex justify-content-between align-items-center gap-2">
-  <h2 class="h5 mb-0">Updates</h2>
+  <h2 class="h5 mb-0">About</h2>
   <span role="status">{{ gth_badge(label, tone, icon) }}</span>
 </div>
 {% endmacro %}
@@ -65,11 +65,11 @@
     {{ gth_busy_button("Update to " ~ update.newest, "Starting…", hx_attrs=dict(swap, **{"hx-post": "/update"}), icon="download", btn_class="btn-primary") }}
     {% endif %}
     {% if update.previous %}
-    {{ gth_busy_button("Go back to " ~ update.previous, "Starting…", hx_attrs=dict(swap, **{"hx-post": "/update/back"}), icon="arrow-counterclockwise") }}
+    {{ gth_busy_button("Go back to " ~ update.previous, "Starting…", hx_attrs=dict(swap, **{"hx-post": "/update/back"}), icon="clock-history") }}
     {% endif %}
     <div class="ms-auto d-flex align-items-center gap-2">
       {% if update.checked %}<span class="small text-secondary">Checked {{ update.checked }}</span>{% endif %}
-      {{ gth_busy_button("Check again", "Checking…", hx_attrs=dict(swap, **{"hx-post": "/update/check"}), btn_class="btn-link btn-sm px-0") }}
+      {{ gth_busy_button("", "", hx_attrs=dict(swap, **{"hx-post": "/update/check", "title": "Check again", "aria-label": "Check again"}), icon="arrow-clockwise", btn_class="btn-link btn-sm px-1") }}
     </div>
   </div>
   {% endif %}

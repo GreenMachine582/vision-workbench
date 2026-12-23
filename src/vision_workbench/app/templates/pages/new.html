@@ -1,38 +1,35 @@
 {% extends "base.html" %}
 {% set page_title = "Add pipeline" %}
-{% set page_subtitle = "Make a new one, or add one whose code you already have." %}
+{% set page_help = "Make a new one, or add one whose code you already have." %}
 {% from "empty_state.html" import gth_empty_state %}
-{% from "form.html" import gth_form_field %}
 {% from "folder_picker.html" import gth_folder_picker %}
+{% from "tabs.html" import gth_tabs %}
+{% from "components/new_form.html" import vw_new_form %}
 
 {% block body %}
 {% if not creating %}
 {{ gth_empty_state("Adding is off, because the app is listening beyond this computer.", icon="lock") }}
 {% else %}
-<div class="vw-narrow" data-vw-key>
-  <h2 class="h5">Make a new one</h2>
-  <p>It starts as a small pipeline that already works, to edit from there.{% if fixed %} It is made in <code>{{ location }}</code>.{% endif %}</p>
-  <form hx-post="/pipelines/new" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
-    {{ gth_form_field("name", "Name", help_text="Lower-case letters, digits and hyphens, such as my-pipeline.") }}
-    {% if not fixed %}
-    {{ gth_folder_picker("location", "Code folder", "/folders", value=location|string, title="Choose where to keep the code", help_text="Where its Python goes, for you to edit and keep in git. It gets its own folder, named after it, inside this one.") }}
-    {% endif %}
-    {% if choosing %}
-    {{ gth_folder_picker("frames", "Image folder", "/folders", title="Choose an image folder", help_text="The pictures it runs on. You can choose or change it later on the pipeline's page." ~ (" The app was started with " ~ suggested ~ "." if suggested else "")) }}
-    {% endif %}
-    <button type="submit" class="btn btn-primary" title="Write the project and install it">Create pipeline</button>
-  </form>
-  <div data-vw-key-result role="status" class="mt-3"></div>
+{% set tabs = [{"key": "new", "label": "New pipeline", "icon": "plus-lg"}] %}
+{% if not fixed %}{% set _ = tabs.append({"key": "existing", "label": "Existing code", "icon": "folder-plus"}) %}{% endif %}
+<div class="vw-narrow">
+  {% call(key) gth_tabs("vw-add", tabs) %}
+  {% if key == "new" %}
+  <div data-vw-key>
+    <p class="small text-body-secondary">It starts as a small pipeline that already works, to edit from there.{% if fixed %} It is made in <code>{{ location }}</code>.{% endif %}</p>
+    {{ vw_new_form(fixed, location, choosing, suggested) }}
+    <div data-vw-key-result role="status" class="mt-3"></div>
+  </div>
+  {% else %}
+  <div data-vw-key>
+    <form hx-post="/projects/add" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
+      {{ gth_folder_picker("folder", "Its code folder", "/folders", title="Choose a code folder", id="vw-add-folder", help_text="The folder with the pipeline's pyproject.toml. The app can then edit its Python files.") }}
+      <button type="submit" class="btn btn-primary">Add it</button>
+    </form>
+    <div data-vw-key-result role="status" class="mt-2"></div>
+  </div>
+  {% endif %}
+  {% endcall %}
 </div>
-{% if not fixed %}
-<div class="vw-narrow mt-4" data-vw-key>
-  <h2 class="h5">Add one you already have</h2>
-  <form hx-post="/projects/add" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
-    {{ gth_folder_picker("folder", "Its code folder", "/folders", title="Choose a code folder", id="vw-add-folder", help_text="The folder with the pipeline's pyproject.toml. The app can then edit its Python files.") }}
-    <button type="submit" class="btn btn-outline-primary">Add it</button>
-  </form>
-  <div data-vw-key-result role="status" class="mt-2"></div>
-</div>
-{% endif %}
 {% endif %}
 {% endblock %}

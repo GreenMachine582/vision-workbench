@@ -19,6 +19,7 @@
   </p>
   {% endif %}
   {% if errors %}{{ gth_alert(errors.get("") or "Fix the settings marked below.", kind="danger") }}{% endif %}
+  <div{% if live %} class="vw-fields"{% endif %}>
   {% for field in fields %}
   {% set problems = [errors[field.name]] if field.name in errors else none %}
   {% set help = field.help %}
@@ -40,6 +41,7 @@
   {% else %}
   <p class="text-body-secondary">This pipeline has no settings.</p>
   {% endfor %}
+  </div>
   <div class="d-flex gap-2">
     <button type="submit" class="btn btn-primary"{% if live %} title="Run every frame with these settings"{% endif %}>Apply</button>
     {% if kept %}

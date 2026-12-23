@@ -109,4 +109,4 @@ def test_a_page_below_the_list_leads_back_to_its_parent() -> None:
         "",
     ]
     assert [c["label"] for c in trail("/code/flat-boxes")] == ["Pipelines", "flat-boxes code"]
-    assert trail("/pipelines") == []
+    assert [c["label"] for c in trail("/pipelines")] == ["Pipelines"]
