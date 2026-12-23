@@ -1,0 +1,21 @@
+{#- The pipeline's code folder and image folder. An example's are fixed. It needs `code_folder`,
+    `setting_code`, `choosing`, `folder` and `example`. -#}
+{% from "components/folder_name.html" import vw_folder_name %}
+<dl class="vw-folders">
+  {% if setting_code or code_folder %}
+  <dt><i class="bi bi-code-slash" aria-hidden="true"></i> Code folder</dt>
+  <dd>
+    {% if code_folder %}{{ vw_folder_name(code_folder, example) }}{% else %}<span class="text-body-secondary">Not set</span>{% endif %}
+    {% if setting_code and not example %}
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vw-code" title="The Python this pipeline is built from">{{ "Change code folder" if code_folder else "Set code folder" }}</button>
+    {% endif %}
+  </dd>
+  {% endif %}
+  <dt><i class="bi bi-images" aria-hidden="true"></i> Image folder</dt>
+  <dd>
+    {% if folder %}{{ vw_folder_name(folder, example and choosing) }}{% else %}<span class="text-body-secondary">Not chosen</span>{% endif %}
+    {% if choosing and folder and not example %}
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vw-folder" title="The pictures this pipeline runs on">Change image folder</button>
+    {% endif %}
+  </dd>
+</dl>

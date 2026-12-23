@@ -1,2 +1,2 @@
 {% from "toast.html" import gth_alert %}
-<div>{{ gth_alert(message, kind="success" if message == "Folder chosen." else "warning") }}</div>
+<div>{{ gth_alert(message, kind="success" if message in ("Folder chosen.", "Saved.") else "warning") }}</div>

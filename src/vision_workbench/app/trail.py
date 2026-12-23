@@ -12,6 +12,8 @@ def trail(path: str, frame: str = "") -> list[dict[str, str]]:
     """The crumbs down to `path`, the last being the page itself. A pipeline's sections lead back
     to its frames, at `frame` if one was picked."""
     match path.strip("/").split("/"):
+        case ["settings"]:
+            return [{"label": "Pipelines", "url": "/pipelines"}, {"label": "Settings", "url": ""}]
         case ["pipelines", "new"]:
             below = [("Add pipeline", "")]
         case ["pipelines", name, "frames"]:

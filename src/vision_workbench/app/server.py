@@ -23,7 +23,7 @@ from vision_workbench import allowlist
 from vision_workbench.app import new_pipeline, syntax
 from vision_workbench.app.browse import add_browse_pages
 from vision_workbench.app.folder_window import add_folder_window
-from vision_workbench.app.folders import Folders, parse
+from vision_workbench.app.folders import Folders, example_projects, is_example, parse
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
 from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.trail import trail
@@ -34,6 +34,7 @@ from vision_workbench.runtime import discover
 HERE = Path(__file__).parent
 
 NAV: list[NavItem] = [{"label": "Pipelines", "url": "/pipelines", "icon": "diagram-3"}]
+SETTINGS: NavItem = {"label": "Settings", "url": "/settings", "icon": "gear"}
 
 
 def create_app(
@@ -58,7 +59,9 @@ def create_app(
     Without one of these, the app writes nothing.
     """
     kept = chosen.parent / "projects.json" if chosen else None
-    workspace = Workspace(folder, kept) if secret and (folder or kept) else None
+    workspace = None
+    if secret and (folder or kept):
+        workspace = Workspace(folder, kept, example_projects if kept else list)
     folders = Folders(chosen if secret else None, frames)
     from vision_workbench.app.live import Live, add_pages  # needs Pillow
 
@@ -84,8 +87,10 @@ def create_app(
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     templates = Jinja2Templates(directory=HERE / "templates")
+    # Settings are only for an app that may keep them.
+    nav = [*NAV, SETTINGS] if workspace and workspace.saved else NAV
     greentechhub_ui.install(
-        templates.env, service_name="Vision Workbench", nav_items=build_nav_items(NAV)
+        templates.env, service_name="Vision Workbench", nav_items=build_nav_items(nav)
     )
     # This repo stands on its own, so the navbar names it alone.
     templates.env.globals["brand"] = brand_context() | {"name": "Vision Workbench"}
@@ -134,7 +139,55 @@ def create_app(
 
         add_label_pages(app, page, live, store_of, secret)
     _add_code_pages(app, page, workspace, secret, live.close)
+    if workspace and workspace.saved:
+        _add_settings_pages(app, page, workspace, secret, live.close)
     return app
+
+
+def _add_settings_pages(
+    app: FastAPI,
+    page: Callable[..., HTMLResponse],
+    workspace: Workspace,
+    secret: str,
+    saved: Callable[[], None],
+) -> None:
+    """What is kept for the app as a whole. Saving takes the key: the pipelines folder says which
+    files may be edited.
+    """
+
+    @app.get("/settings")
+    def settings(request: Request) -> HTMLResponse:
+        assert workspace.saved
+        chosen = workspace.chosen_folder()
+        return page(
+            request,
+            "pages/settings.html",
+            folder=str(chosen or ""),
+            missing=bool(chosen and not workspace.started and workspace.folder is None),
+            started=workspace.started,
+            suggested=workspace.suggested(),
+            kept_in=workspace.saved.parent,
+        )
+
+    @app.post("/settings")
+    def save_settings(
+        request: Request, folder: str = Form(""), x_vw_key: str = Header("")
+    ) -> HTMLResponse:
+        def answer(status: int, message: str) -> HTMLResponse:
+            return page(request, "parts/folder_result.html", status, message=message)
+
+        if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
+            return answer(403, "Not saved. Reload the page, then try again.")
+        text = folder.strip().strip('"').strip()
+        try:
+            directory = Path(text).expanduser() if text else None
+            if directory and not (directory.is_absolute() and directory.is_dir()):
+                return answer(422, "Not saved. Give the full path of a folder that exists.")
+            workspace.set_folder(directory)
+        except (OSError, RuntimeError, ValueError) as error:
+            return answer(409, f"Not saved: {error}.")
+        saved()  # a pipeline's page may now show its code, or no longer
+        return answer(200, "Saved.")
 
 
 def _add_folder_pages(
@@ -161,6 +214,8 @@ def _add_folder_pages(
                 "Not changed. Reload the page, then try again.",
             )
         running = pipeline(name)  # 404 unless it is installed
+        if is_example(name):
+            return answer(409, "Not changed. An example's folders are fixed.")
         try:
             folders.choose(name, parse(folder))
         except ImageError as error:
@@ -370,6 +425,8 @@ def _add_code_pages(
         entries = discover().get(name)
         if not entries or entries[0].dist is None:
             raise HTTPException(404, f"no pipeline named {name!r}")
+        if is_example(name):
+            return listed(request, 409, "Not changed. An example's folders are fixed.")
         taken = take(request, folder, x_vw_key, entries[0].dist.name)
         if not isinstance(taken, str):
             return taken

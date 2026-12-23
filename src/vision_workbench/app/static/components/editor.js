@@ -43,6 +43,9 @@ function paint(target, text) {
   target.replaceChildren(...parts, text.slice(done), "\n");
 }
 
+// Code that is only shown gets the same colours.
+for (const block of document.querySelectorAll("[data-vw-python]")) paint(block, block.textContent);
+
 for (const form of document.querySelectorAll("[data-vw-editor]")) {
   const source = form.querySelector("textarea");
   const gutter = form.querySelector("[data-vw-gutter]");

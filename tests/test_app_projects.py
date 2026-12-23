@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from vision_workbench.app import __main__, new_pipeline
+from vision_workbench.app import __main__, folders, new_pipeline
 from vision_workbench.app.server import create_app
 from vision_workbench.app.workspace import Workspace, digest
 
@@ -167,7 +167,10 @@ def test_the_app_writes_only_on_this_machine(
     assert ('hx-post="/projects/add"' in client.get("/pipelines/new").text) is writes
 
 
-def test_a_pipelines_code_folder_can_be_set_and_changed(home: Path) -> None:
+def test_a_pipelines_code_folder_can_be_set_and_changed(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(folders, "SHIPPED", ())  # as a person's own pipeline
     client = app(home)
     first = project(home / "a", "board", builds="tictactoe")
     second = project(home / "b", "board", builds="tictactoe")
@@ -180,3 +183,58 @@ def test_a_pipelines_code_folder_can_be_set_and_changed(home: Path) -> None:
     assert send(client, address, folder=str(second))[0] == 200
     page = client.get("/pipelines").text
     assert str(second) in page and str(first) not in page
+
+
+def test_the_pipelines_folder_is_set_in_settings_and_remembered(home: Path) -> None:
+    kept = home / "kept"
+    kept.mkdir()
+    project(kept, "already-there")
+    client = app(home)
+    assert 'href="/settings"' in client.get("/pipelines").text
+    assert "/code/already-there" not in client.get("/pipelines").text
+
+    assert send(client, "/settings", folder=f'"{kept}"')[0] == 200
+
+    later = app(home)  # a restart
+    assert "/code/already-there" in later.get("/pipelines").text
+    assert f'value="{kept}"' in later.get("/settings").text
+    assert save(later, "already-there") == 200
+    assert send(later, "/pipelines/new", name="made-there")[0] == 200
+    assert (kept / "made-there" / "pyproject.toml").is_file()
+
+    assert send(later, "/settings", folder="")[0] == 200
+    listed = later.get("/pipelines").text
+    assert "/code/already-there" not in listed
+    assert "/code/made-there" in listed  # made in the app, so listed wherever it is
+
+
+def test_settings_take_the_key_and_a_folder_that_exists(home: Path) -> None:
+    client = app(home)
+    assert send(client, "/settings", key="wrong", folder=str(home))[0] == 403
+    for folder in ("relative", str(home / "nowhere")):
+        assert send(client, "/settings", folder=folder)[0] == 422
+    assert Workspace(None, home / ".vision-workbench" / "projects.json").folder is None
+
+
+def test_a_pipelines_folder_that_has_gone_is_said_so(home: Path) -> None:
+    gone = home / "gone"
+    gone.mkdir()
+    client = app(home)
+    assert send(client, "/settings", folder=str(gone))[0] == 200
+    gone.rmdir()
+
+    assert client.get("/pipelines").status_code == 200
+    assert "isn't there now" in client.get("/settings").text
+
+
+def test_a_folder_given_at_start_wins_over_the_setting(home: Path) -> None:
+    given = home / "given"
+    given.mkdir()
+    page = app(home, given).get("/settings").text
+    assert str(given) in page and "Save</button>" not in page
+
+
+def test_there_are_no_settings_beyond_this_computer() -> None:
+    client = TestClient(create_app(), base_url="http://127.0.0.1:8790")
+    assert client.get("/settings").status_code == 404
+    assert 'href="/settings"' not in client.get("/pipelines").text

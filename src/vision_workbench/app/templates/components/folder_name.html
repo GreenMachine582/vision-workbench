@@ -1,0 +1,5 @@
+{#- A folder by its path, or for one that is part of an example, by whose it is. -#}
+{% macro vw_folder_name(folder, example=false) %}
+{%- if example %}<span class="vw-own" title="{{ folder }}">Vision Workbench</span>
+{%- else %}<code class="text-break" title="{{ folder }}">{{ folder }}</code>{% endif %}
+{%- endmacro %}

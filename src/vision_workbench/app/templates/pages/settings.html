@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set page_title = "Settings" %}
+{% set page_subtitle = "For the app as a whole. Each pipeline's own folders are set on its page." %}
+{% from "folder_picker.html" import gth_folder_picker %}
+
+{% block body %}
+<div class="vw-narrow" data-vw-key>
+  <h2 class="h5">Pipelines folder</h2>
+  <p>New pipelines are made here, and every pipeline project in it is listed, so its code can be edited.</p>
+  {% if started %}
+  <p class="mb-0">The app was started with <code class="text-break">{{ started }}</code> as this folder. Start it without <code>--pipelines</code> to set it here.</p>
+  {% else %}
+  {% if missing %}<div class="alert alert-warning" role="status">That folder isn't there now, so nothing is listed from it.</div>{% endif %}
+  <form hx-post="/settings" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
+    {{ gth_folder_picker("folder", "Pipelines folder", "/folders", value=folder, title="Choose the pipelines folder", placeholder=suggested|string, help_text="Leave it empty to choose a place each time you make a pipeline.") }}
+    <button type="submit" class="btn btn-primary">Save</button>
+  </form>
+  <div data-vw-key-result role="status" class="mt-2"></div>
+  {% endif %}
+</div>
+<p class="form-text mt-4">The app keeps its settings, and which folders you chose, in <code class="text-break">{{ kept_in }}</code>.</p>
+{% endblock %}

@@ -1,8 +1,9 @@
 """The source files of the pipeline projects, and the one way the app writes to them.
 
 A project is a folder with a `pyproject.toml` and its packages under `src/`. The app lists the ones
-a person made or added in it, wherever they are, and those in one folder if given one. Only the
-`.py` files at the top of a package are listed, and only a listed file is ever written.
+a person made or added in it, wherever they are, and those in the pipelines folder, if one is set
+or given at start. Only the `.py` files at the top of a package are listed, and only a listed file
+is ever written.
 """
 
 import ast
@@ -13,7 +14,7 @@ import shutil
 import tempfile
 import threading
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,15 +42,48 @@ def digest(data: bytes) -> str:
 
 
 class Workspace:
-    """`folder` is a folder whose projects are all listed. `saved` is the file that keeps the
-    projects made or added in the app; without it, none can be.
+    """`folder` is a folder, given at start, whose projects are all listed. `saved` is the file
+    that keeps the projects made or added in the app, and the pipelines folder chosen in it; without
+    it, neither can be. `examples` gives the examples' own projects, which are always listed.
     """
 
-    def __init__(self, folder: Path | None = None, saved: Path | None = None) -> None:
-        self.folder = folder.resolve(strict=True) if folder else None
+    def __init__(
+        self,
+        folder: Path | None = None,
+        saved: Path | None = None,
+        examples: Callable[[], list[Path]] = list,
+    ) -> None:
+        self.examples = examples
+        self.started = folder.resolve(strict=True) if folder else None
         self.saved = saved
         self._saving = threading.Lock()
         self._keeping = threading.Lock()
+
+    @property
+    def folder(self) -> Path | None:
+        """The folder whose projects are all listed: the one given at start, or else the one set
+        in the app, while it is there.
+        """
+        if self.started:
+            return self.started
+        chosen = self.chosen_folder()
+        if chosen is None:
+            return None
+        try:
+            # Kept with its links followed. A link put there since would lead elsewhere.
+            return chosen if chosen.resolve() == chosen and chosen.is_dir() else None
+        except OSError:  # such as a drive that isn't there
+            return None
+
+    def chosen_folder(self) -> Path | None:
+        """The pipelines folder set in the app, whether or not it is there now."""
+        found = self._read().get("folder")
+        return Path(found) if isinstance(found, str) else None
+
+    def set_folder(self, directory: Path | None) -> None:
+        """Keep `directory` as the pipelines folder, or none."""
+        with self._keeping:
+            self._write(folder=str(directory.resolve(strict=True)) if directory else None)
 
     def projects(self) -> dict[str, dict[str, Path]]:
         """Each project's files, by the project's folder name and then `package/file.py`."""
@@ -62,10 +96,18 @@ class Workspace:
     def _found(self) -> dict[str, tuple[Path, dict[str, Path]]]:
         """By name: each project's folder and files. Of two with one name, the first is listed."""
         found: dict[str, tuple[Path, dict[str, Path]]] = {}
-        if self.folder:
-            for project in sorted(self.folder.iterdir()):
-                if files := _files(project, self.folder):
+        for project in self.examples():
+            with suppress(OSError):
+                if files := _files(project, project):
                     found[project.name] = (project, files)
+        if folder := self.folder:
+            inside: list[Path] = []
+            with suppress(OSError):
+                inside = sorted(folder.iterdir())
+            for project in inside:
+                with suppress(OSError):  # one that can't be read doesn't hide the others
+                    if project.name not in found and (files := _files(project, folder)):
+                        found[project.name] = (project, files)
         for kept in self._kept():
             project = Path(kept)
             if project.name in found:
@@ -128,7 +170,7 @@ class Workspace:
         if old is None or previous is None or previous == project:
             return self.add(project)
         if not self.forget(old):
-            raise Refused(f"{previous} is the code folder, from the folder given at start.")
+            raise Refused(f"{previous} is the code folder, as it is in the pipelines folder.")
         try:
             return self.add(project)
         except Refused:
@@ -149,14 +191,14 @@ class Workspace:
             kept = self._kept()
             if directory is None or str(directory) not in kept:
                 return False
-            self._write([each for each in kept if each != str(directory)], self._read().get("last"))
+            self._write(projects=[each for each in kept if each != str(directory)])
         return True
 
     def _keep(self, project: Path, last: Path | None = None) -> None:
         with self._keeping:
             # An earlier one of this name that has since gone would otherwise hide this one.
             kept = [each for each in self._kept() if Path(each).name != project.name]
-            self._write([*kept, str(project)], str(last) if last else self._read().get("last"))
+            self._write(projects=[*kept, str(project)], **({"last": str(last)} if last else {}))
 
     def _kept(self) -> list[str]:
         found = self._read().get("projects")
@@ -171,11 +213,12 @@ class Workspace:
             return {}
         return found if isinstance(found, dict) else {}
 
-    def _write(self, projects: list[str], last: object) -> None:
+    def _write(self, **changes: object) -> None:
         if self.saved is None:
             return
         self.saved.parent.mkdir(parents=True, exist_ok=True)
-        data = json.dumps({"projects": projects, "last": last}, indent=2) + "\n"
+        kept = {"projects": [], "last": None, "folder": None} | self._read() | changes
+        data = json.dumps(kept, indent=2) + "\n"
         if not self.saved.exists():
             self.saved.touch()
         _replace(self.saved, data.encode())

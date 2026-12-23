@@ -58,7 +58,6 @@
 /* The header: Back beside the breadcrumbs, and its actions in a row. */
 .vw-back { float: left; margin: -0.2rem 0.75rem 0.5rem 0; }
 .gth-page-header-row { clear: both; }
-.vw-path { white-space: nowrap; }
 .gth-page-header-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .vw-editor { display: flex; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 .vw-gutter, .vw-source { font: 0.875rem/1.5 var(--bs-font-monospace); margin: 0; padding: 0.5rem 0; }
@@ -69,6 +68,7 @@
 .vw-source::selection { background: rgb(56 117 214 / 0.35); color: transparent; }
 .vw-paint { position: absolute; inset: 0; margin: 0; padding-block: 0.5rem; overflow: hidden; color: var(--bs-body-color); font: 0.875rem/1.5 var(--bs-font-monospace); }
 .vw-paint code { display: block; font: inherit; color: inherit; }
+.vw-sample { background: var(--bs-body-bg); color: var(--bs-body-color); font: 0.875rem/1.5 var(--bs-font-monospace); tab-size: 4; }
 /* PyCharm's light and Darcula colours. */
 .vw-py-keyword { color: #0033b3; }
 .vw-py-string { color: #067d17; }
@@ -91,7 +91,15 @@
 [data-bs-theme="dark"] .vw-py-dunder { color: #c764c7; }
 .vw-source:focus-visible { outline: 2px solid var(--gth-accent); outline-offset: -2px; }
 /* The pipeline page: side panels that fold to a narrow strip, and a stage that keeps its height. */
-.vw-panels .vw-side-body { margin-top: 0.5rem; max-height: 70vh; overflow: auto; }
+.vw-panels .vw-side-body { max-height: 70vh; overflow: auto; }
+/* The side panels and the controls over the frame look like the tabbed section below. */
+.vw-panels .vw-side { border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-card-bg); overflow: hidden; }
+.vw-panels .vw-side-head { padding: 0.4rem 0.5rem 0.4rem 0.75rem; border-top: 3px solid var(--gth-accent); border-bottom: 1px solid var(--bs-border-color); background: var(--bs-tertiary-bg); }
+.vw-panels [data-vw-side="right"] .vw-side-head { padding: 0.4rem 0.75rem 0.4rem 0.5rem; }
+.vw-side-body :is(.card, .list-group) { border: 0; border-radius: 0; margin: 0; }
+.vw-side-body .list-group-item { border-width: 0 0 1px; border-radius: 0; }
+.vw-toolbar .card-header { background: var(--bs-tertiary-bg); }
+.vw-folders dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .vw-panels > section, .vw-fit { container-type: inline-size; }
 /* As tall as the frame at the stage's width, so that nothing is left over below it. */
 .vw-fit .vw-stage { height: min(70vh, calc((100cqw - 2px) / var(--vw-ratio) + 2px)); }
@@ -104,6 +112,7 @@
 .vw-side-name { display: none; }
 .vw-no-left [data-vw-side="left"] :is(.vw-side-body, .vw-side-title),
 .vw-no-right [data-vw-side="right"] :is(.vw-side-body, .vw-side-title) { display: none; }
+.vw-panels.vw-no-left [data-vw-side="left"] .vw-side-head, .vw-panels.vw-no-right [data-vw-side="right"] .vw-side-head { padding: 0.25rem; border-bottom: 0; }
 /* Folded, the button is a strip with the panel's name down it. */
 .vw-no-left [data-vw-side="left"] button, .vw-no-right [data-vw-side="right"] button { width: 100%; }
 @media (min-width: 768px) {
