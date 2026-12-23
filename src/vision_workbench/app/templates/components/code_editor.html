@@ -4,7 +4,7 @@
     `blocked` says why.
     The script colours the source as Python behind the textarea. -#}
 {% macro vw_code_editor(filename, source, check_url, pipeline="", blocked=none, save_url=none, digest="", read_only=false) %}
-<form class="vw-editor-form" data-vw-editor hx-post="{{ check_url }}" hx-target="find [data-vw-result]" hx-swap="innerHTML">
+<form class="vw-editor-form" data-vw-editor data-vw-copyable hx-post="{{ check_url }}" hx-target="find [data-vw-result]" hx-swap="innerHTML">
   <input type="hidden" name="file" value="{{ filename }}">
   <input type="hidden" name="pipeline" value="{{ pipeline }}">
   <input type="hidden" name="digest" value="{{ digest }}" data-vw-digest>
@@ -12,6 +12,7 @@
     <code>{{ filename }}</code>
     <span class="text-body-secondary small me-auto" data-vw-dirty hidden>Unsaved changes</span>
     <button type="submit" class="btn btn-sm btn-outline-secondary ms-auto" title="Check it against the allowlist, without saving or running it">Check code</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-copy aria-label="Copy code" hidden>Copy</button>
     {% if read_only %}
     <span class="badge text-bg-secondary">Read-only</span>
     {% else %}
