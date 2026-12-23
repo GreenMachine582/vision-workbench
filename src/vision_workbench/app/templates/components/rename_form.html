@@ -1,0 +1,16 @@
+{#- A new name for one of your own pipelines. It needs `pipeline` and `rename_blocker`. -#}
+<div class="vw-narrow mb-3" data-vw-key>
+  {% if rename_blocker %}
+  <p class="form-text mb-0">{{ rename_blocker }}</p>
+  {% else %}
+  <form hx-post="/pipelines/{{ pipeline|urlencode }}/rename" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button">
+    <label class="form-label" for="vw-rename">Name</label>
+    <div class="input-group">
+      <input type="text" class="form-control" id="vw-rename" name="new_name" value="{{ pipeline }}" required>
+      <button type="submit" class="btn btn-outline-secondary">Rename</button>
+    </div>
+    <div class="form-text">Renames its code folder and package, and moves its labels and saved settings. Commands that name it need the new name.</div>
+  </form>
+  <div data-vw-key-result role="status" class="mt-2"></div>
+  {% endif %}
+</div>

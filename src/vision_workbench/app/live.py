@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from numpy.typing import NDArray
 from PIL import Image
 
-from vision_workbench.app import forms
+from vision_workbench.app import forms, rename
 from vision_workbench.app.folders import Folders, example_of, is_example
 from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.workspace import Workspace, used_by, worth_showing
@@ -168,6 +168,13 @@ class Live:
                 config = self.saved.read(name) if self.saved else None
                 self._pipelines[name] = _Pipeline(name, config)
             return self._pipelines[name]
+
+    def drop(self, name: str) -> None:
+        """Stop a pipeline's workers and forget it, as when it is renamed."""
+        with self._lock:
+            pipeline = self._pipelines.pop(name, None)
+        if pipeline:
+            pipeline.reload()
 
     def close(self) -> None:
         for pipeline in self._pipelines.values():
@@ -344,6 +351,10 @@ def add_pages(
             "example": is_example(name),
             "own_images": example_of(name),
         }
+        directory = context["code_folder"]
+        if directory and context["setting_code"] and not context["example"]:
+            context["renaming"] = True
+            context["rename_blocker"] = rename.blocker(directory, name)
         if run.info:
             context |= settings(name, run.info) | source(name, run.info)
             context["has_workspace"] = workspace is not None

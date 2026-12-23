@@ -42,6 +42,7 @@
     </div>
     {% elif key == "config" %}
     <div data-vw-pane="config">
+      {% if renaming %}{% include "components/rename_form.html" %}{% endif %}
       {% include "components/pipeline_folders.html" %}
       {% if fields %}
       <h2 class="h6 mt-3">Tuning</h2>

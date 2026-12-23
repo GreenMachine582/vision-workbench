@@ -20,7 +20,7 @@ from greentechhub_ui.navigation import NavItem, build_nav_items
 from greentechhub_ui.theme import brand_context
 
 from vision_workbench import allowlist
-from vision_workbench.app import new_pipeline, syntax
+from vision_workbench.app import new_pipeline, rename, syntax
 from vision_workbench.app.browse import add_browse_pages
 from vision_workbench.app.folder_window import add_folder_window
 from vision_workbench.app.folders import Folders, example_projects, is_example, parse
@@ -117,7 +117,8 @@ def create_app(
         return RedirectResponse("/pipelines")
 
     # Before /pipelines/{name}. `live.close` so that frames are run again, with new code.
-    _add_new_pipeline_pages(app, page, workspace, secret, live.close, folders)
+    busy = threading.Lock()  # one install at a time
+    _add_new_pipeline_pages(app, page, workspace, secret, live.close, folders, busy)
     add_pages(app, page, live, workspace, secret)
     from vision_workbench.app.evaluation import add_evaluation_pages
     from vision_workbench.app.labels import LabelStore
@@ -130,6 +131,8 @@ def create_app(
         return stores.setdefault(root, LabelStore(root))
 
     add_evaluation_pages(app, page, live, store_of, secret)
+    if workspace and workspace.saved and folders.choosing:
+        _add_rename_page(app, page, workspace, live, folders, store_of, secret, busy)
     if folders.choosing:
         _add_folder_pages(app, page, live.pipeline, folders, secret)
         add_browse_pages(app, page, secret)
@@ -258,10 +261,10 @@ def _add_new_pipeline_pages(
     secret: str,
     installed: Callable[[], None],
     folders: Folders,
+    busy: threading.Lock,
 ) -> None:
     """Make a pipeline project in the workspace, and install one the app made. `installed` is
     called after each install."""
-    busy = threading.Lock()
     no_key = "Reload the page, then try again."
 
     def keyed(sent: str) -> bool:
@@ -356,6 +359,93 @@ def _add_new_pipeline_pages(
             )
         with busy:
             return install(request, path, "", f"Found {project}")
+
+
+def _add_rename_page(
+    app: FastAPI,
+    page: Callable[..., HTMLResponse],
+    workspace: Workspace,
+    live: Any,
+    folders: Folders,
+    store_of: Callable[[Path], Any],
+    secret: str,
+    busy: threading.Lock,
+) -> None:
+    """Rename one of your own pipelines. It takes the key, as saving does: it moves files."""
+    from vision_workbench.app.labels import NotSaved
+
+    @app.post("/pipelines/{name}/rename")
+    def rename_pipeline(
+        request: Request, name: str, new_name: str = Form(""), x_vw_key: str = Header("")
+    ) -> HTMLResponse:
+        def answer(status: int, message: str) -> HTMLResponse:
+            return page(request, "parts/folder_result.html", status, message=message)
+
+        if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
+            return answer(403, "Not renamed. Reload the page, then try again.")
+        live.pipeline(name)  # 404 unless it is installed
+        if is_example(name):
+            return answer(409, "Not renamed. An example's name is fixed.")
+        new = new_name.strip()
+        with busy:
+            entries = discover()[name]
+            built_by = entries[0].dist
+            listed = workspace.project_of(built_by.name) if built_by else None
+            if listed is None:
+                return answer(409, "Not renamed. Set the pipeline's code folder first.")
+            project = workspace.directories()[listed]
+            if problem := rename.blocker(project, name):
+                return answer(409, f"Not renamed. {problem}")
+            try:
+                new_pipeline.check_name(new)
+                if new in workspace.directories():
+                    raise new_pipeline.BadName(f"You already have a project named {new!r}.")
+                images = folders.of(name)
+                # One inside the project moves with it, so it is looked at where it is now.
+                if images and (found := store_of(images).in_the_way(name, new)):
+                    return answer(409, f"Not renamed. {found} is already in the image folder.")
+                live.drop(name)  # or its worker could hold the folder
+                target, undo = rename.move(project, new)
+            except new_pipeline.BadName as error:
+                return answer(422, f"Not renamed. {error}")
+            except (rename.CannotRename, NotSaved) as error:
+                return answer(409, f"Not renamed. {error}")
+            except OSError as error:
+                return answer(
+                    409, f"Not renamed: {error.strerror}. Close whatever has the folder open."
+                )
+            if problem := new_pipeline.install(target):
+                undo()
+                return answer(409, f"Not renamed, because installing it failed: {problem}")
+
+            left: list[str] = []
+            if problem := new_pipeline.uninstall(name):
+                left.append(f"uninstalling {name} ({problem})")
+            moved = rename.moved_path(images, project, target, name, new) if images else None
+            steps: list[tuple[str, Callable[[], object]]] = [
+                ("the list of projects", lambda: workspace.moved(project, target)),
+                ("its image folder", lambda: folders.rename(name, new, moved)),
+                ("its saved settings", lambda: _move_config(live.saved, name, new)),
+            ]
+            if moved:
+                steps.append(("its labels", lambda: store_of(moved).rename(name, new)))
+            for what, step in steps:
+                try:
+                    step()
+                except (OSError, NotSaved) as error:
+                    left.append(f"moving {what} ({error})")
+            live.close()
+        if left:
+            return answer(200, f"Renamed to {new}, but these failed: {'; '.join(left)}.")
+        response = answer(200, f"Renamed to {new}.")
+        response.headers["HX-Redirect"] = f"/pipelines/{new}/frames"
+        return response
+
+
+def _move_config(saved: SavedConfigs | None, old: str, new: str) -> None:
+    if saved and (config := saved.read(old)) is not None:
+        saved.write(new, config)
+        saved.write(old, None)
 
 
 def _add_code_pages(

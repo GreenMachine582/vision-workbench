@@ -81,6 +81,10 @@ and can't be changed. Their code can still be edited, which changes the files of
 
 On a pipeline's page, both folders are in the **Config** tab, above its tuning settings.
 
+The **Config** tab also renames a pipeline you made in the app, while its `pyproject.toml` is unchanged. That renames
+its code folder and package, installs it again, and moves its saved settings, its image folder choice and its labels in
+that folder. Labels in a folder you used for it earlier keep the old name.
+
 ## Your frames
 
 **Each pipeline has its own folder of images.** On a pipeline's page, choose **Browse…**, which on Windows opens the normal folder window, or paste the folder's full

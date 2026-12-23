@@ -182,6 +182,13 @@ class Workspace:
         project = project.resolve()
         self._keep(project, last=project.parent)
 
+    def moved(self, old: Path, new: Path) -> None:
+        """Keep a project that was renamed under its new folder, if it was kept."""
+        with self._keeping:
+            kept = self._kept()
+            if str(old) in kept:
+                self._write(projects=[str(new) if each == str(old) else each for each in kept])
+
     def forget(self, name: str) -> bool:
         """Stop listing a project that was made or added. Its files are left alone. False if it
         isn't kept, as one that is only listed for being in the folder.

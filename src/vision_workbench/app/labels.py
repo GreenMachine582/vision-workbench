@@ -63,6 +63,46 @@ class LabelStore:
         with self._saving:
             _replace(self._file(pipeline, "kept.json"), data)
 
+    def in_the_way(self, old: str, new: str) -> str:
+        """The first of `new`'s files that moving `old`'s labels would have to overwrite, or ""."""
+        for mine, theirs in zip(self._own(old), self._own(new), strict=True):
+            if mine.exists() and theirs.exists():
+                return theirs.relative_to(self.root).as_posix()
+        return ""
+
+    def rename(self, old: str, new: str) -> None:
+        """Move a pipeline's index, labels and kept evaluation to its new name."""
+        with self._saving:
+            if found := self.in_the_way(old, new):
+                raise NotSaved(f"{found} is already in the folder.")
+            index_file, labels, kept = self._own(old)
+            new_index, new_labels, new_kept = self._own(new)
+            index = self._index(index_file)
+            if labels.is_dir():
+                labels.rename(new_labels)
+            if index_file.exists():
+                prefix = f"labels/{old}/"
+                entries = tuple(
+                    each.model_copy(
+                        update={"labels": f"labels/{new}/{each.labels.removeprefix(prefix)}"}
+                    )
+                    if each.labels and each.labels.startswith(prefix)
+                    else each
+                    for each in index.entries
+                )
+                _write(new_index, Index(version=1, entries=entries))
+                index_file.unlink()
+            if kept.exists():
+                kept.rename(new_kept)
+
+    def _own(self, pipeline: str) -> tuple[Path, Path, Path]:
+        """The index, the label files' folder and the kept evaluation."""
+        return (
+            self._index_file(pipeline),
+            self._inside(f"labels/{pipeline}"),
+            self._file(pipeline, "kept.json"),
+        )
+
     def load(self, pipeline: str, frame: str) -> Stored:
         entry = _entry(self._index(self._index_file(pipeline)), frame)
         if entry is None or entry.labels is None:
