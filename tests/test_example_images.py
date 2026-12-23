@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from tictactoe.generate import Kind, generate
+from tictactoe_images import Kind, generate
 
 from vision_workbench.app.folders import example_of
 from vision_workbench.contracts import Frame

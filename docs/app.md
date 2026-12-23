@@ -265,7 +265,7 @@ against mistakes and obvious misuse. `vision run` in a terminal doesn't use it.
 
 The app's worker makes the same check each time it loads a pipeline, so code edited in your own editor is covered. It
 reads the package's `.py` files once and runs those bytes. A file with something refused in it can't be imported; one
-that nothing imports, such as `generate.py` in the tic-tac-toe example, doesn't stop the pipeline. Compiled modules
+that nothing imports doesn't stop the pipeline. Compiled modules
 (`.pyc` outside `__pycache__`, `.pyd`, `.so`) are refused.
 `cv2` is allowed here, but the workbench doesn't install it: a pipeline that imports it must depend on it.
 

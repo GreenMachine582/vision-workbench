@@ -1,4 +1,4 @@
-"""Draw tic-tac-toe images from a seed, with the exact truth. Neither pipeline may import this."""
+"""Draw tic-tac-toe images from a seed, with the exact truth, to test the example pipelines on."""
 
 from dataclasses import dataclass
 from typing import Literal

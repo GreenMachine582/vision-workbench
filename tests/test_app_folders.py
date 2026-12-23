@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from tictactoe.generate import generate
+from tictactoe_images import generate
 
 from vision_workbench.app import folders, new_pipeline
 from vision_workbench.app.__main__ import main
