@@ -1,6 +1,7 @@
 """`python -m vision_workbench.app`: serve the app, on this machine only unless told otherwise."""
 
 import argparse
+import os
 import secrets
 import sys
 from collections.abc import Sequence
@@ -32,16 +33,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.pipelines and not args.pipelines.is_dir():
         parser.error(f"{args.pipelines} is not a folder. Make it first; an empty one is fine")
-    if args.pipelines and args.host != "127.0.0.1":
+    # A container has to listen on 0.0.0.0, so it says here that its port is published on the
+    # computer's 127.0.0.1 only. The Compose file sets this; nothing else should.
+    writable = os.environ.get("VW_WRITABLE") == "1"
+    if args.pipelines and args.host != "127.0.0.1" and not writable:
         parser.error("--pipelines saves code, so it only works on 127.0.0.1")
     # On this machine the app runs the installed pipelines and may write: each gets its own image
     # folder, chosen in the app, and code and labels can be saved. Further off nothing is written,
     # and they all use --frames, or without it the images each one ships.
-    choosing = args.host == "127.0.0.1"
+    choosing = args.host == "127.0.0.1" or writable
     if choosing and args.frames is not None and args.frames.is_file():
         parser.error("--frames needs a folder")
     secret = secrets.token_urlsafe(24) if choosing else ""
     chosen = Path.home() / ".vision-workbench" / "folders.json" if choosing else None
+    # The folders the list of folders is kept to, and where releases are installed, in a container.
+    roots = [Path(each) for each in os.environ.get("VW_FOLDERS", "").split(os.pathsep) if each]
+    updates = os.environ.get("VW_UPDATES") if writable else None
     try:
         import uvicorn
 
@@ -56,6 +63,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             frames=args.frames,
             label=choosing,
             chosen=chosen,
+            roots=roots,
+            updates=Path(updates) if updates else None,
         )
     except ModuleNotFoundError as error:
         print(f"{error.name} is missing: install vision-workbench[app]", file=sys.stderr)
@@ -63,7 +72,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ImageError as error:
         print(error, file=sys.stderr)
         return 2
-    if args.host != "127.0.0.1":
+    if writable and args.host != "127.0.0.1":
+        print(
+            "warning: saving is on and the app has no login. Publish its port on 127.0.0.1 only",
+            file=sys.stderr,
+        )
+    elif args.host != "127.0.0.1":
         print(
             f"warning: the app has no login. Anyone who can reach {args.host} can use it, "
             "so only do this behind something that limits who can",

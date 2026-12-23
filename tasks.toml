@@ -22,284 +22,14 @@ order = 1
 done_when = "someone with only this repo can run a pipeline on a folder of images, and look at the results, without writing Python."
 
 [[tasks]]
-id = "standalone-guide"
-title = "Guide to using Vision Workbench on its own"
-type = "docs"
-phase = "p1-standalone"
-owner = "lead"
-size = "m"
-status = "done"
-acceptance = [
-  "docs/standalone.md goes from an empty folder to a result, natively and in a container",
-  "A test runs the guide's own code and compares the output it shows",
-]
-
-[[tasks]]
-id = "docker-image"
-title = "Container image, and a CI job that runs it"
-type = "feat"
-phase = "p1-standalone"
-owner = "lead"
-size = "m"
-status = "done"
-acceptance = [
-  "The image has the base dependencies only and runs as a non-root user",
-  "CI builds it and runs `vision validate flat-boxes` in a derived image",
-]
-
-[[tasks]]
-id = "vision-list"
-title = "`vision list` shows the installed pipelines"
-type = "feat"
-phase = "p1-standalone"
-owner = "lead"
-priority = 2
-size = "s"
-paths = ["src/vision_workbench/cli.py"]
-status = "done"
-acceptance = [
-  "It prints each pipeline's name and the package and version it comes from, without importing any pipeline",
-  "Names offered by more than one package are marked as duplicates",
-  "With nothing installed it says so and exits 0",
-]
-
-[[tasks]]
-id = "vision-run"
-title = "`vision run` writes results for an image or a folder"
-type = "feat"
-phase = "p1-standalone"
-owner = "lead"
-priority = 1
-size = "m"
-paths = ["src/vision_workbench/cli.py", "docs/standalone.md"]
-summary = """
-Takes a pipeline name, an image or a folder, and an output folder. Reading images needs a new optional extra.
-"""
-status = "done"
-acceptance = [
-  "It writes one Result JSON file per image, and one session handles them all in a documented order",
-  "It accepts a config file and checks it against the pipeline's config_model",
-  "Refused frames are counted and don't fail the run; an exception or an invalid result does",
-  "Reading images needs an optional extra, the base install still has only numpy and pydantic, and without the extra the error names it",
-  "The guide uses it in place of run_images.py, natively and in a container",
-]
-
-[[tasks]]
-id = "result-overlays"
-title = "Draw a result over its image"
-type = "feat"
-phase = "p1-standalone"
-owner = "lead"
-size = "m"
-depends_on = ["vision-run"]
-status = "done"
-acceptance = [
-  "An option of `vision run` writes one picture per image, with polygons, labels and scores",
-  "Abstentions look different from named observations, and a refused frame shows its code",
-  "Observations with no polygon are listed, not dropped",
-]
-
-[[tasks]]
-id = "publish-image"
-title = "Publish the container image to GHCR on release"
-type = "ci"
-phase = "p1-standalone"
-owner = "lead"
-size = "m"
-depends_on = ["docker-image"]
-status = "done"
-acceptance = [
-  "Publishing a GitHub Release pushes an image for amd64 and arm64, tagged with the version",
-  "The image is run on both platforms before it is pushed",
-  "Only that job can write packages",
-  "The guide shows how to pull it",
-]
-
-[[tasks]]
-id = "readme-polish"
-title = "Bring the README up to the repo-kit style"
-type = "docs"
-phase = "p1-standalone"
-owner = "lead"
-size = "s"
-depends_on = ["vision-list", "vision-run"]
-paths = ["README.md"]
-summary = """
-The reference is repo-kit's README: https://github.com/GreenMachine582/repo-kit
-"""
-status = "done"
-acceptance = [
-  "Badges for licence, status, Python, uv, pytest, GitHub Actions and Docker each link somewhere useful",
-  "Emoji section headings follow repo-kit's order: Objective, Scope (with what is not a goal), Quick start, Commands, Docs, Status and roadmap, Licence",
-  "The commands and the docs are in tables, and every link works",
-  "Every command shown has been run",
-  "It claims only what exists",
-]
-
-[[tasks]]
 id = "release-standalone"
 title = "Release Phase 1 and make the GHCR package public"
 type = "chore"
 phase = "p1-standalone"
 owner = "you"
 size = "s"
-depends_on = ["vision-list", "vision-run", "result-overlays", "publish-image", "readme-polish"]
 acceptance = [
   "The release PR is merged, and the image can be pulled without signing in",
-]
-
-# ---------------------------------------------------------------------------
-# Phase 2: Generated tic-tac-toe
-# ---------------------------------------------------------------------------
-
-[phases.p2-tictactoe]
-title = "Phase 2: Generated tic-tac-toe"
-order = 2
-done_when = "a caller can rebuild a whole generated position from two pipelines that know nothing of each other, and what that needs from the contract is recorded."
-
-[[tasks]]
-id = "tictactoe-generator"
-title = "Generate tic-tac-toe images with exact ground truth"
-type = "feat"
-phase = "p2-tictactoe"
-owner = "lead"
-priority = 1
-size = "s"
-status = "done"
-acceptance = [
-  "The same seed gives the same RGB pixels and truth: the board's corners, each cell and each piece",
-  "Position, size, colours, line thickness, pieces and light noise vary, and there are empty boards, full boards and images with no board",
-  "It needs only numpy, and no pipeline can see the truth",
-]
-
-[[tasks]]
-id = "tictactoe-board"
-title = "Pipeline for the tic-tac-toe board and its cells"
-type = "feat"
-phase = "p2-tictactoe"
-owner = "lead"
-size = "m"
-depends_on = ["tictactoe-generator"]
-status = "done"
-acceptance = [
-  "It gives a board space with its homography, and nine cells with stable keys",
-  "It refuses an image with no board",
-]
-
-[[tasks]]
-id = "tictactoe-pieces"
-title = "Pipeline for the tic-tac-toe pieces"
-type = "feat"
-phase = "p2-tictactoe"
-owner = "lead"
-size = "m"
-depends_on = ["tictactoe-generator"]
-status = "done"
-acceptance = [
-  "It outlines each X and O, and abstains when it isn't sure which one it sees",
-  "It is in the same wheel as the board pipeline, but doesn't import or call it",
-]
-
-[[tasks]]
-id = "tictactoe-tests"
-title = "Use both tic-tac-toe pipelines in the test suite"
-type = "test"
-phase = "p2-tictactoe"
-owner = "lead"
-size = "s"
-depends_on = ["tictactoe-board", "tictactoe-pieces"]
-status = "done"
-acceptance = [
-  "Both are compared with the truth over many seeds, with some held back until the end, and the rates are reported",
-  "A test rebuilds the whole position from the two results, and the docs show how",
-  "Both pass `vision validate` and work through `vision run`",
-]
-
-[[tasks]]
-id = "several-pipelines"
-title = "Record what several pipelines on one frame need from the contract"
-type = "docs"
-phase = "p2-tictactoe"
-owner = "lead"
-size = "s"
-depends_on = ["tictactoe-tests"]
-paths = ["docs/decisions.md"]
-status = "done"
-acceptance = [
-  "docs/decisions.md says what this showed, including which work the pipelines repeat",
-  "It says what evidence would justify passing one pipeline's result to another",
-]
-
-# ---------------------------------------------------------------------------
-# Phase 3: Evaluation
-# ---------------------------------------------------------------------------
-
-[phases.p3-evaluation]
-title = "Phase 3: Evaluation"
-order = 3
-done_when = "one command says how good a pipeline is on frames from sessions it wasn't tuned on, and another fails when a change makes it worse."
-
-[[tasks]]
-id = "dataset-index"
-title = "Dataset index for saved frames and their labels"
-type = "feat"
-phase = "p3-evaluation"
-owner = "lead"
-priority = 1
-size = "m"
-depends_on = ["several-pipelines"]
-status = "done"
-acceptance = [
-  "Each entry has a path, content hash, session, split, label file and review status",
-  "A session belongs to exactly one split, and an index that breaks this is refused",
-  "A missing file or a changed hash is an error that names the frame",
-]
-
-[[tasks]]
-id = "vision-test"
-title = "`vision test` compares saved frames with expected results"
-type = "feat"
-phase = "p3-evaluation"
-owner = "lead"
-size = "m"
-depends_on = ["dataset-index"]
-status = "done"
-acceptance = [
-  "Expected results are stored with the frame order they were recorded in, and are replayed in that order",
-  "Scores, polygons and numeric data have tolerances; labels and refusal codes must match exactly",
-  "A failure names the frame, the observation and the difference",
-  "Expected results change only through an explicit option",
-]
-
-[[tasks]]
-id = "scorers"
-title = "Score results by key and by box overlap"
-type = "feat"
-phase = "p3-evaluation"
-owner = "lead"
-size = "m"
-depends_on = ["dataset-index"]
-status = "done"
-acceptance = [
-  "One scorer matches observations by key, and one by box overlap with a set threshold",
-  "Each observation counts as correct, wrong, missed, extra or abstained",
-  "The matching rules are tested with hand-worked cases",
-]
-
-[[tasks]]
-id = "vision-evaluate"
-title = "`vision evaluate` writes an accuracy report"
-type = "feat"
-phase = "p3-evaluation"
-owner = "lead"
-size = "m"
-depends_on = ["scorers"]
-status = "done"
-acceptance = [
-  "It reports each split and each label, as JSON and as readable text",
-  "Refusals and abstentions are counted apart from mistakes",
-  "Only reviewed labels count, and the report says how many frames were left out",
-  "The report records the pipeline's version and the dataset's hash",
 ]
 
 # ---------------------------------------------------------------------------
@@ -316,59 +46,12 @@ publish its port on the host's 127.0.0.1 only.
 done_when = "a pipeline can be tuned in the browser: change its config or code, see the frame again, and compare the evaluation, with a crash or hang in the pipeline leaving the app running."
 
 [[tasks]]
-id = "pipeline-worker"
-title = "Run pipelines in a worker process with reload and timeout"
-type = "feat"
-phase = "p4-app"
-owner = "lead"
-priority = 1
-size = "l"
-depends_on = ["vision-evaluate"]
-status = "done"
-acceptance = [
-  "A crash or a timeout in a pipeline is reported, and the next frame still runs in a new worker",
-  "Reload picks up changed pipeline code without restarting the app",
-  "It works on Windows and Linux",
-]
-
-[[tasks]]
-id = "app-frame-viewer"
-title = "App extra with a frame viewer"
-type = "feat"
-phase = "p4-app"
-owner = "lead"
-size = "l"
-depends_on = ["pipeline-worker", "result-overlays"]
-status = "done"
-acceptance = [
-  "`vision-workbench[app]` adds FastAPI and plain JavaScript with no build step, and the base install is unchanged",
-  "It shows a folder's frames with observations, abstentions and refusals drawn on them",
-  "It listens on 127.0.0.1 unless told otherwise, and rejects requests from other sites",
-  "The import-boundary test proves that contracts and runtime never import the app",
-]
-
-[[tasks]]
-id = "app-config-form"
-title = "Config form generated from config_model"
-type = "feat"
-phase = "p4-app"
-owner = "lead"
-size = "m"
-depends_on = ["app-frame-viewer"]
-status = "done"
-acceptance = [
-  "The form comes from the schema alone, and shows the pipeline's own validation errors",
-  "Changing a value runs the current frame again, and the config can be saved for `vision run`",
-]
-
-[[tasks]]
 id = "app-code-editor"
 title = "Define and update a pipeline's code in the app"
 type = "feat"
 phase = "p4-app"
 owner = "lead"
 size = "l"
-depends_on = ["app-frame-viewer"]
 acceptance = [
   "Saving needs a pipeline folder named at start and that start's secret, and is refused when listening beyond 127.0.0.1",
   "Pipeline code that uses anything outside the allowlist is refused, on Save and again when the worker loads it",
@@ -380,61 +63,14 @@ acceptance = [
 ]
 
 [[tasks]]
-id = "app-label-correction"
-title = "Label real images by correcting a pipeline's results"
+id = "google-drive"
+title = "Read and write pipeline code and images on Google Drive"
 type = "feat"
 phase = "p4-app"
 owner = "lead"
-size = "l"
-depends_on = ["app-frame-viewer"]
-status = "done"
 acceptance = [
-  "Corrections are saved in the label format that `vision evaluate` reads",
-  "Labels stay `unreviewed` until a person marks the frame reviewed",
-  "Reviewing a frame prompts for missed items",
-]
-
-[[tasks]]
-id = "app-stage-inspector"
-title = "Inspect the stages inside a pipeline"
-type = "feat"
-phase = "p4-app"
-owner = "lead"
-size = "m"
-depends_on = ["app-frame-viewer"]
-status = "done"
-acceptance = [
-  "A pipeline may offer named intermediate images, and the app shows them in order",
-  "It is optional: a pipeline without stages still works, and nothing is collected outside the app",
-]
-
-[[tasks]]
-id = "app-evaluation-view"
-title = "Evaluation view"
-type = "feat"
-phase = "p4-app"
-owner = "lead"
-size = "m"
-depends_on = ["app-frame-viewer"]
-acceptance = [
-  "It shows the `vision evaluate` report, and each mistake opens its frame",
-  "Two reports can be compared",
-]
-status = "done"
-
-[[tasks]]
-id = "app-container"
-title = "Run the app in a container"
-type = "feat"
-phase = "p4-app"
-owner = "lead"
-size = "s"
-status = "done"
-depends_on = ["app-frame-viewer", "docker-image"]
-acceptance = [
-  "The image with the app listens on 0.0.0.0 inside the container, as an explicit setting",
-  "Every documented command publishes the port as 127.0.0.1:PORT:PORT, and the docs say why",
-  "CI starts it and loads the page",
+  "The app connects to Google Drive, and reads and writes pipeline code and images in subfolders of a chosen folder",
+  "docs/decisions.md first records how to sign in, where the tokens are kept, and how this fits avoiding hosting user data",
 ]
 
 # ---------------------------------------------------------------------------
@@ -447,29 +83,12 @@ order = 5
 done_when = "one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't."
 
 [[tasks]]
-id = "vision-export"
-title = "`vision export` builds a wheel only after its checks pass"
-type = "feat"
-phase = "p5-export"
-owner = "lead"
-priority = 1
-size = "l"
-depends_on = ["vision-test", "vision-evaluate"]
-status = "done"
-acceptance = [
-  "It runs validate, test and evaluate, and builds nothing if any fails or accuracy is under the pipeline's own threshold",
-  "It refuses a source tree with uncommitted changes",
-  "The checks run against the built wheel in a clean environment, not only the source",
-]
-
-[[tasks]]
 id = "vision-json"
 title = "Generate vision.json inside the wheel"
 type = "feat"
 phase = "p5-export"
 owner = "lead"
 size = "m"
-depends_on = ["vision-export"]
 status = "done"
 acceptance = [
   "It holds the contract major, labels, schemas, source commit, model checksums and the evaluation report",
@@ -508,7 +127,6 @@ phase = "p6-consumer"
 owner = "lead"
 priority = 1
 size = "l"
-depends_on = ["several-pipelines", "vision-test"]
 summary = """
 The code goes in the consumer's repo. Nothing about what it looks at comes into this one. A consumer may need several
 pipelines, one for each kind of thing it looks for.
@@ -532,32 +150,12 @@ acceptance = [
 ]
 
 [[tasks]]
-id = "decide-session-finish"
-title = "Decide whether a session needs finish()"
-status = "done"
-type = "docs"
-phase = "p6-consumer"
-owner = "lead"
-size = "s"
-depends_on = ["consumer-parity"]
-paths = ["docs/decisions.md"]
-summary = """
-A detector may retry a frame it couldn't place once later frames have been read, so an early result can change.
-`process` has no way to say so.
-"""
-acceptance = [
-  "docs/decisions.md records the choice, with evidence from the parity run",
-  "If it is needed, it is in the contract, and the consumer's pipelines and the examples pass with it",
-]
-
-[[tasks]]
 id = "freeze-contract-1"
 title = "Freeze contract major 1"
 type = "feat"
 phase = "p6-consumer"
 owner = "lead"
 size = "m"
-depends_on = ["decide-session-finish"]
 acceptance = [
   "CONTRACT_MAJOR is 1, and the docs say which changes would need a 2",
   "A test fails when the contract's schemas change by accident",
@@ -656,7 +254,6 @@ title = "Generic labelling tool"
 type = "feat"
 phase = "later"
 owner = "lead"
-depends_on = ["app-frame-viewer", "dataset-index"]
 acceptance = [
   "Images from two unrelated sources can be labelled and reviewed in the app, and saved to the dataset index",
 ]
@@ -667,7 +264,7 @@ title = "Learned models"
 type = "feat"
 phase = "later"
 owner = "lead"
-depends_on = ["model-files", "vision-evaluate"]
+depends_on = ["model-files"]
 acceptance = [
   "A pipeline with a trained model beats the rule-based one on held-out sessions, and the base install gains no dependency",
 ]
@@ -678,7 +275,6 @@ title = "Run pipelines in their own environments"
 type = "feat"
 phase = "later"
 owner = "lead"
-depends_on = ["pipeline-worker"]
 acceptance = [
   "Two pipelines whose dependencies conflict can be used from one runtime",
 ]
@@ -689,7 +285,6 @@ title = "Build pipelines from a node graph"
 type = "feat"
 phase = "later"
 owner = "lead"
-depends_on = ["app-stage-inspector"]
 acceptance = [
   "A graph built in the app exports to an ordinary pipeline wheel",
 ]

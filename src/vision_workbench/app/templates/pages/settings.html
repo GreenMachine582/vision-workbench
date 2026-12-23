@@ -18,5 +18,11 @@
   <div data-vw-key-result role="status" class="mt-2"></div>
   {% endif %}
 </div>
+{% if updating %}
+<div class="vw-narrow mt-4">
+  <h2 class="h5">Updates</h2>
+  <div hx-get="/update" hx-trigger="load" hx-swap="outerHTML"><p>Checking for a newer release…</p></div>
+</div>
+{% endif %}
 <p class="form-text mt-4">The app keeps its settings, and which folders you chose, in <code class="text-break">{{ kept_in }}</code>.</p>
 {% endblock %}

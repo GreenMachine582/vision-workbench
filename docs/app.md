@@ -27,7 +27,7 @@ The options are extras:
 | `--port` | Picks another port |
 | `--frames FOLDER` | Offers this as an image folder: the form starts with it filled in |
 | `--pipelines FOLDER` | Also lists every pipeline project in this folder, and suggests it for new ones |
-| `--host` | Listens on another address, where [nothing can be saved](#run-it-in-a-container) |
+| `--host` | Listens on another address, where [nothing can be saved](#look-without-saving) |
 | `--installed` | Accepted so that older commands still start. It isn't needed |
 
 There is no login, so it listens on 127.0.0.1 unless `--host` says otherwise. It also refuses requests that name
@@ -35,17 +35,59 @@ another host, and requests that other sites make your browser send. Neither chec
 address you listen on, so only use `--host` behind something that limits who can. With another address than 127.0.0.1
 the app only shows: it can't be combined with `--pipelines`, and no folder can be chosen.
 
-## Run it in a container
+## Run it in Docker
 
-The image for this has the app and the example pipelines, which run on their own images. From a clone of this repo:
+[`compose.yaml`](../compose.yaml) runs the app with saving and updating on. From a clone of this repo:
+
+```sh
+docker compose up -d --build
+```
+
+Then open `http://127.0.0.1:8790/pipelines`. It starts again with Docker.
+
+The container sees one folder of yours, `VisionWorkbench` in your user folder, as `/shared`. Keep pipeline code in its
+`pipelines` folder and images in `images`; **Browse…** lists only what is shared. To share another folder, put
+`VW_SHARED=D:/my/folder` in a `.env` file beside `compose.yaml`. Settings, and the versions you updated to, are kept in
+the `data` volume.
+
+It keeps the two examples' code in `pipelines` too, so that it can be read. The app won't save to it, and each start
+puts the running version's code back over any other change. Labels saved on their images are kept.
+
+### Updating
+
+**Settings** shows the version in use and the newest [release](https://github.com/GreenMachine582/vision-workbench/releases).
+**Update** downloads that release's source, installs it with the dependencies its lock file names, installs your
+pipelines into it and restarts on it. If it doesn't start, the version before it comes back. **Go back** returns to
+that version by hand, once.
+
+Only a published release is installed, and whatever it contains runs: you are trusting this repository's releases. The
+build tool it needs, hatchling, comes from PyPI unlocked. Python and the launcher that switches versions come from the
+image, so an update that needs newer ones fails; `docker compose up -d --build` on a newer clone replaces the image,
+and the app then runs the image's version.
+
+### What can reach it
+
+**The app has no login**, and here whoever reaches it can add code and run it, and can change the shared folder.
+
+- The port is published on 127.0.0.1 only. Keep it so: `"8790:8790"` would offer the app to your whole network.
+- It still refuses other sites in your browser, and requests that name another host, as when a domain is pointed at
+  127.0.0.1. Updating takes the same key as saving.
+- **Any program on your computer can use it**, including other containers, which can reach a published port through
+  `host.docker.internal`, and containers you join to its network.
+- A pipeline's code runs in the container with all of the app's rights there.
+
+`VW_WRITABLE=1` is what turns saving on while the app listens on `0.0.0.0`. Set it only with such a port.
+
+## Look, without saving
+
+The same image without those settings only shows: you can't add pipelines, edit code, label, choose a folder or update.
 
 ```sh
 docker build --target app -t vision-workbench-app .
 docker run --rm -p 127.0.0.1:8790:8790 vision-workbench-app
 ```
 
-Then open `http://127.0.0.1:8790/pipelines`. To run every pipeline on your own images instead, mount their folder
-read-only and name it:
+To run every pipeline on your own images, mount their folder read-only and name it:
 
 ```sh
 docker run --rm -p 127.0.0.1:8790:8790 -v "${PWD}/my-frames:/frames:ro" vision-workbench-app --frames /frames
@@ -53,14 +95,9 @@ docker run --rm -p 127.0.0.1:8790:8790 -v "${PWD}/my-frames:/frames:ro" vision-w
 
 For another port, change both numbers and tell the app: `-p 127.0.0.1:9000:9000 vision-workbench-app --port 9000`.
 
-**Always start the published port with `127.0.0.1:`.** The app has no login. Inside the container it has to listen on
-`0.0.0.0` to be reached at all, so what limits who can use it is how the port is published. `-p 8790:8790` would offer
-it to your whole network. Other containers on the same Docker network can reach it however it is published.
-
-**In a container, you can inspect but not save.** You can't add pipelines, edit code, label or choose an image folder, because these operations require the app to listen on `127.0.0.1`.
-Labelling, code editing, adding pipelines, choosing saved folders, and retaining evaluations therefore require [running the app directly](#run-it).
-Evaluation can still read reviewed labels from a mounted folder. Settings configured on a pipeline's page persist only for the lifetime of the container.
-To use a custom pipeline, install it in an image built `FROM vision-workbench-app`, as demonstrated for `vision` in the [standalone guide](standalone.md#use-a-container).
+Evaluation can still read reviewed labels from a mounted folder. Settings configured on a pipeline's page persist only
+for the lifetime of the container. To use a custom pipeline, install it in an image built `FROM vision-workbench-app`,
+as demonstrated for `vision` in the [standalone guide](standalone.md#use-a-container).
 
 ## Two folders
 
@@ -77,7 +114,7 @@ Each pipeline has two folders, and they hold different things:
 It is kept across restarts. `--pipelines` does the same for one run, and overrides it.
 
 The examples that come with Vision Workbench are marked with a mortarboard. Their code and image folders are their own
-and can't be changed. Their code can still be edited, which changes the files of your clone.
+and can't be changed. Their code is read-only in the app.
 
 On a pipeline's page, both folders are in the **Config** tab, above its tuning settings.
 
