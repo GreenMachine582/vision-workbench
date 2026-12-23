@@ -203,8 +203,7 @@ A pipeline has one page.
 - **Code and settings** below folds away. **Code** edits the pipeline's project, once it has a
   [code folder](#two-folders). It lists the module the pipeline is loaded from and the files that imports. **Code** in the
   pipeline list has every file. A save runs the frames again.
-- **Config** shows each setting of the pipeline's config model, with what its docstring says (the model needs
-  `use_attribute_docstrings=True`). **Apply** runs the frames with those values. **Save** also keeps them,
+- **Config** shows each [setting](architecture.md#writing-a-pipeline) that `run` takes, with its `help`. **Apply** runs the frames with those values. **Save** also keeps them,
   for this app after a restart and for the command line. The tab says whether what is in use is saved, unsaved or the
   defaults, and **Reset to defaults** then **Save** forgets the saved ones. See [saved settings](#saved-settings).
 - **Stages** shows the [images a pipeline works from](architecture.md#stages) on the frame on show. A second session

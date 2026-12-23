@@ -72,21 +72,16 @@
       <p class="form-text">The frame on show is run again, on its own, to draw these.</p>
       <div data-vw-stages aria-live="polite">{% if not run.frames %}<p class="mb-0">There are no frames to run.</p>{% endif %}</div>
       {% else %}
-      <p>This pipeline has none. They are optional, and are added in its code, not here: name them on the pipeline, and give its sessions a <code>process_stages</code> that shows each one.</p>
-      <pre class="vw-sample border rounded p-3" data-vw-python>from vision_workbench.contracts import ShowStage
+      <p>This pipeline has none yet. To add one, ask for <code>show</code> in <code>run</code>, and call it with a name and an image wherever you want to look:</p>
+      <pre class="vw-sample border rounded p-3" data-vw-python>from vision_workbench.authoring import Image, Show, foreground
 
-class Pipeline:
-    stages: ClassVar[tuple[str, ...]] = ("mask",)
-
-class Session:
-    def process(self, frame: Frame) -> Result:
-        return self.process_stages(frame, None)
-
-    def process_stages(self, frame: Frame, show: ShowStage | None) -> Result:
-        mask = ...  # True where there is something, or a grey or RGB image
-        if show:
-            show("mask", mask)
-        ...  # the rest of what process did</pre>
+def run(image: Image, show: Show):
+    mask = foreground(image)
+    if mask is None:
+        return []
+    show("mask", mask)
+    ...  # the rest of your run</pre>
+      <p>Save, and each name you gave appears here, in the order <code>run</code> gets to it. The image can be a mask, or grey or RGB. Give each one its own name.</p>
       {% endif %}
     </div>
     {% endif %}

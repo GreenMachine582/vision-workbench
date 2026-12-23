@@ -251,7 +251,7 @@ uv run vision run flat-boxes drawing.png out-boxes --overlays
 
 ### Change the settings
 
-Put them in a JSON file. They are checked against the pipeline's `config_model`.
+Put them in a JSON file. Each is a parameter that `run` gives a value, and is checked against it.
 
 `strict.json` calls an image dark only when it is almost black:
 
@@ -319,10 +319,10 @@ then overwrites those files and prints a `revised:` line for each.
 | `no pipeline named 'x'; installed: ...` | Install the pipeline into this environment, or fix the name: `vision list` shows them. The name is the entry point's, not the package's |
 | `2 pipelines are named 'x': ...` | Uninstall one of the two packages it lists |
 | `'x' needs contract 1; this runtime supports 0` | Use versions of the pipeline and Vision Workbench that share a contract |
-| `'x' names the class Pipeline; its entry point must name an instance` | Point the entry point at an object, such as `pipeline = Pipeline()` |
+| `'x' names the class Pipeline; its entry point must name an instance` | Only for a pipeline written as classes: point the entry point at an object, such as `pipeline = Pipeline()` |
 | `'x' (...) failed to load: ModuleNotFoundError: ...` | Add the missing package to the pipeline's `dependencies` and install it again |
-| `undeclared label 'x'` | Add the label to the pipeline's `labels` |
-| `data doesn't match ...` | Make the observation's `data` fit the pipeline's `data_model` |
+| `label 'x' isn't in LABELS` or `undeclared label 'x'` | Add the label to `LABELS`, or to `labels` in a pipeline written as classes |
+| `data doesn't match ...` | Make each `data` fit the pipeline's `Data`, or `data_model` in one written as classes |
 | `reading images needs the optional extra` ... | Install `vision-workbench[images]`, from git as above |
 | `no such file or folder: ...` or `no images in ...` | Check the path. In a container, check the `-v` mounts too |
 | `... not a readable image: ...` | The file is damaged, or isn't really an image |

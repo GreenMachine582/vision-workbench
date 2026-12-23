@@ -107,6 +107,19 @@ def test_the_board_and_its_cells_are_where_they_were_drawn() -> None:
             )
 
 
+def test_a_board_smaller_than_min_side_is_refused() -> None:
+    pixels, truth = generate(1)
+    assert truth.board is not None
+    side = truth.board[2] - truth.board[0]
+    pipeline = load_pipeline("tictactoe-board")
+
+    def status(min_side: int) -> str:
+        session = pipeline.open(pipeline.config_model(min_side=min_side))
+        return session.process(Frame("f", pixels)).status
+
+    assert (status(int(side) - 5), status(int(side) + 5)) == ("ok", "refused")
+
+
 def test_pieces_are_found_and_outlined_without_a_board() -> None:
     for seed in SEEDS:
         pixels, truth = generate(seed, "no board")
