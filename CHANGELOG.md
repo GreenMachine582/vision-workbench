@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* fix the examples' folders, add app settings and tidy the pipeline page ([e39084c](https://github.com/GreenMachine582/vision-workbench/commit/e39084c2f8415ec90f0e85d2f97a9e1b52f1ebc6))
+
 ## [0.6.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
