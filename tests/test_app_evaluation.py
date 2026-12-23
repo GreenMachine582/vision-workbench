@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from tictactoe.generate import generate
+from tictactoe_images import generate
 
 from vision_workbench.app.server import create_app
 from vision_workbench.dataset import file_hash

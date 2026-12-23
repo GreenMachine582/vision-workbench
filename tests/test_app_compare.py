@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from tictactoe.generate import generate
+from tictactoe_images import generate
 
 from vision_workbench.app.compare import compare
 from vision_workbench.app.evaluation import _settings

@@ -1,6 +1,6 @@
 {% extends "page.html" %}
 {% block title %}· {{ page_title }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/components/components.css"><script src="/static/components/key.js"></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/components/components.css"><script src="/static/components/key.js"></script><script src="/static/components/folder_window.js"></script>{% endblock %}
 {% block content %}
 {%- set crumbs = nav_breadcrumbs(current_path) if current_path is defined else [] %}
 {% if crumbs|length > 1 %}

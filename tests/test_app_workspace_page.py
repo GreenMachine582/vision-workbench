@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from tictactoe.generate import generate
+from tictactoe_images import generate
 
 from vision_workbench.app.server import create_app
 from vision_workbench.app.workspace import used_by
@@ -47,7 +47,7 @@ def test_the_pipelines_own_module_is_the_first_file(client: TestClient) -> None:
 
     first = page.index('data-vw-source="tictactoe/pieces.py"')
     assert first < page.index('data-vw-source="tictactoe/pixels.py"')  # the helper it imports
-    for unrelated in ("board.py", "generate.py", "__init__.py"):
+    for unrelated in ("board.py", "__init__.py"):
         assert f'data-vw-source="tictactoe/{unrelated}"' not in page
     assert 'hx-post="/code/tictactoe/save"' in page
 

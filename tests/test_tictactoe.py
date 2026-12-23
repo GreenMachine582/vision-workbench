@@ -15,7 +15,7 @@ from guide import FILE_BLOCK
 from numpy.typing import NDArray
 from PIL import Image
 from tictactoe import board, pieces
-from tictactoe.generate import Box, Kind, Truth, generate
+from tictactoe_images import Box, Kind, Truth, generate
 
 from vision_workbench import cli
 from vision_workbench.contracts import Frame, Observation, Result
@@ -155,9 +155,9 @@ def test_one_wheel_offers_both_pipelines() -> None:
 
 @pytest.mark.parametrize(
     ("module", "others"),
-    [("board", {"pieces", "generate"}), ("pieces", {"board", "generate"})],
+    [("board", {"pieces"}), ("pieces", {"board"})],
 )
-def test_neither_pipeline_loads_the_other_or_the_truth(module: str, others: set[str]) -> None:
+def test_neither_pipeline_loads_the_other(module: str, others: set[str]) -> None:
     code = f"import sys, tictactoe.{module}; print(*sys.modules)"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     loaded = set(done.stdout.split())
