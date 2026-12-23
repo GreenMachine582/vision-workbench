@@ -210,7 +210,11 @@ class Launcher:
         wanted: dict[str, str] = {}
         with suppress(OSError, ValueError):
             wanted = dict(json.loads((self.data / "pipelines.json").read_text("utf-8")))
-        wanted |= _example_copies()
+        downloaded = venv.parent / "examples"
+        image_examples = Path(os.environ.get("VW_EXAMPLES", "/opt/examples"))
+        wanted |= _example_copies(
+            downloaded if version != IMAGE and downloaded.is_dir() else image_examples
+        )
         here = editable_projects(venv)
         self.missing = {}
         for name, folder in sorted(wanted.items()):
@@ -231,26 +235,25 @@ class Launcher:
                 shutil.rmtree(folder, ignore_errors=True)
 
 
-def _example_copies() -> dict[str, str]:
-    """The examples' code in the shared folder, to be installed from there so that it can be
-    edited. Each is copied from the image if it isn't there; one that is, is left as it is.
+def _example_copies(source: Path) -> dict[str, str]:
+    """The examples' code in the shared folder, to be installed from there so that the app can show
+    it. It is the running version's: copied again at each start, over any change made to it. Other
+    files there, such as labels, are left.
     """
     shared = os.environ.get("VW_FOLDERS", "").split(os.pathsep)[0]
-    source = Path(os.environ.get("VW_EXAMPLES", "/opt/examples"))
     if not shared or not source.is_dir():
         return {}
     found = {}
     for example in sorted(source.iterdir()):
         copy = Path(shared, "pipelines", example.name)
-        if not copy.exists():
-            part = copy.with_name(f".{copy.name}.part")  # so that a copy is there whole or not
-            try:
-                shutil.rmtree(part, ignore_errors=True)
-                shutil.copytree(example, part)
-                part.rename(copy)
-            except OSError as error:
-                print(f"couldn't copy the {example.name} example: {error}", file=sys.stderr)
-                continue
+        try:
+            for old in copy.glob("src/*/*.py"):
+                if not (example / old.relative_to(copy)).exists():
+                    old.unlink()
+            shutil.copytree(example, copy, dirs_exist_ok=True)
+        except OSError as error:
+            print(f"couldn't copy the {example.name} example: {error}", file=sys.stderr)
+            continue
         found[example.name.replace("-", "_")] = str(copy)
     return found
 

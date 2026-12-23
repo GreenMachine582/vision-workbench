@@ -50,9 +50,8 @@ The container sees one folder of yours, `VisionWorkbench` in your user folder, a
 `VW_SHARED=D:/my/folder` in a `.env` file beside `compose.yaml`. Settings, and the versions you updated to, are kept in
 the `data` volume.
 
-On its first start it copies the two examples into `pipelines` and installs them from there, so their code can be
-edited, and labels saved on their images are kept. An update leaves your copies as they are; delete one and restart to
-get it afresh.
+It keeps the two examples' code in `pipelines` too, so that it can be read. The app won't save to it, and each start
+puts the running version's code back over any other change. Labels saved on their images are kept.
 
 ### Updating
 
@@ -115,7 +114,7 @@ Each pipeline has two folders, and they hold different things:
 It is kept across restarts. `--pipelines` does the same for one run, and overrides it.
 
 The examples that come with Vision Workbench are marked with a mortarboard. Their code and image folders are their own
-and can't be changed. Their code can still be edited, which changes the files of your clone.
+and can't be changed. Their code is read-only in the app.
 
 On a pipeline's page, both folders are in the **Config** tab, above its tuning settings.
 

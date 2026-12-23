@@ -16,7 +16,7 @@
 {% endif %}
 {% if source %}
 {% set base = "/code/" ~ (project|urlencode) %}
-{{ vw_code_editor(file, source.text, base ~ "/check", save_url=base ~ "/save", digest=source.digest) }}
+{{ vw_code_editor(file, source.text, base ~ "/check", save_url=base ~ "/save", digest=source.digest, read_only=read_only) }}
 {% else %}
 {{ gth_alert("This file isn't UTF-8 text, so it can't be edited here.", kind="warning") }}
 {% endif %}

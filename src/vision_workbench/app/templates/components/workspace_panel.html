@@ -27,13 +27,17 @@
       {% for file, source in sources %}
       <div data-vw-source="{{ file }}"{% if not loop.first %} hidden{% endif %}>
         {% if source %}
-        {{ vw_code_editor(file, source.text, base ~ "/check", save_url=base ~ "/save", digest=source.digest) }}
+        {{ vw_code_editor(file, source.text, base ~ "/check", save_url=base ~ "/save", digest=source.digest, read_only=read_only) }}
         {% else %}
         {{ gth_alert("This file isn't UTF-8 text, so it can't be edited here.", kind="warning") }}
         {% endif %}
       </div>
       {% endfor %}
+      {% if read_only %}
+      <p class="form-text mb-0">This is an example's code, so it can't be changed here.</p>
+      {% else %}
       <p class="form-text mb-0">Saving runs the frames again. The new code is what runs only if the pipeline is installed from this folder (<code>uv pip install -e</code>).</p>
+      {% endif %}
       {% elif has_workspace %}
       <p class="mb-0">None of your projects builds <code>{{ run.info.package }}</code>, so its code can't be edited here. If you have its source, set its code folder in the <strong>Config</strong> tab.</p>
       {% else %}

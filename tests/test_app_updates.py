@@ -11,6 +11,7 @@ import vision_workbench
 from vision_workbench.app import launcher, updates
 from vision_workbench.app.browse import listing
 from vision_workbench.app.server import create_app
+from vision_workbench.app.workspace import Refused, Workspace
 
 KEY = "the-secret-made-at-this-start"
 
@@ -165,18 +166,36 @@ def test_a_container_starts_with_its_shared_pipelines_folder(tmp_path: Path) -> 
     )
 
 
-def test_the_examples_are_copied_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_examples_code_is_copied_afresh(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     source, shared = tmp_path / "examples", tmp_path / "shared"
-    (source / "flat-boxes").mkdir(parents=True)
-    (source / "flat-boxes" / "pipeline.py").write_text("shipped")
-    (shared / "pipelines").mkdir(parents=True)
-    monkeypatch.setenv("VW_EXAMPLES", str(source))
+    package = Path("flat-boxes", "src", "flat_boxes")
+    (source / package).mkdir(parents=True)
+    (source / package / "pipeline.py").write_text("shipped")
     monkeypatch.setenv("VW_FOLDERS", str(shared))
-    copy = shared / "pipelines" / "flat-boxes"
-    assert launcher._example_copies() == {"flat_boxes": str(copy)}
+    copy = shared / "pipelines" / package
+    assert launcher._example_copies(source) == {"flat_boxes": str(shared / "pipelines/flat-boxes")}
     (copy / "pipeline.py").write_text("edited")
-    launcher._example_copies()
-    assert (copy / "pipeline.py").read_text() == "edited"
+    (copy / "gone.py").write_text("from an earlier version")
+    (copy / "labels.json").write_text("kept")
+    launcher._example_copies(source)
+    assert (copy / "pipeline.py").read_text() == "shipped"
+    assert not (copy / "gone.py").exists()
+    assert (copy / "labels.json").exists()
+
+
+def test_an_examples_code_is_never_saved(tmp_path: Path) -> None:
+    project = tmp_path / "example"
+    (project / "src" / "pkg").mkdir(parents=True)
+    (project / "pyproject.toml").write_text('[project]\nname = "example"\n')
+    (project / "src" / "pkg" / "pipeline.py").write_text("x = 1\n")
+    workspace = Workspace(saved=tmp_path / "projects.json", examples=lambda: [project])
+    opened = workspace.read(project / "src" / "pkg" / "pipeline.py")
+    assert opened and workspace.read_only("example")
+    with pytest.raises(Refused, match="read-only"):
+        workspace.save("example", "pkg/pipeline.py", "x = 2\n", opened.digest)
+    assert (project / "src" / "pkg" / "pipeline.py").read_text() == "x = 1\n"
 
 
 def test_the_folder_list_stays_inside_the_shared_folders(tmp_path: Path) -> None:

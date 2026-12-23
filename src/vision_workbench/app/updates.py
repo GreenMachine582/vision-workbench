@@ -79,6 +79,8 @@ def install_release(data: Path, tag: str) -> None:
                 packed.extractall(Path(scratch) / "source", filter="data")
             (source,) = (Path(scratch) / "source").iterdir()
             _sync(source, target / "venv")
+            if (source / "examples").is_dir():  # for the launcher to show their code
+                shutil.copytree(source / "examples", target / "examples")
     except (OSError, ValueError, tarfile.TarError, subprocess.TimeoutExpired) as error:
         shutil.rmtree(target, ignore_errors=True)
         raise Failed(f"Couldn't install {tag}: {error}") from error

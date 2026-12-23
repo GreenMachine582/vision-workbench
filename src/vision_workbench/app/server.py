@@ -574,6 +574,7 @@ def _add_code_pages(
             file=file,
             path=files[file],
             source=workspace.read(files[file]),
+            read_only=workspace.read_only(project),
             installed=_installed(workspace, project),
             installable=new_pipeline.installable(workspace.directories()[project]),
             command=new_pipeline.shown_command(workspace.directories()[project]),

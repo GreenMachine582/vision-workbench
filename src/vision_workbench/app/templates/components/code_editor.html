@@ -3,7 +3,7 @@
     answer lands under it. Save posts it to `save_url` with `digest`, and is off without one, when
     `blocked` says why.
     The script colours the source as Python behind the textarea. -#}
-{% macro vw_code_editor(filename, source, check_url, pipeline="", blocked=none, save_url=none, digest="") %}
+{% macro vw_code_editor(filename, source, check_url, pipeline="", blocked=none, save_url=none, digest="", read_only=false) %}
 <form class="vw-editor-form" data-vw-editor hx-post="{{ check_url }}" hx-target="find [data-vw-result]" hx-swap="innerHTML">
   <input type="hidden" name="file" value="{{ filename }}">
   <input type="hidden" name="pipeline" value="{{ pipeline }}">
@@ -12,12 +12,16 @@
     <code>{{ filename }}</code>
     <span class="text-body-secondary small me-auto" data-vw-dirty hidden>Unsaved changes</span>
     <button type="submit" class="btn btn-sm btn-outline-secondary ms-auto" title="Check it against the allowlist, without saving or running it">Check code</button>
+    {% if read_only %}
+    <span class="badge text-bg-secondary">Read-only</span>
+    {% else %}
     <button type="button" class="btn btn-sm btn-primary"
             {% if save_url %}hx-post="{{ save_url }}" hx-target="next [data-vw-result]" data-vw-save title="Write it to the file"{% else %}disabled{% endif %}>Save</button>
+    {% endif %}
   </div>
   <div class="vw-editor">
     <pre class="vw-gutter" aria-hidden="true" data-vw-gutter></pre>
-    <textarea name="source" class="vw-source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" rows="24"
+    <textarea name="source" class="vw-source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" rows="24"{% if read_only %} readonly{% endif %}
               aria-label="Source of {{ filename }}" aria-describedby="vw-help-{{ filename }}">
 {{ source }}</textarea>
   </div>

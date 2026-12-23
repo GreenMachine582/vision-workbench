@@ -122,6 +122,13 @@ class Workspace:
                 continue
         return dict(sorted(found.items()))
 
+    def read_only(self, project: str) -> bool:
+        """Whether this is an example's project: its code is shown, and never saved."""
+        directory = self.directories().get(project)
+        return directory is not None and directory.resolve() in {
+            each.resolve() for each in self.examples()
+        }
+
     def project_of(self, distribution: str) -> str | None:
         """The name of the project that builds this distribution, if it is listed."""
         wanted = _normalised(distribution)
@@ -261,6 +268,8 @@ class Workspace:
         """Write `text` to the file, and return its new digest. `opened` is the digest it had when
         it was read. Raises `Refused` and writes nothing otherwise.
         """
+        if self.read_only(project):
+            raise Refused("An example's code is read-only.")
         with self._saving:
             path, current, data = self.proposed(project, file, text)
             if digest(current) != opened:
