@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.9.0...v0.10.0) (2026-12-23)
+
+
+### Features
+
+* a shorter page header, clearer add-pipeline and tuning forms ([15fffa7](https://github.com/GreenMachine582/vision-workbench/commit/15fffa73ddd7e39504ee4c08bcf7d542b1fbe7a3))
+* write every example pipeline as one file ([4e571d9](https://github.com/GreenMachine582/vision-workbench/commit/4e571d97800430851e10f288e5c23c43ee6291c5))
+
 ## [0.9.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 
