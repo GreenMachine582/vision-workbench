@@ -19,12 +19,13 @@ from fastapi.templating import Jinja2Templates
 from greentechhub_ui.navigation import NavItem, build_nav_items
 from greentechhub_ui.theme import brand_context
 
+import vision_workbench
 from vision_workbench import allowlist
 from vision_workbench.app import new_pipeline, rename, syntax
 from vision_workbench.app.browse import add_browse_pages
 from vision_workbench.app.folder_window import add_folder_window
 from vision_workbench.app.folders import Folders, example_projects, is_example, parse
-from vision_workbench.app.guard import ContentPolicy, LocalOnly
+from vision_workbench.app.guard import ContentPolicy, Fresh, LocalOnly
 from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.trail import trail
 from vision_workbench.app.updates import Updates, add_update_pages
@@ -90,6 +91,7 @@ def create_app(
     )
     app.add_middleware(LocalOnly)
     app.add_middleware(ContentPolicy)
+    app.add_middleware(Fresh)
     for prefix, path in greentechhub_ui.static_dirs().items():
         app.mount(prefix, StaticFiles(directory=path), name=prefix.strip("/"))
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -100,6 +102,12 @@ def create_app(
     greentechhub_ui.install(
         templates.env, service_name="Vision Workbench", nav_items=build_nav_items(nav)
     )
+    # A new address for each version, so that nothing kept from an earlier one is used.
+    version = vision_workbench.__version__
+    for name, url in list(templates.env.globals.items()):
+        if name.endswith(("_css_url", "_js_url")) and isinstance(url, str):
+            templates.env.globals[name] = f"{url}?v={version}"
+    templates.env.globals["app_version"] = version
     # This repo stands on its own, so the navbar names it alone.
     templates.env.globals["brand"] = brand_context() | {"name": "Vision Workbench"}
 
@@ -120,6 +128,11 @@ def create_app(
         def key() -> PlainTextResponse:
             """For the app's own pages: `LocalOnly` and the same-origin rule keep others out."""
             return PlainTextResponse(secret, headers={"Cache-Control": "no-store"})
+
+    @app.get("/version")
+    def running() -> PlainTextResponse:
+        """For an open page to see that the app is back, and whether it is still the same one."""
+        return PlainTextResponse(version, headers={"Cache-Control": "no-store"})
 
     @app.get("/")
     def home() -> RedirectResponse:

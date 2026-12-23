@@ -2,7 +2,7 @@
 {#- The page's name sits in the top bar beside the app's, so that no row below repeats it. -#}
 {% set brand = dict(brand, service_name=page_title|default("")) %}
 {% block title %}· Vision Workbench{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/components/components.css"><script src="/static/components/key.js"></script><script src="/static/components/copy.js"></script><script src="/static/components/folder_window.js"></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/components/components.css?v={{ app_version }}"><script src="/static/components/key.js?v={{ app_version }}"></script><script src="/static/components/copy.js?v={{ app_version }}"></script><script src="/static/components/folder_window.js?v={{ app_version }}"></script><script src="/static/components/connection.js?v={{ app_version }}" data-version="{{ app_version }}"></script>{% endblock %}
 {#- One row: back, where this is, and what can be done with it. -#}
 {% block content %}
 {%- set crumbs = nav_breadcrumbs(current_path) if current_path is defined else [] %}
