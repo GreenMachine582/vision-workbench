@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* export a pipeline from the app ([1671593](https://github.com/GreenMachine582/vision-workbench/commit/1671593ca49d6eb91845cf6b8f38ff8d117ad914))
+* rename a pipeline from its Config tab ([e0aa0e5](https://github.com/GreenMachine582/vision-workbench/commit/e0aa0e5c75f0982397eeb6a78cfeadb5407c5b16))
+* run the app in Docker with saving on, and update it from its Settings page ([1e58066](https://github.com/GreenMachine582/vision-workbench/commit/1e580668c5449373a17c2a38d9cf572251d13069))
+* show the examples' code, read-only ([c33795b](https://github.com/GreenMachine582/vision-workbench/commit/c33795b32d32d8047a4dd3bf2aaf3af05f5f27dc))
+* write vision.json into the exported wheel ([caac263](https://github.com/GreenMachine582/vision-workbench/commit/caac263680042eaa6f3e5ebcf708457a53ee87cb))
+
 ## [0.7.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 
