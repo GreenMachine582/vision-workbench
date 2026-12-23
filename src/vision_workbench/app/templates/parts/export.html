@@ -1,0 +1,26 @@
+{#- A pipeline's export. While it runs, this asks again every few seconds. -#}
+<section id="vw-export" class="card mb-3" data-vw-key aria-labelledby="vw-export-title"{% if export and export.running %} hx-get="/pipelines/{{ pipeline|urlencode }}/export" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <div class="card-body">
+    <h2 class="h6" id="vw-export-title">Export</h2>
+    {% if not project %}
+    <p class="mb-0">To export this pipeline, set its code folder on its <a href="/pipelines/{{ pipeline|urlencode }}/frames">frames page</a>.</p>
+    {% else %}
+    <p class="small text-body-secondary">Builds a wheel from the last git commit of <code class="text-break">{{ project }}</code>, runs its checks and, if they pass, offers it to download.</p>
+    {% if export and export.running %}
+    <p class="mb-0" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Building and checking… This can take a few minutes.</p>
+    {% else %}
+    {% if export and export.wheel %}
+    <div class="alert alert-success" role="status">It passed{% if export.commit %}, built from commit <code>{{ export.commit[:10] }}</code>{% endif %}.</div>
+    <a class="btn btn-primary" href="/pipelines/{{ pipeline|urlencode }}/export/file" download><i class="bi bi-download" aria-hidden="true"></i> Download {{ export.wheel.name }}</a>
+    {% elif export %}
+    <div class="alert alert-danger text-break" role="alert"><strong>Not exported.</strong>
+      <div style="white-space: pre-wrap">{{ export.refused }}</div></div>
+    {% endif %}
+    <button type="button" class="btn {{ 'btn-outline-secondary' if export and export.wheel else 'btn-primary' }}" hx-post="/pipelines/{{ pipeline|urlencode }}/export" hx-target="#vw-export" hx-swap="outerHTML" hx-disabled-elt="this">{{ "Export again" if export else "Export" }}</button>
+    {% if export and export.log %}
+    <details class="small mt-2"><summary>What the export printed</summary><pre class="text-break" style="white-space: pre-wrap">{{ export.log }}</pre></details>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+  </div>
+</section>

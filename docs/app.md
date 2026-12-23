@@ -236,6 +236,24 @@ that folder. No report file is needed, and nothing is written.
 - It scores the results the frames page shows, run in one session. `vision evaluate` gives each session of the
   dataset its own, so a pipeline that remembers earlier frames may score a little differently there.
 
+## Exporting
+
+A pipeline's **Evaluation** page has an **Export** button, once its code folder is set. It runs [`vision export`](export.md)
+on that folder and, if every check passes, offers the wheel as a download. Otherwise it says why not, with what the
+export printed. The examples have no button.
+
+The app doesn't make what an export needs, so the project needs these first:
+
+- a git repository with everything committed
+- a `[tool.vision-workbench.export.<name>]` table for each pipeline, [as described here](export.md#say-what-it-must-pass)
+- a dataset index, which saving labels writes as `<name>.index.json` in the image folder
+- expected results, from `vision test <name> <index> <expected> --record`. In Docker, put
+  `docker exec vision-workbench` before it, and use the container's paths under `/shared`
+
+The export runs the project's build and code as your user. The app first loads each of its pipelines as it does to show
+frames, so code [it may not use](#what-the-code-may-use) stops it. The wheel is kept until the next export, or until
+the app stops. In Docker it also needs the internet, to install vision-workbench at the running release.
+
 ## Pages
 
 | Page | Shows |

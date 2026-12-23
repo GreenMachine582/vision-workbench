@@ -150,6 +150,12 @@ def create_app(
 
         add_label_pages(app, page, live, store_of, secret)
     _add_code_pages(app, page, workspace, secret, live.close)
+    templates.env.globals["exporting"] = workspace is not None
+    if workspace:
+        from vision_workbench.app.exporting import Exports, add_export_pages
+
+        exports = Exports(container=updates is not None)
+        add_export_pages(app, page, workspace, secret, exports)
     if workspace and workspace.saved:
         _add_settings_pages(app, page, workspace, secret, live.close, updates is not None)
         if updates:
