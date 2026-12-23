@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.10.0...v0.11.0) (2026-12-23)
+
+
+### Features
+
+* make the smallest board a setting of the tic-tac-toe example ([3b83198](https://github.com/GreenMachine582/vision-workbench/commit/3b8319826de0779ab137ee65ed84ca63f3359d5a))
+
+
+### Bug Fixes
+
+* explain stages and settings the way pipelines are now written ([c6f6197](https://github.com/GreenMachine582/vision-workbench/commit/c6f61970aad93923f2f9e26ffd0a0a6ff8821937))
+* refresh open pages after an update, and say one is under way ([3b58384](https://github.com/GreenMachine582/vision-workbench/commit/3b58384d5737075003d3fecb5bbeba713f363d86))
+
 ## [0.10.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.9.0...v0.10.0) (2026-12-23)
 
 
