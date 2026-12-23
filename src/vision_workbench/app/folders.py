@@ -134,6 +134,14 @@ class Folders:
                 with suppress(FileNotFoundError):
                     new.unlink()
 
+    def rename(self, old: str, new: str, folder: Path | None) -> None:
+        """Move the choice made for `old` to `new`: `folder` is where its images are now. With none
+        chosen, `new` has none either.
+        """
+        assert self.saved is not None
+        self.choose(new, folder if self._read().get(old) else None)
+        self.choose(old, None)
+
     def _read(self) -> dict[str, str]:
         assert self.saved is not None
         try:

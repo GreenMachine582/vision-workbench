@@ -53,12 +53,18 @@ class BadName(Exception):
     """Why this can't be a pipeline's name."""
 
 
-def _package(name: str) -> str:
+def package_of(name: str) -> str:
     return name.replace("-", "_")
 
 
-def _pyproject(name: str) -> bytes:
-    return _PYPROJECT.format(name=name, package=_package(name)).encode()
+def pyproject(name: str) -> bytes:
+    """The `pyproject.toml` the app writes for a pipeline of this name."""
+    return _PYPROJECT.format(name=name, package=package_of(name)).encode()
+
+
+def docstring(name: str) -> bytes:
+    """What the app writes in a new package's `__init__.py`."""
+    return f'"""The {name} pipeline."""\n'.encode()
 
 
 def check_name(name: str) -> None:
@@ -67,7 +73,7 @@ def check_name(name: str) -> None:
             f"Use up to {LONGEST} lower-case letters and digits, with single hyphens between "
             "words, starting with a letter."
         )
-    package = _package(name)
+    package = package_of(name)
     if name in RESERVED or keyword.iskeyword(package) or package in sys.stdlib_module_names:
         raise BadName(f"{name!r} is taken by Python or the system. Choose another.")
     # Installing under the name of something installed would replace it.
@@ -86,13 +92,13 @@ def create(root: Path, name: str) -> Path:
     project = root / name
     project.mkdir()  # fails if it exists, so nothing below can overwrite
     try:
-        package = project / "src" / _package(name)
+        package = project / "src" / package_of(name)
         package.mkdir(parents=True)
         for path, data in (
-            (package / "__init__.py", f'"""The {name} pipeline."""\n'.encode()),
+            (package / "__init__.py", docstring(name)),
             (package / "py.typed", b""),
             (package / "pipeline.py", STARTER.read_bytes().replace(b"\r\n", b"\n")),
-            (project / "pyproject.toml", _pyproject(name)),  # last: it is what lists a project
+            (project / "pyproject.toml", pyproject(name)),  # last: it is what lists a project
         ):
             path.write_bytes(data)
     except BaseException:
@@ -103,7 +109,7 @@ def create(root: Path, name: str) -> Path:
 
 def main_file(name: str) -> str:
     """The file to open first, as the workspace lists it."""
-    return f"{_package(name)}/pipeline.py"
+    return f"{package_of(name)}/pipeline.py"
 
 
 def installable(project: Path) -> bool:
@@ -115,7 +121,7 @@ def installable(project: Path) -> bool:
         found = (project / "pyproject.toml").read_bytes()
     except OSError:
         return False
-    return found.replace(b"\r\n", b"\n") == _pyproject(project.name)
+    return found.replace(b"\r\n", b"\n") == pyproject(project.name)
 
 
 def install_command(project: Path) -> list[str]:
@@ -133,9 +139,18 @@ def shown_command(project: Path) -> str:
 
 def install(project: Path) -> str:
     """Install the project into the app's environment. Returns why it failed, or ""."""
+    return _run(install_command(project))
+
+
+def uninstall(name: str) -> str:
+    """Take the distribution out of the app's environment. Returns why it failed, or ""."""
+    return _run([install_command(Path())[0], "pip", "uninstall", "--python", sys.executable, name])
+
+
+def _run(command: list[str]) -> str:
     try:
         done = subprocess.run(
-            install_command(project),
+            command,
             capture_output=True,
             encoding="utf-8",
             errors="replace",
