@@ -25,18 +25,29 @@ COPY examples/tictactoe examples/tictactoe
 RUN uv sync --locked --no-dev --no-editable --all-packages --extra app
 
 FROM python:3.12-slim AS app
-RUN useradd --create-home --uid 1000 vision
-COPY --from=app-build /opt/venv /opt/venv
+# git fetches greentechhub-ui and uv installs, both for the app's own updates and new pipelines.
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir uv==0.13.7
+RUN useradd --create-home --uid 1000 vision && mkdir /data /shared && chown vision /data /shared
+# Owned by the app's user, which installs pipelines into it.
+COPY --from=app-build --chown=vision /opt/venv /opt/venv
+COPY src/vision_workbench/app/launcher.py /opt/launcher.py
+# For the launcher to copy into the shared folder, where their code can be edited.
+COPY examples/flat-boxes /opt/examples/flat-boxes
+COPY examples/tictactoe /opt/examples/tictactoe
 ENV PATH=/opt/venv/bin:$PATH \
     PIP_PYTHON=/opt/venv/bin/python \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UV_PYTHON=/usr/local/bin/python \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy
 WORKDIR /work
 USER vision
 EXPOSE 8790
 # A container is only reached through 0.0.0.0. The app has no login, so publish the port on the
 # host's 127.0.0.1 only. Listening there, it lets nothing be saved. Arguments to `docker run` are
-# added after these.
-ENTRYPOINT ["python", "-m", "vision_workbench.app", "--host", "0.0.0.0", "--installed"]
+# added after these. compose.yaml turns saving on and, with the /data volume, updating.
+ENTRYPOINT ["python", "-I", "/opt/launcher.py", "--host", "0.0.0.0", "--installed"]
 
 FROM python:3.12-slim
 RUN useradd --create-home --uid 1000 vision

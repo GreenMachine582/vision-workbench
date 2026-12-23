@@ -1,0 +1,23 @@
+# The browser app, with saving and updating on: docs/app.md, "Run it in Docker".
+#   docker compose up -d --build
+name: vision-workbench
+services:
+  app:
+    build: { context: ., target: app }
+    image: vision-workbench-app
+    container_name: vision-workbench
+    restart: unless-stopped
+    # Keep the 127.0.0.1. The app has no login, and VW_WRITABLE lets whoever reaches it run code.
+    ports: ["127.0.0.1:8790:8790"]
+    environment:
+      VW_WRITABLE: "1"
+      VW_UPDATES: /data
+      VW_FOLDERS: /shared
+      HOME: /data/home
+      UV_CACHE_DIR: /data/uv-cache
+    volumes:
+      - data:/data
+      # The one folder of yours that the app sees. Put VW_SHARED in a .env file to share another.
+      - ${VW_SHARED:-${USERPROFILE:-${HOME}}/VisionWorkbench}:/shared
+volumes:
+  data:

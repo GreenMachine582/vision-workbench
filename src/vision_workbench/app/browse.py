@@ -6,7 +6,7 @@ import os
 import secrets
 import stat
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -16,21 +16,26 @@ from fastapi.responses import HTMLResponse
 LIMIT = 500
 
 
-def listing(path: str) -> dict[str, Any]:
+def listing(path: str, roots: Sequence[Path] = ()) -> dict[str, Any]:
     """The folders in `path`, or the drives when it is empty, as greentechhub-ui's folder browser
     takes them. A folder that can't be read says why and offers the drives.
+
+    With `roots`, those folders take the place of the drives, and nothing outside them is listed.
     """
+    top = [{"name": str(root), "path": str(root), "hidden": False} for root in roots] or _roots()
     text = path.strip().strip('"').strip()
     if not text:
-        return _found("", _roots())
+        return _found("", top)
     try:
         folder = Path(text).expanduser()
         if not folder.is_absolute() or not folder.is_dir():
-            return _found("", _roots(), error=f"No such folder: {text}")
+            return _found("", top, error=f"No such folder: {text}")
+        if roots and not any(folder.resolve().is_relative_to(root.resolve()) for root in roots):
+            return _found("", top, error=f"Only shared folders are listed, not {text}")
         inside = _inside(folder)
     except (OSError, RuntimeError, ValueError):
-        return _found("", _roots(), error=f"This folder can't be opened: {text}")
-    return _found(str(folder), inside)
+        return _found("", top, error=f"This folder can't be opened: {text}")
+    return _found(str(folder), inside, roots=roots)
 
 
 def _roots() -> list[dict[str, Any]]:
@@ -56,12 +61,18 @@ def _inside(folder: Path) -> list[dict[str, Any]]:
     return sorted(found, key=lambda each: str(each["name"]).lower())
 
 
-def _found(path: str, entries: list[dict[str, Any]], error: str = "") -> dict[str, Any]:
+def _found(
+    path: str, entries: list[dict[str, Any]], error: str = "", roots: Sequence[Path] = ()
+) -> dict[str, Any]:
     here = Path(path) if path else None
     crumbs = [*reversed(here.parents), here] if here else []
+    parent = str(here.parent) if here and here.parent != here else ""
+    if here and roots:  # nothing above a root
+        crumbs = [each for each in crumbs if any(each.is_relative_to(root) for root in roots)]
+        parent = "" if here in roots else parent
     return {
         "path": path,
-        "parent": str(here.parent) if here and here.parent != here else "",
+        "parent": parent,
         "at_roots": not path,
         "breadcrumbs": [{"label": each.name or str(each), "path": str(each)} for each in crumbs],
         "entries": entries,
@@ -70,7 +81,9 @@ def _found(path: str, entries: list[dict[str, Any]], error: str = "") -> dict[st
     }
 
 
-def add_browse_pages(app: FastAPI, page: Callable[..., HTMLResponse], secret: str) -> None:
+def add_browse_pages(
+    app: FastAPI, page: Callable[..., HTMLResponse], secret: str, roots: Sequence[Path] = ()
+) -> None:
     """It takes the key, as choosing a folder does, because it says what is on the disk."""
 
     @app.get("/folders")
@@ -83,7 +96,7 @@ def add_browse_pages(app: FastAPI, page: Callable[..., HTMLResponse], secret: st
     ) -> HTMLResponse:
         if not secrets.compare_digest(x_vw_key.encode(), secret.encode()):
             raise HTTPException(403, "Reload the page, then try again.")
-        found = listing(path)
+        found = listing(path, roots)
         shown = [each for each in found["entries"] if hidden or not each["hidden"]]
         found["hidden_count"] = sum(each["hidden"] for each in found["entries"])
         found["truncated"] = len(shown) > LIMIT

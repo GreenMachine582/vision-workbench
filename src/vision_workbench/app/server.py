@@ -5,7 +5,7 @@ It runs each installed pipeline over its folder of images (`live.py`).
 
 import secrets
 import threading
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
@@ -27,6 +27,7 @@ from vision_workbench.app.folders import Folders, example_projects, is_example, 
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
 from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.trail import trail
+from vision_workbench.app.updates import Updates, add_update_pages
 from vision_workbench.app.workspace import Refused, Workspace, worth_showing
 from vision_workbench.images import ImageError
 from vision_workbench.runtime import discover
@@ -44,6 +45,8 @@ def create_app(
     frames: Path | None = None,
     label: bool = False,
     chosen: Path | None = None,
+    roots: Sequence[Path] = (),
+    updates: Path | None = None,
 ) -> FastAPI:
     """`folder` is a folder of pipeline projects whose source may be edited, by whoever sends
     `secret`. With `chosen` and `secret`, projects may also be made or added anywhere, and are kept
@@ -57,11 +60,16 @@ def create_app(
     With `chosen` and `secret`, settings may be saved too, in a `configs` folder beside that file.
     With `label`, labels may be saved in a pipeline's folder, again by whoever sends `secret`.
     Without one of these, the app writes nothing.
+
+    `roots` keeps the list of folders to those folders. `updates` is where releases are installed,
+    in a container: the Settings page then offers to update.
     """
     kept = chosen.parent / "projects.json" if chosen else None
     workspace = None
     if secret and (folder or kept):
         workspace = Workspace(folder, kept, example_projects if kept else list)
+    if workspace and kept and roots and not kept.exists():
+        _start_shared(workspace, roots[0])
     folders = Folders(chosen if secret else None, frames)
     from vision_workbench.app.live import Live, add_pages  # needs Pillow
 
@@ -135,7 +143,7 @@ def create_app(
         _add_rename_page(app, page, workspace, live, folders, store_of, secret, busy)
     if folders.choosing:
         _add_folder_pages(app, page, live.pipeline, folders, secret)
-        add_browse_pages(app, page, secret)
+        add_browse_pages(app, page, secret, roots)
         add_folder_window(app, secret)
     if label and secret:
         from vision_workbench.app.label_pages import add_label_pages
@@ -143,8 +151,20 @@ def create_app(
         add_label_pages(app, page, live, store_of, secret)
     _add_code_pages(app, page, workspace, secret, live.close)
     if workspace and workspace.saved:
-        _add_settings_pages(app, page, workspace, secret, live.close)
+        _add_settings_pages(app, page, workspace, secret, live.close, updates is not None)
+        if updates:
+            add_update_pages(app, page, Updates(updates), secret)
     return app
+
+
+def _start_shared(workspace: Workspace, shared: Path) -> None:
+    """In a container, on its first start: the shared folder gets a folder for pipelines, set as
+    the pipelines folder, and one for images. Anything made elsewhere isn't seen outside.
+    """
+    with suppress(OSError):  # such as nothing shared, or shared read-only
+        for name in ("pipelines", "images"):
+            (shared / name).mkdir(exist_ok=True)
+        workspace.set_folder(shared / "pipelines")
 
 
 def _add_settings_pages(
@@ -153,6 +173,7 @@ def _add_settings_pages(
     workspace: Workspace,
     secret: str,
     saved: Callable[[], None],
+    updating: bool,
 ) -> None:
     """What is kept for the app as a whole. Saving takes the key: the pipelines folder says which
     files may be edited.
@@ -170,6 +191,7 @@ def _add_settings_pages(
             started=workspace.started,
             suggested=workspace.suggested(),
             kept_in=workspace.saved.parent,
+            updating=updating,
         )
 
     @app.post("/settings")
