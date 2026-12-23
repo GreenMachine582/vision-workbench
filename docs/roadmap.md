@@ -89,6 +89,8 @@ device, such as a home server, and waits until v1 is out and the owner says to s
 the app's own records, and a way to run pipeline code that other users can't be harmed by, since the worker isn't a
 sandbox.
 
+Sign-in will use authentik for single sign-on, which can also help manage each user's Google Drive access.
+
 **Requirement:** avoid hosting the user's data. Images and pipeline code stay on their device.
 
 **Open question:** how the server reaches them. One option is that a browser reads a folder the user picks without

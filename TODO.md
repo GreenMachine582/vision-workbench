@@ -12,13 +12,19 @@ publish its port on the host's 127.0.0.1 only.
 
 Done when a pipeline can be tuned in the browser: change its config or code, see the frame again, and compare the evaluation, with a crash or hang in the pipeline leaving the app running.
 
-- [ ] **(lead)** Define and update a pipeline's code in the app
-- [ ] **(lead)** Read and write pipeline code and images on Google Drive
+- [ ] **(lead)** Refine the app's UI from Matt's feedback (blocked: waits for Matt's feedback)
+- [ ] **(lead)** Make writing a pipeline simpler (blocked: waits for a brainstorm with Matt)
+- [ ] **(lead)** Connect the app to Google Drive
+- [ ] **(lead)** Fetch pipeline code and images from Google Drive
+- [ ] **(lead)** Save pipeline code and images to Google Drive
 
 ## Phase 5: Export
 
 Done when one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't.
 
+- [ ] **(lead)** Commit a pipeline's code from the app
+- [ ] **(lead)** Set export's pass marks in the app
+- [ ] **(lead)** Record expected results in the app
 - [ ] **(lead)** Fetch model files by URL and checksum
 
 ## Phase 6: First real consumer

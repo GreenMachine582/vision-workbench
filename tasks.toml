@@ -46,31 +46,67 @@ publish its port on the host's 127.0.0.1 only.
 done_when = "a pipeline can be tuned in the browser: change its config or code, see the frame again, and compare the evaluation, with a crash or hang in the pipeline leaving the app running."
 
 [[tasks]]
-id = "app-code-editor"
-title = "Define and update a pipeline's code in the app"
+id = "app-ui-refinement"
+title = "Refine the app's UI from Matt's feedback"
 type = "feat"
 phase = "p4-app"
 owner = "lead"
-size = "l"
+status = "blocked"
+blocked_reason = "waits for Matt's feedback"
 acceptance = [
-  "Saving needs a pipeline folder named at start and that start's secret, and is refused when listening beyond 127.0.0.1",
-  "Pipeline code that uses anything outside the allowlist is refused, on Save and again when the worker loads it",
-  "Only files inside that folder are written, after following links, never one changed on disk since it was opened",
-  "Pipelines installed from outside the folder are read-only",
-  "A saved change runs in the pipeline's own worker process, and the docs say this is not a sandbox",
-  "A new pipeline is created as an ordinary project in the folder, and passes `vision validate`",
-  "A Content-Security-Policy stops text from a pipeline running as script",
+  "Each point of Matt's further UI feedback is done, or split into a task of its own",
 ]
 
 [[tasks]]
-id = "google-drive"
-title = "Read and write pipeline code and images on Google Drive"
+id = "pipeline-authoring"
+title = "Make writing a pipeline simpler"
 type = "feat"
 phase = "p4-app"
 owner = "lead"
+status = "blocked"
+blocked_reason = "waits for a brainstorm with Matt"
 acceptance = [
-  "The app connects to Google Drive, and reads and writes pipeline code and images in subfolders of a chosen folder",
+  "What every pipeline shares is provided by the library, so a new one is mostly its own detection code",
+  "The app shows where to start and which methods a pipeline can use, with how to use each",
+  "Help for an agent to write pipeline code is decided on, without drag-and-drop building",
+]
+
+[[tasks]]
+id = "google-drive-connect"
+title = "Connect the app to Google Drive"
+type = "feat"
+phase = "p4-app"
+owner = "lead"
+summary = "The plan is https://claude.ai/artifact/MoWC16Q35NJ9TYjNoSqT8F. Which Google account to sign in with is still open."
+acceptance = [
   "docs/decisions.md first records how to sign in, where the tokens are kept, and how this fits avoiding hosting user data",
+  "One VisionWorkbench folder is chosen, to hold each pipeline's code and images, and nothing outside it is touched",
+  "The sign-in is kept with the app's settings, and never shown, logged or put in the shared folder",
+  "The app reconnects after a restart, and a wrong or reused sign-in state is refused",
+]
+
+[[tasks]]
+id = "google-drive-fetch"
+title = "Fetch pipeline code and images from Google Drive"
+type = "feat"
+phase = "p4-app"
+owner = "lead"
+depends_on = ["google-drive-connect"]
+acceptance = [
+  "Images and labels are fetched into a working copy",
+  "Code from Drive can't be loaded or installed until it is approved in the app",
+]
+
+[[tasks]]
+id = "google-drive-save"
+title = "Save pipeline code and images to Google Drive"
+type = "feat"
+phase = "p4-app"
+owner = "lead"
+depends_on = ["google-drive-fetch"]
+acceptance = [
+  "Saved code, labels and new pipelines are sent, and git history never is",
+  "A file changed in both places loses neither copy",
 ]
 
 # ---------------------------------------------------------------------------
@@ -83,16 +119,33 @@ order = 5
 done_when = "one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't."
 
 [[tasks]]
-id = "vision-json"
-title = "Generate vision.json inside the wheel"
+id = "export-commit"
+title = "Commit a pipeline's code from the app"
 type = "feat"
 phase = "p5-export"
 owner = "lead"
-size = "m"
-status = "done"
 acceptance = [
-  "It holds the contract major, labels, schemas, source commit, model checksums and the evaluation report",
-  "It is always generated, never edited by hand, and can be read without importing the pipeline",
+  "A new pipeline gets its own git repository, and a button commits its code, so that export can record what it was built from",
+]
+
+[[tasks]]
+id = "export-pass-marks"
+title = "Set export's pass marks in the app"
+type = "feat"
+phase = "p5-export"
+owner = "lead"
+acceptance = [
+  "Minimum precision and recall can be set and saved for each pipeline, and export uses them",
+]
+
+[[tasks]]
+id = "export-expected"
+title = "Record expected results in the app"
+type = "feat"
+phase = "p5-export"
+owner = "lead"
+acceptance = [
+  "A button saves a snapshot of the output from reviewed labels, and export uses it to catch changed behaviour",
 ]
 
 [[tasks]]
@@ -102,7 +155,6 @@ type = "feat"
 phase = "p5-export"
 owner = "lead"
 size = "m"
-depends_on = ["vision-json"]
 acceptance = [
   "A pipeline declares each model file's URL and SHA-256, and the wheel doesn't contain the file",
   "A file is checked before it is used, and a wrong checksum is an error",
@@ -184,6 +236,7 @@ phase = "p7-selfhost"
 owner = "lead"
 status = "blocked"
 blocked_reason = "after v1, and waits for Matt's go-ahead"
+summary = "Sign-in will use authentik SSO, which can also help manage each user's Google Drive access."
 acceptance = [
   "Each request is tied to a signed-in user, and one user can't see or change another's projects or folders",
 ]

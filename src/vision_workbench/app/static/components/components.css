@@ -38,6 +38,11 @@
 .vw-observations .list-group-item { border-width: 0 0 1px; border-radius: 0; }
 .vw-observations [aria-pressed="true"] { background: var(--gth-brand-subtle-bg); }
 .vw-score { width: 2.5rem; text-align: right; }
+/* Copy, over the top right corner of a block of code. */
+.vw-copyable { position: relative; }
+.vw-copyable > pre { min-height: 2.5rem; padding-right: 5.5rem; }
+.vw-copyable:has(> pre[hidden]) { display: none; }
+.vw-copy { position: absolute; top: 0.25rem; right: 0.25rem; background: var(--bs-body-bg); }
 .vw-data { white-space: pre-wrap; word-break: break-word; }
 .vw-narrow { max-width: 32rem; }
 .vw-strip { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
