@@ -1,7 +1,6 @@
 """Build the app: its pages, its static files and its guard.
 
-Given a folder of frames it runs the installed pipelines over them (`live.py`). Without one it shows
-its components with made-up data.
+It runs each installed pipeline over its folder of images (`live.py`).
 """
 
 import secrets
@@ -10,6 +9,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import greentechhub_ui
 from fastapi import FastAPI, Form, Header, HTTPException, Request
@@ -20,14 +20,13 @@ from greentechhub_ui.navigation import NavItem, build_nav_items
 from greentechhub_ui.theme import brand_context
 
 from vision_workbench import allowlist
-from vision_workbench.app import forms, new_pipeline, sample, syntax
+from vision_workbench.app import new_pipeline, syntax
 from vision_workbench.app.browse import add_browse_pages
 from vision_workbench.app.folders import Folders, parse
 from vision_workbench.app.guard import ContentPolicy, LocalOnly
 from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.trail import trail
 from vision_workbench.app.workspace import Refused, Workspace, worth_showing
-from vision_workbench.colors import label_colors
 from vision_workbench.images import ImageError
 from vision_workbench.runtime import discover
 
@@ -43,34 +42,32 @@ def create_app(
     frames: Path | None = None,
     label: bool = False,
     chosen: Path | None = None,
-    installed: bool = False,
 ) -> FastAPI:
     """`folder` is a folder of pipeline projects whose source may be edited, by whoever sends
-    `secret`. `frames` is a folder of images to run the installed pipelines on. With `chosen` as
-    well as `secret`, whoever sends it may give each pipeline its own folder instead: the choices
-    are kept in the file `chosen`, and `frames` is only offered as one. With `installed`, the
-    installed pipelines are run even with neither, each on the images it ships; without it, the
-    pipeline pages then show made-up data. With `chosen` and `secret`, settings may be saved too,
-    in a `configs` folder beside that file. With `label`, labels may be saved in a pipeline's
-    folder, again by whoever sends `secret`. Without one of these, the app writes nothing.
-    """
-    workspace = Workspace(folder) if folder and secret else None
-    nav = [*NAV]
-    if workspace:
-        nav.append({"label": "Code", "url": "/code", "icon": "code-slash"})
-    live = None
-    folders = Folders(chosen if secret else None, frames)
-    if frames is not None or folders.choosing or installed:
-        from vision_workbench.app.live import Live, add_pages  # needs Pillow
+    `secret`. With `chosen` and `secret`, projects may also be made or added anywhere, and are kept
+    in `projects.json` beside that file.
 
-        # Settings are kept beside the folder choices, and only by an app that may write.
-        live = Live(folders, SavedConfigs(chosen.parent / "configs") if chosen and secret else None)
+    `frames` is a folder of images to run the installed pipelines on. With `chosen` as well as
+    `secret`, whoever sends it may give each pipeline its own folder instead: the choices are kept
+    in the file `chosen`, and `frames` is only offered as one. Without either, each pipeline runs on
+    the images it ships.
+
+    With `chosen` and `secret`, settings may be saved too, in a `configs` folder beside that file.
+    With `label`, labels may be saved in a pipeline's folder, again by whoever sends `secret`.
+    Without one of these, the app writes nothing.
+    """
+    kept = chosen.parent / "projects.json" if chosen else None
+    workspace = Workspace(folder, kept) if secret and (folder or kept) else None
+    folders = Folders(chosen if secret else None, frames)
+    from vision_workbench.app.live import Live, add_pages  # needs Pillow
+
+    # Settings are kept beside the folder choices, and only by an app that may write.
+    live = Live(folders, SavedConfigs(chosen.parent / "configs") if chosen and secret else None)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
-        if live is not None:
-            live.close()  # or the workers would outlive the app
+        live.close()  # or the workers would outlive the app
 
     app = FastAPI(
         title="Vision Workbench",
@@ -87,13 +84,12 @@ def create_app(
 
     templates = Jinja2Templates(directory=HERE / "templates")
     greentechhub_ui.install(
-        templates.env, service_name="Vision Workbench", nav_items=build_nav_items(nav)
+        templates.env, service_name="Vision Workbench", nav_items=build_nav_items(NAV)
     )
     # This repo stands on its own, so the navbar names it alone.
     templates.env.globals["brand"] = brand_context() | {"name": "Vision Workbench"}
 
-    templates.env.globals["sample"] = live is None
-    templates.env.globals["labelling"] = bool(live and label and secret)
+    templates.env.globals["labelling"] = bool(label and secret)
 
     def page(request: Request, name: str, status: int = 200, **context: Any) -> HTMLResponse:
         context["current_path"] = request.url.path
@@ -114,155 +110,29 @@ def create_app(
     def home() -> RedirectResponse:
         return RedirectResponse("/pipelines")
 
-    ran = live.close if live else lambda: None  # so that frames are run again, with new code
-    _add_new_pipeline_pages(app, page, workspace, secret, ran, folders)  # before /pipelines/{name}
-    if live is None:
-        _add_sample_pages(app, page)
-    else:
-        add_pages(app, page, live, workspace, secret)
-        from vision_workbench.app.evaluation import add_evaluation_pages
-        from vision_workbench.app.labels import LabelStore
+    # Before /pipelines/{name}. `live.close` so that frames are run again, with new code.
+    _add_new_pipeline_pages(app, page, workspace, secret, live.close, folders)
+    add_pages(app, page, live, workspace, secret)
+    from vision_workbench.app.evaluation import add_evaluation_pages
+    from vision_workbench.app.labels import LabelStore
 
-        stores: dict[Path, LabelStore] = {}
+    stores: dict[Path, LabelStore] = {}
 
-        def store_of(folder: Path) -> LabelStore:
-            """One for each folder of frames, so that two saves in it take turns."""
-            root = folder.resolve(strict=True)
-            return stores.setdefault(root, LabelStore(root))
+    def store_of(folder: Path) -> LabelStore:
+        """One for each folder of frames, so that two saves in it take turns."""
+        root = folder.resolve(strict=True)
+        return stores.setdefault(root, LabelStore(root))
 
-        add_evaluation_pages(app, page, live, store_of, secret)
-        if folders.choosing:
-            _add_folder_pages(app, page, live.pipeline, folders, secret)
-            add_browse_pages(app, page, secret)
-        if label and secret:
-            from vision_workbench.app.label_pages import add_label_pages
+    add_evaluation_pages(app, page, live, store_of, secret)
+    if folders.choosing:
+        _add_folder_pages(app, page, live.pipeline, folders, secret)
+        add_browse_pages(app, page, secret)
+    if label and secret:
+        from vision_workbench.app.label_pages import add_label_pages
 
-            add_label_pages(app, page, live, store_of, secret)
-    _add_code_pages(app, page, workspace, secret, ran)
+        add_label_pages(app, page, live, store_of, secret)
+    _add_code_pages(app, page, workspace, secret, live.close)
     return app
-
-
-def _add_sample_pages(app: FastAPI, page: Callable[..., HTMLResponse]) -> None:
-    def find(name: str) -> sample.SamplePipeline:
-        if name not in sample.PIPELINES:
-            raise HTTPException(404, f"no pipeline named {name!r}")
-        return sample.PIPELINES[name]
-
-    def tab(request: Request, name: str, which: str, **context: Any) -> HTMLResponse:
-        return page(request, f"pages/{which}.html", pipeline=find(name), tab=which, **context)
-
-    @app.get("/pipelines")
-    def pipelines(request: Request) -> HTMLResponse:
-        return page(request, "pages/pipelines.html", pipelines=sample.PIPELINES.values())
-
-    @app.get("/pipelines/{name}")
-    def pipeline_home(name: str) -> RedirectResponse:
-        return RedirectResponse(f"/pipelines/{find(name).name}/frames")
-
-    @app.get("/pipelines/{name}/frames")
-    def frames(request: Request, name: str, frame: str = "game-001") -> HTMLResponse:
-        pipeline = find(name)
-        if frame not in pipeline.results:
-            frame = "game-001"
-        colors = {
-            label: "#{:02x}{:02x}{:02x}".format(*color)
-            for label, color in label_colors(pipeline.labels).items()
-        }
-        return tab(
-            request,
-            name,
-            "frames",
-            result=pipeline.results[frame],
-            colors=colors,
-            size=sample.SIZE,
-            board=sample.BOARD,
-            marks=sample.FRAMES[frame],
-        )
-
-    @app.get("/pipelines/{name}/config")
-    def config(request: Request, name: str) -> HTMLResponse:
-        fields = forms.fields(find(name).config)
-        return tab(request, name, "config", fields=fields, errors={}, saved=None)
-
-    @app.post("/pipelines/{name}/config")
-    async def apply_config(request: Request, name: str) -> HTMLResponse:
-        model = find(name).config
-        posted = {key: str(value) for key, value in (await request.form()).items()}
-        values, errors = forms.read(model, posted)
-        return page(
-            request,
-            "parts/config_form.html",
-            status=422 if errors else 200,
-            pipeline=find(name),
-            fields=forms.fields(model, values),
-            errors=errors,
-            saved=None if errors else values,
-        )
-
-    @app.get("/pipelines/{name}/stages")
-    def stages(request: Request, name: str, stage: str = "") -> HTMLResponse:
-        names = [each[0] for each in find(name).stages]
-        return tab(
-            request,
-            name,
-            "stages",
-            index=names.index(stage) if stage in names else 0,
-            size=sample.SIZE,
-            board=sample.BOARD,
-            marks=sample.FRAMES["game-001"],
-        )
-
-    @app.get("/pipelines/{name}/evaluation")
-    def evaluation(
-        request: Request, name: str, split: str = "test", outcome: str = ""
-    ) -> HTMLResponse:
-        pipeline = find(name)
-        report = pipeline.evaluation
-        if report is None:
-            return tab(request, name, "evaluation", report=None)
-        splits = sorted({each for each, _, _ in report.scores})
-        if split not in splits:
-            split = splits[0]
-        rows = [(label, counts) for each, label, counts in report.scores if each == split]
-        return tab(
-            request,
-            name,
-            "evaluation",
-            report=report,
-            split=split,
-            splits=splits,
-            outcome=outcome,
-            outcomes=sample.OUTCOMES,
-            rows=rows,
-            totals=[sum(column) for column in zip(*(counts for _, counts in rows), strict=True)],
-            mistakes=[row for row in report.mistakes if outcome in ("", row[4])],
-        )
-
-    @app.get("/pipelines/{name}/code")
-    def code(request: Request, name: str, file: str = "") -> HTMLResponse:
-        files = find(name).files
-        if file not in files:
-            file = next(iter(files))
-        return tab(request, name, "code", file=file, source=files[file])
-
-    @app.post("/check")
-    def check(
-        request: Request,
-        source: str = Form(""),
-        pipeline: str = Form(""),
-        file: str = Form("pipeline.py"),
-    ) -> HTMLResponse:
-        """Parse what is in the editor against the allowlist. Nothing is saved or run."""
-        problem = syntax.check(source)
-        found: list[allowlist.Violation] = []
-        if problem is None:
-            # The pipeline's other files say what this one may import from them.
-            files = dict(find(pipeline).files) if pipeline else {}
-            files[file] = source
-            found = allowlist.check(files, "tictactoe")
-        return page(
-            request, "parts/check_result.html", problem=problem, violations=found, file=file
-        )
 
 
 def _add_folder_pages(
@@ -310,6 +180,20 @@ def _installed(workspace: Workspace, project: str) -> bool:
     )
 
 
+def _location(workspace: Workspace, text: str) -> Path:
+    """Where to make a project: the folder a person gave, or else the suggested one."""
+    text = text.strip().strip('"').strip()
+    if not text or workspace.saved is None:  # with nowhere to keep it, only in the folder
+        return workspace.suggested()
+    try:
+        parent = Path(text).expanduser()
+        if not parent.is_absolute():
+            raise new_pipeline.BadName(f"Use the folder's full path, not {text!r}.")
+        return parent.resolve()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise new_pipeline.BadName(f"Can't use the folder {text!r}: {error}.") from error
+
+
 def _add_new_pipeline_pages(
     app: FastAPI,
     page: Callable[..., HTMLResponse],
@@ -351,7 +235,9 @@ def _add_new_pipeline_pages(
         return page(
             request,
             "pages/new.html",
-            folder=workspace and workspace.root,
+            creating=workspace is not None,
+            location=workspace and workspace.suggested(),
+            fixed=bool(workspace and workspace.saved is None),
             choosing=folders.choosing,
             suggested=folders.shared,
         )
@@ -361,10 +247,11 @@ def _add_new_pipeline_pages(
         request: Request,
         name: str = Form(""),
         frames: str = Form(""),
+        location: str = Form(""),
         x_vw_key: str = Header(""),
     ) -> HTMLResponse:
         if workspace is None:
-            raise HTTPException(404, "the app wasn't started with --pipelines")
+            raise HTTPException(404, "creating is off")
         if not keyed(x_vw_key):
             return result(request, 403, f"Not created. {no_key}")
         images = None
@@ -375,13 +262,17 @@ def _add_new_pipeline_pages(
                 return result(request, 422, f"Not created. Image folder: {error}.")
         with busy:
             try:
-                if workspace.project_of(name) is not None:
-                    raise new_pipeline.BadName(f"A project here already builds {name!r}.")
-                project = new_pipeline.create(workspace.root, name)
+                parent = _location(workspace, location)
+                if name in workspace.directories() or workspace.project_of(name) is not None:
+                    raise new_pipeline.BadName(f"You already have a project named {name!r}.")
+                new_pipeline.check_name(name)  # before any folder is made
+                parent.mkdir(exist_ok=True)  # its last part only, such as the suggested folder
+                project = new_pipeline.create(parent, name)
+                workspace.remember(project)
             except new_pipeline.BadName as error:
                 return result(request, 422, f"Not created. {error}")
             except FileExistsError:
-                return result(request, 409, f"Not created. {name!r} is already in the folder.")
+                return result(request, 409, f"Not created. {name!r} is already in that folder.")
             except OSError as error:
                 return result(request, 409, f"Not created: {error.strerror}.")
             if folders.choosing:
@@ -397,7 +288,7 @@ def _add_new_pipeline_pages(
             raise HTTPException(404, f"no project named {project!r}")
         if not keyed(x_vw_key):
             return result(request, 403, f"Not installed. {no_key}")
-        path = workspace.root / project
+        path = workspace.directories()[project]
         if not new_pipeline.installable(path):
             return result(
                 request,
@@ -417,7 +308,9 @@ def _add_code_pages(
     secret: str,
     saved: Callable[[], None],
 ) -> None:
-    """The source of the projects in the workspace. `saved` is called after each save."""
+    """The source of the projects in the workspace, and the list of them. `saved` is called after
+    each save. Adding and removing take the key, as saving does: they say which files may be saved.
+    """
 
     def project_files(project: str) -> dict[str, Path]:
         files = workspace.projects().get(project) if workspace else None
@@ -425,17 +318,73 @@ def _add_code_pages(
             raise HTTPException(404, f"no project named {project!r}")
         return files
 
+    def keyed(sent: str) -> bool:
+        return secrets.compare_digest(sent.encode(), secret.encode())
+
+    def listed(request: Request, status: int, message: str, to: str = "") -> HTMLResponse:
+        response = page(request, "parts/folder_result.html", status, message=message)
+        if to:
+            response.headers["HX-Redirect"] = to
+        return response
+
+    def take(request: Request, folder: str, sent: str, builds: str = "") -> HTMLResponse | str:
+        """Keep the code folder a person gave, as the one that builds `builds` if given. The name
+        it is listed under, or why not.
+        """
+        if workspace is None or workspace.saved is None:
+            raise HTTPException(404, "code folders can't be set")
+        if not keyed(sent):
+            return listed(request, 403, "Not changed. Reload the page, then try again.")
+        text = folder.strip().strip('"').strip()
+        try:
+            directory = Path(text).expanduser()
+            if not text or not directory.is_absolute() or not directory.is_dir():
+                return listed(request, 422, "Not changed. Give the code folder's full path.")
+            name = workspace.use(directory, builds) if builds else workspace.add(directory)
+        except Refused as refused:
+            return listed(request, 422, f"Not changed. {refused}")
+        except (OSError, RuntimeError, ValueError) as error:
+            return listed(request, 409, f"Not changed: {error}.")
+        saved()  # a pipeline's page may now show its code
+        return name
+
     @app.get("/code")
-    def projects(request: Request) -> HTMLResponse:
-        return page(
-            request,
-            "pages/projects.html",
-            folder=workspace and workspace.root,
-            projects={
-                name: worth_showing(files, files)
-                for name, files in (workspace.projects() if workspace else {}).items()
-            },
-        )
+    def projects() -> RedirectResponse:
+        return RedirectResponse("/pipelines")  # the one list of them
+
+    @app.post("/projects/add")
+    def add_project(
+        request: Request, folder: str = Form(""), x_vw_key: str = Header("")
+    ) -> HTMLResponse:
+        name = take(request, folder, x_vw_key)
+        if not isinstance(name, str):
+            return name
+        return listed(request, 200, f"Added {name}.", to=f"/code/{quote(name)}")
+
+    @app.post("/pipelines/{name}/code-folder")
+    def set_code_folder(
+        request: Request, name: str, folder: str = Form(""), x_vw_key: str = Header("")
+    ) -> HTMLResponse:
+        entries = discover().get(name)
+        if not entries or entries[0].dist is None:
+            raise HTTPException(404, f"no pipeline named {name!r}")
+        taken = take(request, folder, x_vw_key, entries[0].dist.name)
+        if not isinstance(taken, str):
+            return taken
+        return listed(request, 200, "Code folder set.", to=f"/pipelines/{quote(name)}/frames")
+
+    @app.post("/projects/{project}/forget")
+    def forget_project(request: Request, project: str, x_vw_key: str = Header("")) -> HTMLResponse:
+        if workspace is None:
+            raise HTTPException(404, "projects can't be removed")
+        if not keyed(x_vw_key):
+            return listed(request, 403, "Not removed. Reload the page, then try again.")
+        try:
+            if not workspace.forget(project):
+                raise HTTPException(404, f"no project named {project!r} to remove")
+        except OSError as error:
+            return listed(request, 409, f"Not removed: {error.strerror}.")
+        return listed(request, 200, f"Removed {project} from the list.", to="/pipelines")
 
     @app.get("/code/{project}")
     def project_code(request: Request, project: str, file: str = "") -> HTMLResponse:
@@ -455,15 +404,15 @@ def _add_code_pages(
             path=files[file],
             source=workspace.read(files[file]),
             installed=_installed(workspace, project),
-            installable=new_pipeline.installable(workspace.root / project),
-            command=new_pipeline.shown_command(workspace.root / project),
+            installable=new_pipeline.installable(workspace.directories()[project]),
+            command=new_pipeline.shown_command(workspace.directories()[project]),
         )
 
     @app.post("/code/{project}/check")
     def check_project(
         request: Request, project: str, source: str = Form(""), file: str = Form("")
     ) -> HTMLResponse:
-        """As `/check`, beside the files that are on disk. Nothing is saved or run."""
+        """Check what is in the editor beside the files on disk. Nothing is saved or run."""
         path = project_files(project).get(file)
         assert workspace
         if path is None:

@@ -56,7 +56,7 @@ def test_without_a_pipeline_folder_no_code_is_shown(frames: Path) -> None:
     with TestClient(create_app(frames=frames), base_url="http://127.0.0.1:8790") as client:
         page = client.get(f"{PIECES}/frames").text
 
-    assert "data-vw-source=" not in page and "--pipelines" in page
+    assert "data-vw-source=" not in page and "Editing is off" in page
 
 
 def test_settings_are_described_applied_and_reset(client: TestClient) -> None:

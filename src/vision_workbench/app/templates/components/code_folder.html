@@ -1,0 +1,18 @@
+{#- Saying which folder holds a pipeline's code, in a popup that a button with
+    data-bs-target="#vw-code" opens. -#}
+{% from "modal.html" import gth_modal %}
+{% from "folder_picker.html" import gth_folder_picker %}
+
+{% macro vw_code_folder(pipeline, folder) %}
+{% call gth_modal("vw-code", "Change code folder" if folder else "Set code folder", size="lg") %}
+<div data-vw-key>
+  <p>The <strong>code folder</strong> holds this pipeline's Python, the files the app edits. It is the one with its
+    <code>pyproject.toml</code>. Choosing it doesn't move or install anything.</p>
+  <form hx-post="/pipelines/{{ pipeline|urlencode }}/code-folder" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
+    {{ gth_folder_picker("folder", "Code folder", "/folders", title="Choose a code folder", id="vw-code-folder", value=folder|string if folder else "", field_class="mb-2") }}
+    <button type="submit" class="btn btn-primary">Use this folder</button>
+  </form>
+  <div data-vw-key-result role="status" class="mt-2"></div>
+</div>
+{% endcall %}
+{% endmacro %}

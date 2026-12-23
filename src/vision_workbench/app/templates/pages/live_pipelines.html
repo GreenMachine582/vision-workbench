@@ -1,22 +1,43 @@
 {% extends "base.html" %}
 {% set page_title = "Pipelines" %}
-{% set page_subtitle = "Each installed pipeline, run over the images in its folder." %}
+{% set page_subtitle = "A pipeline's code folder holds the Python you edit. Its image folder holds the pictures it runs on." %}
 {% from "table.html" import gth_table, gth_table_body %}
 
 {% block header_actions %}
-<a class="btn btn-primary" href="/pipelines/new" title="Start a pipeline from a working template"><i class="bi bi-plus-lg" aria-hidden="true"></i> New pipeline</a>
+<a class="btn btn-primary" href="/pipelines/new" title="Make a new pipeline, or add one you already have"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add pipeline</a>
 {% endblock %}
 
 {% block body %}
-<div class="table-responsive">
-{% call gth_table(["Pipeline", "Package", "Image folder"]) %}
-{% call(row) gth_table_body(pipelines, empty_message="No pipelines are installed.", colspan=3) %}
+<div class="table-responsive" data-vw-key>
+{% call gth_table(["Pipeline", "Code folder", "Image folder", "Open"]) %}
+{% call(row) gth_table_body(pipelines, empty_message="No pipelines yet. Choose Add pipeline.", colspan=4) %}
+{% set own = "/pipelines/" ~ (row.name|urlencode) %}
 <tr>
-  <th scope="row"><a href="/pipelines/{{ row[0]|urlencode }}">{{ row[0] }}</a>{% if examples[row[0]] %} <span class="badge text-bg-secondary" title="Comes with images, to show what a pipeline looks like">Example</span>{% endif %}</th>
-  <td>{% for dist in row[1] %}{{ dist.name }} {{ dist.version }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
-  <td>{% if folders[row[0]] %}<code>{{ folders[row[0]] }}</code>{% else %}<span class="text-body-secondary">Not chosen</span>{% endif %}</td>
+  <th scope="row">
+    <a href="{{ own ~ '/frames' if row.installed else '/code/' ~ (row.project|urlencode) }}">{{ row.name }}</a>
+    {% if row.example %} <span class="badge text-bg-secondary" title="Comes with images, to show what a pipeline looks like">Example</span>{% endif %}
+    {% if not row.installed %} <span class="badge text-bg-warning" title="Open its code to install it">Not installed</span>{% endif %}
+    <div class="small fw-normal text-body-secondary">{% for dist in row.dists %}{{ dist.name }} {{ dist.version }}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+  </th>
+  <td class="text-break">
+    {% if row.code %}<code>{{ row.code }}</code>{% else %}<span class="text-body-secondary">Not set</span>{% endif %}
+    {% if row.removable %}
+    <button type="button" class="btn btn-sm btn-link p-0 ms-2" title="Stop listing this code folder. Its files stay where they are."
+            hx-post="/projects/{{ row.project|urlencode }}/forget" hx-target="next [data-vw-key-result]" hx-disabled-elt="this">Remove</button>
+    {% endif %}
+  </td>
+  <td class="text-break">{% if row.images %}<code>{{ row.images }}</code>{% elif row.installed %}<span class="text-body-secondary">Not chosen</span>{% endif %}</td>
+  <td class="text-nowrap">
+    {% if row.installed %}
+    <a href="{{ own }}/frames">Frames</a>
+    {% if labelling %} · <a href="{{ own }}/label">Label</a>{% endif %}
+     · <a href="{{ own }}/evaluation">Evaluation</a>
+    {% endif %}
+    {% if row.project %}{% if row.installed %} · {% endif %}<a href="/code/{{ row.project|urlencode }}">Code</a>{% endif %}
+  </td>
 </tr>
 {% endcall %}
 {% endcall %}
+<div data-vw-key-result role="status" class="mt-2"></div>
 </div>
 {% endblock %}

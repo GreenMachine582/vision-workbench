@@ -8,8 +8,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from pydantic import BaseModel, ValidationError
-
 type Control = Literal["switch", "select", "number", "text", "json"]
 
 
@@ -27,15 +25,11 @@ class Field:
     default: Any = None
 
 
-def fields(model: type[BaseModel], values: Mapping[str, Any] | None = None) -> list[Field]:
-    """One field for each setting, showing `values` where given and the default elsewhere."""
-    return schema_fields(model.model_json_schema(), values)
-
-
 def schema_fields(
     schema: Mapping[str, Any], values: Mapping[str, Any] | None = None
 ) -> list[Field]:
-    """As `fields`, from the model's JSON schema, which is all a worker process hands over."""
+    """One field for each setting of a model's JSON schema, which is all a worker process hands
+    over, showing `values` where given and the default elsewhere."""
     definitions = schema.get("$defs", {})
     found = []
     for name, spec in schema.get("properties", {}).items():
@@ -60,35 +54,6 @@ def schema_fields(
             )
         )
     return found
-
-
-def read(model: type[BaseModel], form: Mapping[str, str]) -> tuple[dict[str, Any], dict[str, str]]:
-    """The posted values, and an error message for each one the model refuses.
-
-    With no errors the values are the model's own. An error about the settings together is under
-    the name "".
-    """
-    values: dict[str, Any] = {}
-    errors: dict[str, str] = {}
-    for field in fields(model):
-        if field.control == "switch":
-            values[field.name] = field.name in form  # an unticked box isn't posted
-            continue
-        text = form.get(field.name, "")
-        values[field.name] = text
-        if field.control == "json":
-            try:
-                values[field.name] = json.loads(text)
-            except json.JSONDecodeError as error:
-                errors[field.name] = f"Not JSON: {error.msg}"
-    if not errors:
-        try:
-            values = model.model_validate(values).model_dump(mode="json")
-        except ValidationError as error:
-            for problem in error.errors():
-                name = str(problem["loc"][0]) if problem["loc"] else ""
-                errors.setdefault(name, problem["msg"])
-    return values, errors
 
 
 def parse(

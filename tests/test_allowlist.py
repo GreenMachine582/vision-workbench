@@ -7,7 +7,6 @@ import pytest
 from pydantic import BaseModel
 
 from vision_workbench import allowlist
-from vision_workbench.app import sample_code
 
 REPO = Path(__file__).resolve().parent.parent
 PIPELINE_FILES = ("__init__.py", "board.py", "pieces.py", "pixels.py")
@@ -26,17 +25,6 @@ def refused(source: str | bytes, **others: str) -> list[str]:
 
 def test_the_tictactoe_pipelines_are_allowed() -> None:
     assert allowlist.check(tictactoe(), "tictactoe") == []
-
-
-@pytest.mark.parametrize(
-    "files",
-    [
-        sample_code.BOARD_FILES,
-        sample_code.PIECES_FILES,
-    ],
-)
-def test_the_source_the_app_shows_is_allowed(files: dict[str, str]) -> None:
-    assert allowlist.check(dict(files), "tictactoe") == []
 
 
 @pytest.mark.parametrize(

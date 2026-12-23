@@ -147,7 +147,7 @@ def test_a_folder_that_has_gone_is_reported(client: TestClient, boards: Path) ->
 
     page = client.get(f"{BOARD}/frames").text
 
-    assert "no such file or folder" in page and "Change folder" in page
+    assert "no such file or folder" in page and "Change image folder" in page
 
 
 def test_labels_stay_in_the_folder_of_their_images(
