@@ -1,15 +1,34 @@
 {% extends "page.html" %}
-{% block title %}· {{ page_title }}{% endblock %}
+{#- The page's name sits in the top bar beside the app's, so that no row below repeats it. -#}
+{% set brand = dict(brand, service_name=page_title|default("")) %}
+{% block title %}· Vision Workbench{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/components/components.css"><script src="/static/components/key.js"></script><script src="/static/components/copy.js"></script><script src="/static/components/folder_window.js"></script>{% endblock %}
+{#- One row: back, where this is, and what can be done with it. -#}
 {% block content %}
 {%- set crumbs = nav_breadcrumbs(current_path) if current_path is defined else [] %}
-{% if crumbs|length > 1 %}
-<a class="btn btn-sm btn-outline-secondary vw-back" href="{{ crumbs[-2].url }}" title="Back to {{ crumbs[-2].label }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
-{% endif %}
-{{ super() }}
-{% endblock %}
-{% block page %}
-{% block body %}{% endblock %}
+{%- set actions %}{% block header_actions %}{% endblock %}{% endset %}
+<h1 class="visually-hidden">{{ page_title }}</h1>
+<div class="vw-bar-row">
+  {% if crumbs|length > 1 %}
+  <a class="btn btn-sm btn-outline-secondary" href="{{ crumbs[-2].url }}" title="Back to {{ crumbs[-2].label }}" aria-label="Back to {{ crumbs[-2].label }}"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+  {% endif %}
+  {% if crumbs %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0">
+      {% for crumb in crumbs %}
+      <li class="breadcrumb-item{% if loop.last %} active{% endif %}"{% if loop.last %} aria-current="page"{% endif %}>
+        {%- if crumb.icon %}<i class="bi bi-{{ crumb.icon }} me-1" aria-hidden="true"></i>{% endif %}
+        {%- if loop.last %}{{ crumb.label }}{% else %}<a href="{{ crumb.url }}">{{ crumb.label }}</a>{% endif %}</li>
+      {% endfor %}
+    </ol>
+  </nav>
+  {% endif %}
+  {% block page_mark %}{% endblock %}
+  {% if page_subtitle %}<span class="small text-body-secondary text-break">{{ page_subtitle }}</span>{% endif %}
+  {% if page_help %}<i class="bi bi-info-circle text-body-secondary" role="img" tabindex="0" title="{{ page_help }}" aria-label="{{ page_help }}"></i>{% endif %}
+  {% if actions|trim %}<div class="vw-actions">{{ actions }}</div>{% endif %}
+</div>
+{% block page %}{% block body %}{% endblock %}{% endblock %}
 {% endblock %}
 {% block body_end %}
 {{- super() }}

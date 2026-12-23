@@ -343,12 +343,32 @@ def _add_new_pipeline_pages(
             raise HTTPException(404, "creating is off")
         if not keyed(x_vw_key):
             return result(request, 403, f"Not created. {no_key}")
+
+        def refused(status: int, field: str, why: str) -> HTMLResponse:
+            """The form again, with `why` beside `field`, or above it all if none is at fault."""
+            response = page(
+                request,
+                "parts/new_form.html",
+                status,
+                fixed=workspace.saved is None,
+                location=workspace.suggested(),
+                choosing=folders.choosing,
+                suggested=folders.shared,
+                values={"name": name, "frames": frames}
+                | ({"location": location} if location else {}),
+                errors={field: [why]} if field else {},
+                message=f"Not created. {why}" if not field else "Not created. Fix what is marked.",
+            )
+            response.headers["HX-Retarget"] = "#vw-new-form"
+            response.headers["HX-Reswap"] = "outerHTML"
+            return response
+
         images = None
         if folders.choosing and frames.strip():
             try:
                 images = parse(frames)  # before anything is written
             except ImageError as error:
-                return result(request, 422, f"Not created. Image folder: {error}.")
+                return refused(422, "frames", f"Image folder: {error}.")
         with busy:
             try:
                 parent = _location(workspace, location)
@@ -359,11 +379,11 @@ def _add_new_pipeline_pages(
                 project = new_pipeline.create(parent, name)
                 workspace.remember(project)
             except new_pipeline.BadName as error:
-                return result(request, 422, f"Not created. {error}")
+                return refused(422, "name", str(error))
             except FileExistsError:
-                return result(request, 409, f"Not created. {name!r} is already in that folder.")
+                return refused(409, "name", f"{name!r} is already in that folder.")
             except OSError as error:
-                return result(request, 409, f"Not created: {error.strerror}.")
+                return refused(409, "", f"{error.strerror}.")
             if folders.choosing:
                 # With none given, forget what an earlier pipeline of this name had.
                 with suppress(OSError):  # the page then asks for a folder, or shows the old one

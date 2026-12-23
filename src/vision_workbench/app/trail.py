@@ -8,12 +8,21 @@ SECTIONS = {
 }
 
 
+ICONS = {"Pipelines": "diagram-3", "Settings": "gear", "Add pipeline": "plus-lg"}
+
+
+def _crumb(label: str, url: str) -> dict[str, str]:
+    return {"label": label, "url": url, "icon": ICONS.get(label, "")}
+
+
 def trail(path: str, frame: str = "") -> list[dict[str, str]]:
     """The crumbs down to `path`, the last being the page itself. A pipeline's sections lead back
     to its frames, at `frame` if one was picked."""
     match path.strip("/").split("/"):
         case ["settings"]:
-            return [{"label": "Pipelines", "url": "/pipelines"}, {"label": "Settings", "url": ""}]
+            return [_crumb("Pipelines", "/pipelines"), _crumb("Settings", "")]
+        case ["pipelines"]:
+            return [_crumb("Pipelines", "")]
         case ["pipelines", "new"]:
             below = [("Add pipeline", "")]
         case ["pipelines", name, "frames"]:
@@ -30,4 +39,4 @@ def trail(path: str, frame: str = "") -> list[dict[str, str]]:
         case _:
             return []
     crumbs = [("Pipelines", "/pipelines"), *below]
-    return [{"label": label, "url": url} for label, url in crumbs]
+    return [_crumb(label, url) for label, url in crumbs]

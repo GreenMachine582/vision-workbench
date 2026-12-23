@@ -15,11 +15,19 @@ function addCopyButtons() {
     button.className = "btn btn-sm btn-outline-secondary vw-copy";
     button.setAttribute("data-vw-copy", "");
     button.setAttribute("aria-label", "Copy code");
-    button.textContent = "Copy";
+    button.title = "Copy code";
+    show(button, "clipboard", "Copy");
     block.replaceWith(box);
     box.append(block, button);
   }
   for (const button of document.querySelectorAll("[data-vw-copy][hidden]")) button.hidden = false;
+}
+
+function show(button, icon, text) {
+  const mark = document.createElement("i");
+  mark.className = `bi bi-${icon}`;
+  mark.setAttribute("aria-hidden", "true");
+  button.replaceChildren(mark, ` ${text}`);
 }
 
 // Read out by screen readers. Made when first needed, as a new page replaces the body.
@@ -44,13 +52,13 @@ document.addEventListener("click", async (event) => {
   } catch {
     said = "Not copied";
   }
-  button.textContent = said;
+  show(button, said === "Copied" ? "check2" : "x-lg", said);
   button.setAttribute("aria-label", said);
   announce("");
   announce(said);
   clearTimeout(button.vwTimer);
   button.vwTimer = setTimeout(() => {
-    button.textContent = "Copy";
+    show(button, "clipboard", "Copy");
     button.setAttribute("aria-label", "Copy code");
   }, 2000);
 });

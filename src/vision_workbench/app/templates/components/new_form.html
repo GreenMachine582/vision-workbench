@@ -1,0 +1,18 @@
+{#- Making a pipeline. A refused one comes back with what is wrong beside its field. -#}
+{% from "form.html" import gth_form_field %}
+{% from "folder_picker.html" import gth_folder_picker %}
+{% from "toast.html" import gth_alert %}
+
+{% macro vw_new_form(fixed, location, choosing, suggested, values={}, errors={}, message=none) %}
+<form id="vw-new-form" hx-post="/pipelines/new" hx-target="next [data-vw-key-result]" hx-disabled-elt="find button[type=submit]">
+  {% if message %}{{ gth_alert(message, kind="danger") }}{% endif %}
+  {{ gth_form_field("name", "Name (required)", value=values.get("name"), errors=errors.get("name"), help_text="Lower-case letters, digits and hyphens, such as my-pipeline.", input_attrs={"aria-required": "true", "autocapitalize": "none", "spellcheck": "false"}) }}
+  {% if not fixed %}
+  {{ gth_folder_picker("location", "Code folder", "/folders", value=values.get("location", location|string), errors=errors.get("location"), title="Choose where to keep the code", help_text="The pipeline gets its own folder inside this one.") }}
+  {% endif %}
+  {% if choosing %}
+  {{ gth_folder_picker("frames", "Image folder (optional)", "/folders", value=values.get("frames"), errors=errors.get("frames"), title="Choose an image folder", help_text="The pictures it runs on. You can set it later." ~ (" The app was started with " ~ suggested ~ "." if suggested else "")) }}
+  {% endif %}
+  <button type="submit" class="btn btn-primary" title="Write the project and install it"><i class="bi bi-plus-lg" aria-hidden="true"></i> Create pipeline</button>
+</form>
+{% endmacro %}
