@@ -1,10 +1,13 @@
 """Build a pipeline's wheel, and keep it only if it passes the pipeline's own checks.
 
 The wheel is built from the commit that is checked out, installed into a new environment, and
-checked there with `vision validate`, `vision test` and `vision evaluate`.
+checked there with `vision validate`, `vision test` and `vision evaluate`. A wheel that passes
+gets a `vision.json` in its metadata folder, which says what it is and how it scored.
 """
 
+import base64
 import configparser
+import hashlib
 import json
 import os
 import shutil
@@ -16,7 +19,7 @@ import zipfile
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
@@ -26,6 +29,23 @@ from vision_workbench.runtime import ENTRY_POINT_GROUP
 from vision_workbench.scoring import Match
 
 SETTINGS = "tool.vision-workbench.export"
+FACTS = "vision.json"
+
+# Run by the new environment's Python, as the pipeline can only be asked where it is installed.
+_DESCRIBE = """
+import json, sys
+from vision_workbench.runtime import load_pipeline
+
+pipeline = load_pipeline(sys.argv[1])
+facts = {
+    "contract": pipeline.contract,
+    "labels": list(pipeline.labels),
+    "data_schema": pipeline.data_model.model_json_schema(),
+    "config_schema": pipeline.config_model.model_json_schema(),
+}
+with open(sys.argv[2], "w", encoding="utf-8") as file:
+    json.dump(facts, file)
+"""
 
 type Share = Annotated[float, Field(ge=0, le=1)]
 
@@ -103,8 +123,34 @@ def export(project: Path, output: Path, workbench: str | None = None) -> Path:
         _must([uv, "pip", "install", "--quiet", "--python", python, *refresh, wheel, requirement])
 
         vision = scripts / ("vision.exe" if sys.platform == "win32" else "vision")
+        pipelines = {}
         for name, check in checks.items():
-            _check(vision, name, check, project, work)
+            report = _check(vision, name, check, project, work)
+            described = work / f"{name}.facts.json"
+            _must([python, "-c", _DESCRIBE, name, described], cwd=work)
+            facts = json.loads(described.read_bytes())
+            contract = facts.pop("contract")
+            pipelines[name] = {
+                **facts,
+                "minimums": {
+                    "split": check.split,
+                    "precision": check.min_precision,
+                    "recall": check.min_recall,
+                },
+                "evaluation": report,
+            }
+        wheel = _add_facts(
+            wheel,
+            work / "stamped",
+            {
+                "version": 1,
+                "contract": contract,
+                "commit": commit,
+                # No pipeline can declare a model file yet.
+                "models": [],
+                "pipelines": pipelines,
+            },
+        )
 
         output.mkdir(parents=True, exist_ok=True)
         partial = output / f"{wheel.name}.partial"
@@ -116,8 +162,8 @@ def export(project: Path, output: Path, workbench: str | None = None) -> Path:
         return output / wheel.name
 
 
-def _check(vision: Path, name: str, check: Checks, project: Path, work: Path) -> None:
-    """Run the three checks on one installed pipeline."""
+def _check(vision: Path, name: str, check: Checks, project: Path, work: Path) -> dict[str, object]:
+    """Run the three checks on one installed pipeline, and return its evaluation report."""
     dataset = project / check.dataset
     config: list[str | Path] = ["--config", project / check.config] if check.config else []
     report = work / f"{name}.report.json"
@@ -135,7 +181,8 @@ def _check(vision: Path, name: str, check: Checks, project: Path, work: Path) ->
             _say(done.stderr.rstrip(), error=True)
             raise CheckFailed(f"{name}: `vision {step}` failed")
 
-    scored = json.loads(report.read_bytes())["splits"].get(check.split)
+    evaluation: dict[str, Any] = json.loads(report.read_bytes())
+    scored = evaluation["splits"].get(check.split)
     if scored is None:
         raise CheckFailed(f"{name}: the split {check.split!r} has no reviewed frames")
     for what, value, needed in (
@@ -149,6 +196,39 @@ def _check(vision: Path, name: str, check: Checks, project: Path, work: Path) ->
                 f"{name}: {what} on {check.split!r} is {value:.4f}, under its minimum of {needed:g}"
             )
         _say(f"{name}: {what} {value:.4f}, at least {needed:g} needed")
+    return evaluation
+
+
+def _add_facts(wheel: Path, folder: Path, facts: dict[str, object]) -> Path:
+    """A copy of `wheel` in `folder` with `facts` as its vision.json, listed in its RECORD."""
+    content = (json.dumps(facts, indent=2, sort_keys=True) + "\n").encode()
+    digest = base64.urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b"=").decode()
+    folder.mkdir()
+    stamped = folder / wheel.name
+    with zipfile.ZipFile(wheel) as source, zipfile.ZipFile(stamped, "w") as target:
+        records = [
+            entry
+            for entry in source.infolist()
+            if entry.filename.endswith(".dist-info/RECORD") and entry.filename.count("/") == 1
+        ]
+        if len(records) != 1:
+            raise ExportError("the wheel has no single RECORD")
+        metadata = records[0].filename.partition("/")[0]
+        added = f"{metadata}/{FACTS}"
+        if added in source.namelist():
+            raise ExportError(f"the wheel already has a {added}; only `vision export` writes it")
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry is records[0]:
+                line = f"{added},sha256={digest},{len(content)}\n".encode()
+                data = data.rstrip(b"\r\n") + b"\n" + line
+            target.writestr(entry, data)
+        # Dated as the RECORD is, so that the same commit and results give the same file.
+        entry = zipfile.ZipInfo(added, date_time=records[0].date_time)
+        entry.external_attr = records[0].external_attr
+        entry.compress_type = records[0].compress_type
+        target.writestr(entry, content)
+    return stamped
 
 
 def _clean_commit(git: str, project: Path) -> tuple[Path, str]:
@@ -249,9 +329,9 @@ def _run(
     )
 
 
-def _must(command: Sequence[str | Path]) -> str:
+def _must(command: Sequence[str | Path], cwd: Path | None = None) -> str:
     """Run a step that isn't a check, and return its output."""
-    done = _run(command)
+    done = _run(command, cwd)
     if done.returncode:
         step = " ".join(
             Path(str(part)).name if i == 0 else str(part) for i, part in enumerate(command)

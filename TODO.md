@@ -18,7 +18,6 @@ Done when a pipeline can be tuned in the browser: change its config or code, see
 
 Done when one command turns a pipeline that passed its checks into a wheel that says what it is and how well it did, and refuses one that didn't.
 
-- [ ] **(lead)** Generate vision.json inside the wheel
 - [ ] **(lead)** Fetch model files by URL and checksum
 
 ## Phase 6: First real consumer

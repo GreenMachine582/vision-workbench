@@ -51,7 +51,7 @@ prints shows how often it did.
 4. **`vision validate`, `vision test` and `vision evaluate` run there**, for each pipeline. What
    is checked is the wheel, not the source: a file that the wheel leaves out is missed.
 5. **The wheel is written** if all of them pass and no minimum is missed. It is the file that was
-   checked.
+   checked, with [`vision.json`](#what-the-wheel-says-about-itself) added.
 
 The dataset, the expected results and the config are read from the project's folder, so large
 images can stay ignored by git. The index holds their hashes.
@@ -80,4 +80,26 @@ uv pip install "vision-workbench @ git+https://github.com/GreenMachine582/vision
 uv pip install dist/my_pipeline-0.1.0-py3-none-any.whl
 ```
 
-The wheel doesn't yet say how well it scored. That is [planned](../TODO.md).
+## What the wheel says about itself
+
+An exported wheel holds `vision.json` in its metadata folder, `<name>-<version>.dist-info/`. Read it
+without importing the pipeline, from the wheel as a zip file, or once it is installed:
+
+```python
+from importlib.metadata import distribution
+
+facts = distribution("my-pipeline").read_text("vision.json")
+```
+
+| Field | Holds |
+|---|---|
+| `version` | The version of this file's layout, now 1 |
+| `contract` | The contract major that the pipelines were checked with |
+| `commit` | The git commit that the wheel was built from |
+| `models` | The model files' checksums. Empty, because a pipeline can't declare a model file yet |
+| `pipelines` | By pipeline name: `labels`, `data_schema`, `config_schema`, `minimums` and `evaluation` |
+
+`evaluation` is the whole report of `vision evaluate`, so it names the dataset's images and their
+labels. Don't name images with anything the wheel's users shouldn't see.
+
+Only `vision export` writes this file. A wheel built by hand has none.
