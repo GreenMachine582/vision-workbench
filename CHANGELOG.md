@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* add a copy button to the app's code blocks ([1933c39](https://github.com/GreenMachine582/vision-workbench/commit/1933c3955ce81923641f10242e09a1523f2a479c))
+* show updates in their own card, with release notes and a new-release notice ([62ad520](https://github.com/GreenMachine582/vision-workbench/commit/62ad5209ff2d96e08ca38ad4082e537171271473))
+* write a pipeline as a few functions ([f12fbb0](https://github.com/GreenMachine582/vision-workbench/commit/f12fbb0fecb019b444644c8f44e54a5a64cf140f))
+
 ## [0.8.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
