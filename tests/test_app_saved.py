@@ -126,7 +126,7 @@ def test_a_name_with_a_path_in_it_is_not_a_file(tmp_path: Path) -> None:
 
 
 def test_the_containers_view_only_app_saves_nothing() -> None:
-    app = create_app(installed=True)  # as `--host 0.0.0.0 --installed` makes it
+    app = create_app()  # as `--host 0.0.0.0 --installed` makes it
     with TestClient(app, base_url="http://127.0.0.1:8790") as client:
         assert "vw-save" not in client.get(f"{PIECES}/frames").text
         data = DEFAULTS | {"vw-save": "1"}

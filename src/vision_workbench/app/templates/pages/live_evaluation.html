@@ -50,7 +50,7 @@
 {% endif %}
 
 {% if not split %}
-{{ gth_empty_state("No score yet: none of these frames has reviewed labels. Label a frame, check it over, and choose Mark reviewed." if labelling else "No score yet: none of these frames has reviewed labels. Start the app with --label to make them.") }}
+{{ gth_empty_state("No score yet: none of these frames has reviewed labels. Label a frame, check it over, and choose Mark reviewed." if labelling else "No score yet: none of these frames has reviewed labels. Run the app on this computer to make them.") }}
 {% else %}
 {% set total = report.total %}
 {% set named = total.correct + total.wrong + total.extra %}

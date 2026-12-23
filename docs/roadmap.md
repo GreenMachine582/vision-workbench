@@ -82,6 +82,21 @@ evidence showed that a session needs a `finish()` step for that, and it has one
 **Exit test:** the consumer gets the same results through Vision Workbench as from the detector it
 had before. The contract has then been used for real, and major 1 is frozen.
 
+## Phase 7: Self-hosting
+
+Version 1 is local first: the app, the images and the code are on one computer. This phase puts the app on another
+device, such as a home server, and waits until v1 is out and the owner says to start. It needs sign-in, a database for
+the app's own records, and a way to run pipeline code that other users can't be harmed by, since the worker isn't a
+sandbox.
+
+**Requirement:** avoid hosting the user's data. Images and pipeline code stay on their device.
+
+**Open question:** how the server reaches them. One option is that a browser reads a folder the user picks without
+uploading it to storage, though support for this differs between browsers.
+
+**Exit test:** someone signs in from their own device and runs their own pipelines on their own images, and the server
+keeps neither.
+
 ## Later
 
 A generic labelling tool, learned models, separate environments for pipelines and a node graph are

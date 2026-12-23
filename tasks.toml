@@ -563,6 +563,82 @@ acceptance = [
 ]
 
 # ---------------------------------------------------------------------------
+# Phase 7: Self-hosting
+# ---------------------------------------------------------------------------
+
+[phases.p7-selfhost]
+title = "Phase 7: Self-hosting"
+order = 7
+summary = """
+The app on another device, such as a home server. After v1, which is local first, and only once Matt says to start.
+Requirement: avoid hosting the user's data. Open question: how to reach it. One option is that a browser reads a folder
+the user picks without uploading it to storage, though support differs between browsers.
+"""
+done_when = "someone signs in to the app on another device and runs their own pipelines on their own images, without the server keeping either."
+
+[[tasks]]
+id = "selfhost-users"
+title = "Users and sign-in"
+type = "feat"
+phase = "p7-selfhost"
+owner = "lead"
+status = "blocked"
+blocked_reason = "after v1, and waits for Matt's go-ahead"
+acceptance = [
+  "Each request is tied to a signed-in user, and one user can't see or change another's projects or folders",
+]
+
+[[tasks]]
+id = "selfhost-database"
+title = "A database for the app's own records"
+type = "feat"
+phase = "p7-selfhost"
+owner = "lead"
+status = "blocked"
+blocked_reason = "after v1, and waits for Matt's go-ahead"
+acceptance = [
+  "Users, projects and settings are kept in it, not in files in one home folder",
+  "It holds none of the user's images or pipeline code",
+]
+
+[[tasks]]
+id = "selfhost-user-files"
+title = "Reach images and code that stay on the user's device"
+type = "feat"
+phase = "p7-selfhost"
+owner = "lead"
+status = "blocked"
+blocked_reason = "after v1, and waits for Matt's go-ahead"
+acceptance = [
+  "docs/decisions.md records how, before any of it is built",
+  "Running a pipeline leaves no stored copy of the user's images or code on the server",
+]
+
+[[tasks]]
+id = "selfhost-isolation"
+title = "Run pipeline code safely on a shared server"
+type = "feat"
+phase = "p7-selfhost"
+owner = "lead"
+status = "blocked"
+blocked_reason = "after v1, and waits for Matt's go-ahead"
+acceptance = [
+  "A user's pipeline can't read or change another's data or the server, which today's worker doesn't stop",
+]
+
+[[tasks]]
+id = "selfhost-deploy"
+title = "Deploy on a home server"
+type = "feat"
+phase = "p7-selfhost"
+owner = "lead"
+status = "blocked"
+blocked_reason = "after v1, and waits for Matt's go-ahead"
+acceptance = [
+  "The docs take an empty server to a working, signed-in app over HTTPS",
+]
+
+# ---------------------------------------------------------------------------
 # Later
 # ---------------------------------------------------------------------------
 
