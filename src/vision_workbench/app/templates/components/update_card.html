@@ -1,0 +1,79 @@
+{#- The Settings page's Updates card: the version in use, the newest release, what state that leaves
+    the app in, and what can be done about it. -#}
+{% from "badge.html" import gth_badge %}
+{% from "busy_button.html" import gth_busy_button %}
+{% from "card.html" import gth_card %}
+{% from "description_list.html" import gth_description_list %}
+
+{% macro _title(label, tone, icon) %}
+<div class="d-flex justify-content-between align-items-center gap-2">
+  <h2 class="h5 mb-0">Updates</h2>
+  <span role="status">{{ gth_badge(label, tone, icon) }}</span>
+</div>
+{% endmacro %}
+
+{#- What stands there until the first answer: it asks as soon as the page is open. -#}
+{% macro vw_update_checking() %}
+<div hx-get="/update" hx-trigger="load" hx-swap="outerHTML">
+  {% call gth_card(title=_title("Checking", "neutral", "arrow-repeat")) %}
+  <p class="mb-0"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Checking for a newer release…</p>
+  {% endcall %}
+</div>
+{% endmacro %}
+
+{#- The last few releases' notes, the newest open. -#}
+{% macro _releases(update) %}
+{% set footer %}<a href="{{ update.repository }}/releases" target="_blank" rel="noopener">All releases on GitHub <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a>{% endset %}
+{% call gth_card(title="Release notes", footer=footer, card_class="mt-3") %}
+  {% if update.unread %}<p class="mb-0 text-break" role="status">{{ update.unread }}</p>{% endif %}
+  {% for release in update.releases %}
+  <details{% if loop.first %} open{% endif %}{% if not loop.last %} class="mb-2"{% endif %}>
+    <summary><strong>{{ release.tag }}</strong> <span class="small text-secondary">{{ release.date }}</span>
+      {% if release.installed %}{{ gth_badge("Installed", "good") }}{% elif release.new %}{{ gth_badge("New", "info") }}{% endif %}</summary>
+    {% for heading, items in release.sections %}
+    <h3 class="h6 mt-2 mb-1">{{ heading }}</h3>
+    <ul class="mb-1">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% endfor %}
+    <a class="small" href="{{ release.url }}" target="_blank" rel="noopener">{{ release.tag }} on GitHub</a>
+  </details>
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+
+{#- While a release is installed or started it asks again every few seconds; a request made while
+    the app restarts fails, and the next one finds it. -#}
+{% macro vw_update(update) %}
+{%- if update.working %}{% set state = ("Working", "info", "hourglass-split") %}
+{%- elif update.unknown %}{% set state = ("Check failed", "warn", "exclamation-triangle") %}
+{%- elif update.newer %}{% set state = ("Update available", "info", "arrow-up-circle") %}
+{%- else %}{% set state = ("Up to date", "good", "check-circle") %}{% endif -%}
+{% set newest %}{% if update.newest %}<a href="{{ update.notes }}" target="_blank" rel="noopener">{{ update.newest }}<span class="visually-hidden"> release notes</span> <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a>{% endif %}{% endset %}
+{% set swap = {"hx-target": "#vw-update", "hx-swap": "outerHTML"} %}
+<div id="vw-update" data-vw-key{% if update.working %} hx-get="/update" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% call gth_card(title=_title(*state)) %}
+  {{ gth_description_list([("Installed", update.current), ("Latest release", newest)], empty="Unknown", dl_class="mb-3") }}
+  {% if update.unknown %}<div class="alert alert-warning text-break" role="status">{{ update.unknown }}</div>{% endif %}
+  {% if update.error %}<div class="alert alert-danger text-break" role="alert">{{ update.error }}</div>{% endif %}
+  {% if update.problems %}
+  <div class="alert alert-warning" role="status">These pipelines couldn't be installed in this version: {{ update.problems|join(", ") }}. The container's log says why.</div>
+  {% endif %}
+  {% if update.working %}
+  <p class="mb-0" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ update.working }}… The app restarts when it is ready.</p>
+  {% else %}
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% if update.newer %}
+    {{ gth_busy_button("Update to " ~ update.newest, "Starting…", hx_attrs=dict(swap, **{"hx-post": "/update"}), icon="download", btn_class="btn-primary") }}
+    {% endif %}
+    {% if update.previous %}
+    {{ gth_busy_button("Go back to " ~ update.previous, "Starting…", hx_attrs=dict(swap, **{"hx-post": "/update/back"}), icon="arrow-counterclockwise") }}
+    {% endif %}
+    <div class="ms-auto d-flex align-items-center gap-2">
+      {% if update.checked %}<span class="small text-secondary">Checked {{ update.checked }}</span>{% endif %}
+      {{ gth_busy_button("Check again", "Checking…", hx_attrs=dict(swap, **{"hx-post": "/update/check"}), btn_class="btn-link btn-sm px-0") }}
+    </div>
+  </div>
+  {% endif %}
+  {% endcall %}
+  {{ _releases(update) }}
+</div>
+{% endmacro %}

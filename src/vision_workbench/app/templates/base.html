@@ -11,3 +11,8 @@
 {% block page %}
 {% block body %}{% endblock %}
 {% endblock %}
+{% block body_end %}
+{{- super() }}
+{#- In a container: says once, on whichever page is opened, that a newer release is out. #}
+{% if update_notices %}<div hx-get="/update/notice" hx-trigger="load" hx-swap="none" data-gth-error-toast="off"></div>{% endif %}
+{% endblock %}
