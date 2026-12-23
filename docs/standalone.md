@@ -112,63 +112,27 @@ packages = ["src/brightness"]
 ```python
 """Label a whole image as dark or bright."""
 
-from pydantic import BaseModel, ConfigDict
+from vision_workbench.authoring import Found, Image, Refuse
 
-from vision_workbench.contracts import Frame, Observation, Refusal, Result
-
-
-class Data(BaseModel):
-    """What each observation's `data` holds."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    mean: float
+LABELS = ["dark", "bright"]
 
 
-class Config(BaseModel):
-    """What `open` accepts."""
+def run(image: Image, dark_below: float = 85, bright_above: float = 170):
+    height, width, _ = image.shape
+    if height < 8 or width < 8:
+        raise Refuse("too_small", f"{width}x{height} is under 8x8")
 
-    model_config = ConfigDict(extra="forbid")
-
-    dark_below: float = 85
-    bright_above: float = 170
-
-
-class Session:
-    def __init__(self, config: Config) -> None:
-        self.config = config
-
-    def process(self, frame: Frame) -> Result:
-        height, width, _ = frame.pixels.shape
-        if height < 8 or width < 8:
-            refusal = Refusal(code="too_small", detail=f"{width}x{height} is under 8x8")
-            return Result(frame_id=frame.frame_id, status="refused", refusal=refusal)
-
-        mean = float(frame.pixels.mean())
-        label = None  # in between: abstain rather than guess
-        if mean < self.config.dark_below:
-            label = "dark"
-        elif mean > self.config.bright_above:
-            label = "bright"
-        seen = Observation(key="image", kind="brightness", label=label, data={"mean": mean})
-        return Result(frame_id=frame.frame_id, status="ok", observations=(seen,))
-
-    def close(self) -> None:
-        pass
-
-
-class Pipeline:
-    contract = 0
-    labels = ("dark", "bright")
-    data_model = Data
-    config_model = Config
-
-    def open(self, config: Config | None = None) -> Session:
-        return Session(config or Config())
-
-
-pipeline = Pipeline()
+    mean = float(image.mean())
+    label = None  # in between: abstain rather than guess
+    if mean < dark_below:
+        label = "dark"
+    elif mean > bright_above:
+        label = "bright"
+    return [Found(label=label, key="image", kind="brightness", data={"mean": mean})]
 ```
+
+`run` is called for each image, and `LABELS` lists what it may answer. Its other parameters are settings.
+[Writing a pipeline](architecture.md#writing-a-pipeline) has the rest.
 
 `brightness/Dockerfile` (only needed for the container section)
 

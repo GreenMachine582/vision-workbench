@@ -101,5 +101,5 @@ keeps neither.
 
 ## Later
 
-A generic labelling tool, learned models, separate environments for pipelines and a node graph are
+A generic labelling tool, learned models and separate environments for pipelines are
 parked. Each waits until a real pipeline needs it.

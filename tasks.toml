@@ -58,17 +58,41 @@ acceptance = [
 ]
 
 [[tasks]]
-id = "pipeline-authoring"
-title = "Make writing a pipeline simpler"
+id = "pipeline-functions"
+title = "Write a pipeline as functions"
 type = "feat"
 phase = "p4-app"
 owner = "lead"
-status = "blocked"
-blocked_reason = "waits for a brainstorm with Matt"
+status = "done"
 acceptance = [
-  "What every pipeline shares is provided by the library, so a new one is mostly its own detection code",
-  "The app shows where to start and which methods a pipeline can use, with how to use each",
-  "Help for an agent to write pipeline code is decided on, without drag-and-drop building",
+  "A file with LABELS and run is a whole pipeline, and run can remember earlier images",
+  "Check code and Save say what is missing or wrong, on which line and what to write, with a button where it can be fixed",
+  "Pipelines written against the contract still run unchanged",
+]
+
+[[tasks]]
+id = "pipeline-guide"
+title = "Guide and method search beside the editor"
+type = "feat"
+phase = "p4-app"
+owner = "lead"
+depends_on = ["pipeline-functions"]
+acceptance = [
+  "A panel shows what run receives and returns, and how to use memory, show, settings and Refuse",
+  "The helpers and the allowed numpy and OpenCV functions can be searched, each with a usage note, an example and an Insert button",
+  "An error links to the part of the guide that explains it",
+]
+
+[[tasks]]
+id = "pipeline-agent-context"
+title = "Help a coding agent write a pipeline"
+type = "feat"
+phase = "p4-app"
+owner = "lead"
+depends_on = ["pipeline-guide"]
+acceptance = [
+  "A new project has an AGENTS.md with the rules, the helpers, an example and the commands to run, and a button copies the same text",
+  "`vision check` gives the same errors as the app",
 ]
 
 [[tasks]]
@@ -330,14 +354,4 @@ phase = "later"
 owner = "lead"
 acceptance = [
   "Two pipelines whose dependencies conflict can be used from one runtime",
-]
-
-[[tasks]]
-id = "node-graph"
-title = "Build pipelines from a node graph"
-type = "feat"
-phase = "later"
-owner = "lead"
-acceptance = [
-  "A graph built in the app exports to an ordinary pipeline wheel",
 ]

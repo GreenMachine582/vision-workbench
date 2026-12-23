@@ -15,6 +15,7 @@ import ast
 import builtins
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
+from difflib import get_close_matches
 from pathlib import PurePosixPath
 
 
@@ -81,13 +82,16 @@ class Rules:
             "typing": _names("ClassVar"),
             "collections.abc": _names("Collection"),
             "dataclasses": _names("dataclass"),
+            "vision_workbench.authoring": _names("""
+                Found Image Mask Memory Reading Refuse Show bounds box foreground grid setting
+            """),
             "vision_workbench.contracts": _names(
                 "CONTRACT_MAJOR Frame Observation Refusal Result ShowStage Space"
             ),
         }
     )
     members: frozenset[str] = _names("""
-        T any argmax astype flat max mean reshape shape size sum append setdefault values
+        T any argmax astype flat max mean reshape shape size sum append get setdefault values
         model_dump frame_id pixels
     """)
     """Attributes and methods of objects, besides those the project's own files define."""
@@ -163,11 +167,31 @@ _SYNTAX = tuple(
 )
 
 
+@dataclass(frozen=True)
+class Fix:
+    """A change to a file that puts a violation right: `text` in place of its lines `first` to
+    `last`, counted from 1. When `last` is before `first`, `text` goes in above line `first`.
+    """
+
+    title: str
+    first: int
+    last: int
+    text: str
+
+
 @dataclass(frozen=True, order=True)
 class Violation:
     file: str
     line: int
     message: str
+    hint: str = field(default="", compare=False)
+    """What to write instead, when there is something to say."""
+    fixes: tuple[Fix, ...] = field(default=(), compare=False)
+
+    def __str__(self) -> str:
+        return f"{self.file}, line {self.line}: {self.message}" + (
+            f". {self.hint}" if self.hint else ""
+        )
 
 
 def check(
@@ -270,8 +294,8 @@ class _File:
         self.imported: set[str] = set()
         self.external: set[str] = set()  # imported from outside the project
 
-    def refuse(self, node: ast.AST, message: str) -> None:
-        self.found.append(Violation(self.name, getattr(node, "lineno", 1), message))
+    def refuse(self, node: ast.AST, message: str, hint: str = "") -> None:
+        self.found.append(Violation(self.name, getattr(node, "lineno", 1), message, hint))
 
     def violations(self) -> list[Violation]:
         nodes = list(ast.walk(self.tree))
@@ -349,7 +373,12 @@ class _File:
     def plain_import(self, node: ast.Import) -> None:
         for alias in node.names:
             if alias.name not in self.rules.modules:
-                self.refuse(node, f"`import {alias.name}` isn't allowed")
+                libraries = " and ".join(sorted(self.rules.modules))
+                self.refuse(
+                    node,
+                    f"`import {alias.name}` isn't allowed",
+                    f"The libraries you can import are {libraries}.",
+                )
                 continue
             if alias.asname and alias.asname.startswith("__"):
                 self.refuse(node, f"{alias.asname!r} isn't allowed")
@@ -371,8 +400,11 @@ class _File:
             else:  # a name from one of the project's files, never a module itself
                 allowed = alias.name in project.names.get(own, ())
             if not allowed:
+                names = self.rules.from_imports.get(module, ()) if own is None else ()
                 self.refuse(
-                    node, f"importing {alias.name!r} from {'.' * node.level}{module} isn't allowed"
+                    node,
+                    f"importing {alias.name!r} from {'.' * node.level}{module} isn't allowed",
+                    f"From there you can import {', '.join(sorted(names))}." if names else "",
                 )
             if alias.asname and (own is not None or alias.asname.startswith("__")):
                 self.refuse(node, "this import can't be renamed")
@@ -392,7 +424,14 @@ class _File:
             inner.update(chain)
             path = ".".join(reversed(parts))
             if path not in self.libraries[base.id]:
-                self.refuse(node, f"`{base.id}.{path}` isn't allowed")
+                near = get_close_matches(path, self.libraries[base.id], 3)
+                self.refuse(
+                    node,
+                    f"`{base.id}.{path}` isn't allowed",
+                    f"Close to it: {', '.join(f'{base.id}.{each}' for each in near)}."
+                    if near
+                    else "",
+                )
             elif not isinstance(node.ctx, ast.Load):
                 self.refuse(node, f"`{base.id}.{path}` can't be changed")
             return
@@ -414,7 +453,13 @@ class _File:
             and not (in_hint and name in self.rules.annotation_builtins)
             and name not in ("None", "True", "False")
         ):
-            self.refuse(node, f"{name!r} isn't allowed")
+            self.refuse(node, f"{name!r} isn't allowed", _INSTEAD.get(name, ""))
+
+
+_INSTEAD = {
+    "print": 'To look at a step, call show("name", image), and see it in the Stages tab.',
+    "open": "A pipeline gets each image from the app, and can't read or write files.",
+}
 
 
 def _hints(nodes: list[ast.AST]) -> Iterator[ast.expr]:

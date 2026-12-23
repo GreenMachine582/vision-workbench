@@ -120,6 +120,21 @@ code that the pipeline never runs, such as the tic-tac-toe image generator.
 
 Rejected: allowing a library and banning only its file functions, because a new release would be allowed by default.
 
+## A pipeline can be written as functions
+
+Someone writing a first pipeline had to start from two classes and the contract before any detection. So a file may
+hold just `LABELS` and `run`, and `vision_workbench.authoring` makes the pipeline from them when it is loaded. The
+contract hasn't changed, and a consumer that uses `load_pipeline` can't tell the difference.
+
+- `run` may keep things between images in `memory`, which belongs to the session.
+- `LABELS` must be written out. Finding labels by reading the code instead would accept a misspelt one as new,
+  and two of the three examples pick theirs while running.
+- Stages are found by reading the calls of `show`. A wrong one only costs a picture, so they need no list.
+- It is found by the entry point's name being missing, so no file or setting says which way a pipeline is written.
+
+Rejected: a decorator, and a line at the end of the file that makes the pipeline. Both are things to copy without
+knowing why. Also building pipelines by drag and drop, and a base class, which still starts with a class.
+
 ## Stages are optional, and shown by the pipeline's code
 
 A pipeline may name the images it works from, in `stages`, and give its sessions a `process_stages(frame, show)`

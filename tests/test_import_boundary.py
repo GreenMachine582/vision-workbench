@@ -62,7 +62,15 @@ def disallowed_imports(source: str, allowed_exact: set[str], allowed_top: set[st
 
 
 CONTRACTS_ALLOWED: tuple[set[str], set[str]] = (set(), STDLIB | {"numpy", "pydantic"})
-RUNTIME_ALLOWED: tuple[set[str], set[str]] = ({"vision_workbench.contracts"}, STDLIB | {"pydantic"})
+RUNTIME_ALLOWED: tuple[set[str], set[str]] = (
+    {"vision_workbench.contracts", "vision_workbench.authoring"},
+    STDLIB | {"pydantic"},
+)
+STRUCTURE_ALLOWED: tuple[set[str], set[str]] = ({"vision_workbench.allowlist"}, STDLIB)
+AUTHORING_ALLOWED: tuple[set[str], set[str]] = (
+    {"vision_workbench.contracts", "vision_workbench.structure"},
+    STDLIB | {"numpy", "pydantic"},
+)
 DATASET_ALLOWED: tuple[set[str], set[str]] = (set(), STDLIB | {"pydantic"})
 ALLOWLIST_ALLOWED: tuple[set[str], set[str]] = (set(), STDLIB)
 SCORING_ALLOWED: tuple[set[str], set[str]] = (
@@ -83,7 +91,15 @@ EXPORT_ALLOWED: tuple[set[str], set[str]] = (
 WORKER_ALLOWED: tuple[set[str], set[str]] = (
     {
         f"vision_workbench.{name}"
-        for name in ("allowlist", "checked", "contracts", "runtime", "worker_child")
+        for name in (
+            "allowlist",
+            "authoring",
+            "checked",
+            "contracts",
+            "runtime",
+            "structure",
+            "worker_child",
+        )
     },
     STDLIB | {"numpy"},
 )
@@ -94,6 +110,8 @@ WORKER_ALLOWED: tuple[set[str], set[str]] = (
     [
         ("contracts.py", CONTRACTS_ALLOWED),
         ("runtime.py", RUNTIME_ALLOWED),
+        ("structure.py", STRUCTURE_ALLOWED),
+        ("authoring.py", AUTHORING_ALLOWED),
         ("dataset.py", DATASET_ALLOWED),
         ("expected.py", EXPECTED_ALLOWED),
         ("allowlist.py", ALLOWLIST_ALLOWED),
