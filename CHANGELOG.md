@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* let a session revise earlier results with finish() ([ff6a92e](https://github.com/GreenMachine582/vision-workbench/commit/ff6a92e5bacab4cd4dd00c5b891264ee7a7aba87))
+* make and add pipelines in the app without naming a folder ([1be9d9d](https://github.com/GreenMachine582/vision-workbench/commit/1be9d9d83cec972caed6f0c7f8d7549b3ab61e5a))
+* open the Windows folder window from Browse ([57febca](https://github.com/GreenMachine582/vision-workbench/commit/57febca6242184bb6229cc4c6d850710bb969787))
+
+
+### Bug Fixes
+
+* draw the icon on empty screens instead of showing its name ([4203ffb](https://github.com/GreenMachine582/vision-workbench/commit/4203ffb6942b40e2b85ef90bec8c62e2fd6da7b4))
+
 ## [0.5.0](https://github.com/GreenMachine582/vision-workbench/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
