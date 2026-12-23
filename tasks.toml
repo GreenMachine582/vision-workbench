@@ -481,6 +481,7 @@ phase = "p5-export"
 owner = "lead"
 size = "m"
 depends_on = ["vision-export"]
+status = "done"
 acceptance = [
   "It holds the contract major, labels, schemas, source commit, model checksums and the evaluation report",
   "It is always generated, never edited by hand, and can be read without importing the pipeline",
@@ -498,6 +499,7 @@ acceptance = [
   "A pipeline declares each model file's URL and SHA-256, and the wheel doesn't contain the file",
   "A file is checked before it is used, and a wrong checksum is an error",
   "Files are cached, so later runs work offline, and in a container the cache can be a mounted folder",
+  "vision.json lists each file's checksum",
 ]
 
 # ---------------------------------------------------------------------------

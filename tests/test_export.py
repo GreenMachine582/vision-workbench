@@ -1,8 +1,12 @@
 """`vision export`: what it refuses, and that it checks the built wheel, not the source."""
 
+import base64
+import hashlib
+import json
 import os
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -144,6 +148,32 @@ def test_a_pipeline_that_passes_is_written(
     assert [path.name for path in output.iterdir()] == ["dark-1.0.0-py3-none-any.whl"]
     assert "frames: 2, same: 2, different: 0" in printed.out
     assert "dark: recall 1.0000, at least 0.9 needed" in printed.out
+
+
+def test_the_wheel_says_what_it_is(project: Path, tmp_path: Path) -> None:
+    output = tmp_path / "out"
+
+    assert export(project, output) == 0
+
+    head = subprocess.run(
+        ["git", "-C", str(project), "rev-parse", "HEAD"], capture_output=True, check=True
+    )
+    with zipfile.ZipFile(output / "dark-1.0.0-py3-none-any.whl") as wheel:
+        content = wheel.read("dark-1.0.0.dist-info/vision.json")
+        record = wheel.read("dark-1.0.0.dist-info/RECORD").decode()
+    facts = json.loads(content)
+    assert facts["version"] == 1
+    assert facts["contract"] == 0
+    assert facts["commit"] == head.stdout.decode().strip()
+    assert facts["models"] == []
+    dark = facts["pipelines"]["dark"]
+    assert dark["labels"] == ["dark", "bright"]
+    assert dark["data_schema"]["title"] == "Nothing"
+    assert dark["config_schema"]["title"] == "Nothing"
+    assert dark["minimums"] == {"split": "test", "precision": 0.9, "recall": 0.9}
+    assert dark["evaluation"]["splits"]["test"]["total"]["precision"] == 1.0
+    digest = base64.urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b"=").decode()
+    assert f"dark-1.0.0.dist-info/vision.json,sha256={digest},{len(content)}" in record
 
 
 def test_the_wheel_is_checked_not_the_source(
