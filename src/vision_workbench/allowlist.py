@@ -83,7 +83,8 @@ class Rules:
             "collections.abc": _names("Collection"),
             "dataclasses": _names("dataclass"),
             "vision_workbench.authoring": _names("""
-                Found Image Mask Memory Reading Refuse Show bounds box foreground grid setting
+                Found Image Mask Memory Reading Refuse Show bounds box foreground grid
+                longest_run runs setting shapes
             """),
             "vision_workbench.contracts": _names(
                 "CONTRACT_MAJOR Frame Observation Refusal Result ShowStage Space"

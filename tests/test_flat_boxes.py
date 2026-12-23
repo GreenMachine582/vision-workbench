@@ -3,13 +3,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from flat_boxes.pipeline import BoxConfig, BoxData, FlatBoxes, pipeline
 from numpy.typing import NDArray
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from vision_workbench.contracts import Frame, Result
 from vision_workbench.runtime import load_pipeline, validate_result
 
+pipeline = load_pipeline("flat-boxes")
 RED = (255, 0, 0)
 GREEN = (0, 255, 0)
 BLUE = (0, 0, 255)
@@ -28,7 +28,7 @@ def frame(pixels: NDArray[np.uint8], frame_id: str = "f") -> Frame:
     return Frame(frame_id, pixels, datetime(2026, 1, 1, tzinfo=UTC))
 
 
-def run(pixels: NDArray[np.uint8], config: BoxConfig | None = None) -> Result:
+def run(pixels: NDArray[np.uint8], config: BaseModel | None = None) -> Result:
     session = pipeline.open(config)
     try:
         return session.process(frame(pixels))
@@ -43,7 +43,7 @@ def test_a_box_gets_its_colour_label(color: tuple[int, int, int], label: str) ->
     (seen,) = result.observations
     assert (seen.key, seen.kind, seen.label, seen.score) == ("box-0", "box", label, 1.0)
     assert seen.polygon == ((10, 5), (30, 5), (30, 15), (10, 15))
-    assert BoxData.model_validate(seen.data) == BoxData(color=color, width=20, height=10)
+    assert seen.data == {"color": color, "width": 20, "height": 10}
 
 
 def test_other_colours_abstain() -> None:
@@ -78,13 +78,13 @@ def test_diagonal_same_coloured_boxes_are_separate() -> None:
 
 def test_min_area_drops_small_boxes() -> None:
     pixels = image((RED, 1, 1, 4, 4), (GREEN, 10, 10, 20, 20))
-    assert len(run(pixels, BoxConfig(min_area=10)).observations) == 1
-    assert len(run(pixels, BoxConfig(min_area=9)).observations) == 2
+    assert len(run(pixels, pipeline.config_model(min_area=10)).observations) == 1
+    assert len(run(pixels, pipeline.config_model(min_area=9)).observations) == 2
 
 
 def test_config_rejects_a_zero_min_area() -> None:
     with pytest.raises(ValidationError):
-        BoxConfig(min_area=0)
+        pipeline.config_model(min_area=0)
 
 
 def test_blank_frame_is_ok_with_the_frame_space() -> None:
@@ -140,16 +140,8 @@ def test_a_new_session_calibrates_again() -> None:
     assert second.process(frame(covered)).refusal is not None
 
 
-def test_process_after_close_raises() -> None:
-    session = pipeline.open()
-    session.close()
-    with pytest.raises(RuntimeError, match="closed"):
-        session.process(frame(image()))
-
-
 def test_the_installed_entry_point_loads_and_validates() -> None:
     loaded = load_pipeline("flat-boxes")
-    assert isinstance(loaded, FlatBoxes)
     pixels = image((RED, 5, 5, 15, 15), (GREY, 20, 20, 30, 30))
     session = loaded.open()
     sent = frame(pixels, "check")

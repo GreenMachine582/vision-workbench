@@ -2,8 +2,17 @@
 
 import numpy as np
 
-from tictactoe.pixels import longest_run, runs
-from vision_workbench.authoring import Image, Mask, Reading, Refuse, Show, foreground, grid
+from vision_workbench.authoring import (
+    Image,
+    Mask,
+    Reading,
+    Refuse,
+    Show,
+    foreground,
+    grid,
+    longest_run,
+    runs,
+)
 
 LABELS = ["cell"]
 

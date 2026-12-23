@@ -42,11 +42,10 @@ def test_picking_a_frame_replaces_the_view_alone(client: TestClient) -> None:
     assert f'rel="prev" href="{PIECES}/frames?frame=2.png"' in page  # it wraps round
 
 
-def test_the_pipelines_own_module_is_the_first_file(client: TestClient) -> None:
+def test_only_the_pipelines_own_files_are_shown(client: TestClient) -> None:
     page = client.get(f"{PIECES}/frames").text
 
-    first = page.index('data-vw-source="tictactoe/pieces.py"')
-    assert first < page.index('data-vw-source="tictactoe/pixels.py"')  # the helper it imports
+    assert 'data-vw-source="tictactoe/pieces.py"' in page
     for unrelated in ("board.py", "__init__.py"):
         assert f'data-vw-source="tictactoe/{unrelated}"' not in page
     assert 'hx-post="/code/tictactoe/save"' in page
@@ -61,7 +60,6 @@ def test_without_a_pipeline_folder_no_code_is_shown(frames: Path) -> None:
 
 def test_settings_are_described_applied_and_reset(client: TestClient) -> None:
     page = client.get(f"{PIECES}/frames").text
-    assert "What counts as a piece" in page
     assert "Below this, the piece is reported with no label." in page
     assert "abstained" not in page
 

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from vision_workbench import allowlist
 
 REPO = Path(__file__).resolve().parent.parent
-PIPELINE_FILES = ("__init__.py", "board.py", "pieces.py", "pixels.py")
+PIPELINE_FILES = ("__init__.py", "board.py", "pieces.py")
 
 
 def tictactoe() -> dict[str, str | bytes]:
