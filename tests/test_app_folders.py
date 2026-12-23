@@ -227,23 +227,45 @@ def test_the_examples_run_on_their_own_images(client: TestClient, name: str) -> 
 
     page = client.get(f"/pipelines/{name}/frames").text
 
-    assert (
-        "Example pipeline: " in page
-        and "the example's own" in page
-        and "No image folder yet" not in page
-    )
+    assert 'aria-label="Example pipeline:' in page and "No image folder yet" not in page
+    assert f'title="{folder}">Vision Workbench</span>' in page
+    assert "Change image folder" not in page and "Set code folder" not in page
     assert "<polygon" in page and "No result for this frame" not in page
-    assert ">Example</span>" in client.get("/pipelines").text
 
 
-def test_a_chosen_folder_wins_over_the_examples(client: TestClient, boards: Path) -> None:
+def test_the_examples_folders_cannot_be_changed(
+    client: TestClient, boards: Path, chosen: Path
+) -> None:
+    # A choice made before examples were fixed is no longer used.
+    chosen.parent.mkdir(parents=True, exist_ok=True)
+    chosen.write_text(json.dumps({"tictactoe-board": str(boards)}), "utf-8")
+    page = client.get(f"{BOARD}/frames").text
+    assert "game-1.png" in page and "boards-1.png" not in page
+
+    for address in (f"{BOARD}/folder", f"{BOARD}/code-folder"):
+        reply = client.post(address, data={"folder": str(boards)}, headers={"X-VW-Key": KEY})
+        assert reply.status_code == 409
+
+
+def test_the_examples_list_their_own_code(client: TestClient) -> None:
+    listed = client.get("/pipelines").text
+    assert "/code/tictactoe" in listed and "/code/flat-boxes" in listed
+    assert 'aria-label="Code of flat-boxes"' in listed
+    assert "def " in client.get("/code/flat-boxes").text
+    assert 'hx-post="/projects/flat-boxes/forget"' not in listed
+
+
+def test_images_a_pipeline_ships_give_way_to_a_chosen_folder_examples(
+    client: TestClient, boards: Path, chosen: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(folders, "SHIPPED", ())  # as a person's own pipeline that ships some
     choose(client, BOARD, boards)
     page = client.get(f"{BOARD}/frames").text
 
     assert "boards-1.png" in page and "game-1.png" not in page
     assert "Use the example images" in page
     choose(client, BOARD, example_of("tictactoe-board"))
-    assert "game-1.png" in client.get(f"{BOARD}/frames").text
+    assert "tictactoe-board" not in json.loads(chosen.read_text("utf-8"))
 
 
 def test_browsing_lists_folders_and_never_files(client: TestClient, tmp_path: Path) -> None:

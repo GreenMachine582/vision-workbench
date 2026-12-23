@@ -22,7 +22,7 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from vision_workbench.app import forms
-from vision_workbench.app.folders import Folders, example_of
+from vision_workbench.app.folders import Folders, example_of, is_example
 from vision_workbench.app.saved import SavedConfigs
 from vision_workbench.app.workspace import Workspace, used_by, worth_showing
 from vision_workbench.colors import label_colors
@@ -296,7 +296,7 @@ def add_pages(
                     "dists": dists,
                     "project": project,
                     "images": live.folders.of(name),
-                    "example": example_of(name),
+                    "example": is_example(name),
                     "installed": True,
                 }
             )
@@ -311,9 +311,15 @@ def add_pages(
             row["code"] = directory
             # One that is only there for being in the --pipelines folder can't be taken off.
             row["removable"] = bool(
-                directory and workspace and workspace.saved and directory.parent != workspace.folder
+                directory
+                and workspace
+                and workspace.saved
+                and directory.parent != workspace.folder
+                and directory not in workspace.examples()
             )
-        return page(request, "pages/live_pipelines.html", pipelines=rows)
+        return page(
+            request, "pages/live_pipelines.html", pipelines=rows, choosing=live.folders.choosing
+        )
 
     @app.get("/pipelines/{name}")
     def pipeline_home(name: str) -> RedirectResponse:
@@ -335,7 +341,8 @@ def add_pages(
             "folder": folder,
             "choosing": live.folders.choosing,
             "suggested": live.folders.shared,
-            "example": example_of(name),
+            "example": is_example(name),
+            "own_images": example_of(name),
         }
         if run.info:
             context |= settings(name, run.info) | source(name, run.info)

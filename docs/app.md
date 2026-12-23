@@ -28,12 +28,12 @@ The options are extras:
 | `--frames FOLDER` | Offers this as an image folder: the form starts with it filled in |
 | `--pipelines FOLDER` | Also lists every pipeline project in this folder, and suggests it for new ones |
 | `--host` | Listens on another address, where [nothing can be saved](#run-it-in-a-container) |
-| `--label`, `--installed` | Accepted so that older commands still start. Neither is needed |
+| `--installed` | Accepted so that older commands still start. It isn't needed |
 
 There is no login, so it listens on 127.0.0.1 unless `--host` says otherwise. It also refuses requests that name
 another host, and requests that other sites make your browser send. Neither check stops someone who can reach another
 address you listen on, so only use `--host` behind something that limits who can. With another address than 127.0.0.1
-the app only shows: it can't be combined with `--pipelines` or `--label`, and no folder can be chosen.
+the app only shows: it can't be combined with `--pipelines`, and no folder can be chosen.
 
 ## Run it in a container
 
@@ -68,10 +68,18 @@ Each pipeline has two folders, and they hold different things:
 
 | Folder | What is in it | Where to set it |
 |---|---|---|
-| **Code folder** | The pipeline's Python and its `pyproject.toml`. You edit it in the app or your own editor, and keep it in git | **Add pipeline**, or **Set code folder** on the pipeline's page |
-| **Image folder** | The pictures the pipeline runs on, with any labels you save for them | **Add pipeline**, or **Change image folder** on the pipeline's page |
+| **Code folder** | The pipeline's Python and its `pyproject.toml`. You edit it in the app or your own editor, and keep it in git | **Add pipeline**, or **Set code folder** in the pipeline's **Config** tab |
+| **Image folder** | The pictures the pipeline runs on, with any labels you save for them | **Add pipeline**, or **Change image folder** in the pipeline's **Config** tab |
 
 **Pipelines** lists every pipeline with both folders, and links to its frames, labels, evaluation and code.
+
+**Settings** holds the **pipelines folder**: new pipelines are made in it, and every pipeline project in it is listed.
+It is kept across restarts. `--pipelines` does the same for one run, and overrides it.
+
+The examples that come with Vision Workbench are marked with a mortarboard. Their code and image folders are their own
+and can't be changed. Their code can still be edited, which changes the files of your clone.
+
+On a pipeline's page, both folders are in the **Config** tab, above its tuning settings.
 
 ## Your frames
 
@@ -211,7 +219,7 @@ Escape clears the selection.
 thing, and may give it several labels. Add helper files beside `pipeline.py` in your own editor. Keep the folder in git,
 which is where the history of your code lives.
 
-**Add one you already have** takes the folder that holds its `pyproject.toml`. **Set code folder** on a pipeline's page
+**Add one you already have** takes the folder that holds its `pyproject.toml`. **Set code folder** in a pipeline's **Config** tab
 does the same for a pipeline that is already installed.
 
 The app remembers the projects you made or added, wherever they are, in `.vision-workbench/projects.json` in your home

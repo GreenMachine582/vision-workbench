@@ -8,13 +8,17 @@
 {% from "empty_state.html" import gth_empty_state %}
 
 {#- The call body is the frame itself, as SVG in image pixels. `colors` maps each label to a colour. -#}
-{% macro vw_frame_view(result, colors, width, height) %}
-<div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+{#- `head` is what goes above the drawing's own controls, in the same section. -#}
+{% macro vw_frame_view(result, colors, width, height, head=none) %}
+<div class="card vw-toolbar mb-2">
+{% if head %}<div class="card-header">{{ head }}</div>{% endif %}
+<div class="card-body d-flex flex-wrap align-items-center gap-3">
   {{ gth_switch("overlay", "Overlay", checked=true, field_class="mb-0", input_attrs={"data-vw-overlay": ""}) }}
   <label class="d-flex align-items-center gap-2">Opacity
     <input type="range" class="form-range vw-range" min="0" max="100" value="100" data-vw-opacity>
   </label>
   {{ vw_zoom_controls() }}
+</div>
 </div>
 {% if result.refusal %}
 <div class="alert alert-danger" role="status">

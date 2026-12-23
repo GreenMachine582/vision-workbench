@@ -29,14 +29,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="FOLDER",
         help="also list every pipeline project in this folder, and offer it for new ones",
     )
-    parser.add_argument(
-        "--label",
-        action="store_true",
-        help="no longer needed: on 127.0.0.1 labels can always be saved",
-    )
     args = parser.parse_args(argv)
-    if args.label and args.host != "127.0.0.1":
-        parser.error("--label saves files, so it only works on 127.0.0.1")
     if args.pipelines and not args.pipelines.is_dir():
         parser.error(f"{args.pipelines} is not a folder. Make it first; an empty one is fine")
     if args.pipelines and args.host != "127.0.0.1":

@@ -1,27 +1,16 @@
 {% extends "base.html" %}
 {% set page_title = pipeline %}
-{#- Each folder is named once, here, cut from the front when long: its end tells folders apart. #}
-{% macro place(kind, icon, folder, missing) %}
-{%- set path = folder|string if folder else "" %}<span class="vw-path me-3" title="{{ path }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ kind }}: {% if folder %}<code>{{ "\u2026" ~ path[-40:] if path|length > 42 else path }}</code>{% else %}{{ missing }}{% endif %}</span>
-{%- endmacro %}
-{% set page_subtitle %}
-{%- if example %}Example pipeline: {% endif %}
-{%- if run.info %}<span class="me-3">{{ run.info.package }} {{ run.info.version }}</span>{% endif %}
-{%- if setting_code or code_folder %}{{ place("Code folder", "code-slash", code_folder, "not set") }}{% endif %}
-{{- place("Image folder", "images", folder, "not chosen") }}{% if folder and folder == example %}(the example's own){% endif %}
-{%- endset %}
+{% from "components/example_mark.html" import vw_example_mark %}
+{% set page_title %}{{ pipeline }}{% if example %} {{ vw_example_mark("Example pipeline: it comes with its own images, to show what a pipeline looks like") }}{% endif %}{% endset %}
+{% set page_subtitle = run.info.package ~ " " ~ run.info.version if run.info else none %}
 {% from "components/folder_picker.html" import vw_folder_picker %}
 {% from "components/code_folder.html" import vw_code_folder %}
 {% from "components/frame_list.html" import vw_frame_list, vw_swap %}
 {% from "components/frame_view.html" import vw_frame_view, vw_observation_list %}
 
+{% block title %}· {{ pipeline }}{% endblock %}
+
 {% block header_actions %}
-{% if choosing and folder %}
-<button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vw-folder" title="The pictures this pipeline runs on"><i class="bi bi-images" aria-hidden="true"></i> Change image folder</button>
-{% endif %}
-{% if setting_code %}
-<button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vw-code" title="The Python this pipeline is built from"><i class="bi bi-code-slash" aria-hidden="true"></i> {{ "Change code folder" if code_folder else "Set code folder" }}</button>
-{% endif %}
 <a class="btn btn-outline-secondary" href="/pipelines/{{ pipeline|urlencode }}/evaluation" title="How well it does on your reviewed labels"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Evaluation</a>
 <form method="post" action="/pipelines/{{ pipeline|urlencode }}/reload">
   <button class="btn btn-outline-secondary" title="Read the code and the folder again, and run every frame">
@@ -51,8 +40,8 @@
 {% endmacro %}
 
 {% block body %}
-{% if choosing %}{{ vw_folder_picker(pipeline, folder, suggested, example) }}{% endif %}
-{% if setting_code %}{{ vw_code_folder(pipeline, code_folder) }}{% endif %}
+{% if choosing and not example %}{{ vw_folder_picker(pipeline, folder, suggested, own_images) }}{% endif %}
+{% if setting_code and not example %}{{ vw_code_folder(pipeline, code_folder) }}{% endif %}
 {#- Picking a frame replaces #vw-view alone, so that unsaved code below stays. #}
 <div id="vw-view">
 {% if run.unfinished %}
@@ -60,6 +49,7 @@
 {% endif %}
 {% if not run.info %}
 {{ failure("This pipeline didn't run.", run.error, run.traceback) }}
+<div class="card card-body">{% include "components/pipeline_folders.html" %}</div>
 {% elif run.frames %}
 {% set base = "/pipelines/" ~ (pipeline|urlencode) ~ "/frames?frame=" %}
 <div class="vw-workspace vw-panels" data-vw-viewer data-vw-url="{{ base }}{{ current|urlencode }}">
@@ -68,7 +58,8 @@
     <div class="vw-side-body">{{ vw_frame_list(results, current, base, swap="vw-view") }}</div>
   </div>
   <section aria-label="Frame {{ current }}">
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    {% set nav %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
       <a class="btn btn-sm btn-outline-secondary" title="Previous frame" rel="prev" href="{{ base }}{{ previous|urlencode }}" {{ vw_swap(base ~ (previous|urlencode), "vw-view") }}>Previous</a>
       <a class="btn btn-sm btn-outline-secondary" title="Next frame" rel="next" href="{{ base }}{{ next|urlencode }}" {{ vw_swap(base ~ (next|urlencode), "vw-view") }}>Next</a>
       <strong>{{ current }}</strong><span class="text-body-secondary me-auto">{{ position }}{% if shown.revised %}, revised after the last frame{% endif %}</span>
@@ -77,9 +68,11 @@
       {% endif %}
       <button type="button" class="btn btn-sm btn-outline-secondary" data-vw-focus title="Hide both side panels">Focus frame</button>
     </div>
+    {% endset %}
     {% if shown.result %}
-      {% call vw_frame_view(shown.result, colors, shown.size[0], shown.size[1]) %}{{ picture(current, shown.size) }}{% endcall %}
+      {% call vw_frame_view(shown.result, colors, shown.size[0], shown.size[1], head=nav) %}{{ picture(current, shown.size) }}{% endcall %}
     {% else %}
+      <div class="card card-body vw-toolbar mb-2">{{ nav }}</div>
       {{ failure("No result for this frame.", shown.error, shown.traceback) }}
       {% if shown.size %}
       <div class="vw-stage" style="--vw-ratio: {{ shown.size[0] / shown.size[1] }}">
