@@ -98,5 +98,5 @@ def test_the_release_checks_it_when_the_source_is_gone(monkeypatch: pytest.Monke
 
 
 def test_every_page_can_copy_its_code(client: TestClient) -> None:
-    assert 'src="/static/components/copy.js"' in client.get("/").text
+    assert 'src="/static/components/copy.js?v=' in client.get("/").text
     assert "data-vw-copy" in client.get("/static/components/copy.js").text

@@ -12,6 +12,8 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+import vision_workbench
+
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
@@ -58,6 +60,33 @@ class ContentPolicy:
             await send(message)
 
         await self.app(scope, receive, with_policy)
+
+
+class Fresh:
+    """An update changes the styles and scripts under the same addresses, so the browser is told to
+    ask before using what it kept. Every reply says which version of the app sent it, and what an
+    update is doing while one is under way.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def with_version(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["X-VW-Version"] = vision_workbench.__version__
+                headers.setdefault("Cache-Control", "no-cache")
+                updating = getattr(scope["app"].state, "updating", None)
+                if updating and (doing := updating()):
+                    headers["X-VW-Updating"] = doing
+            await send(message)
+
+        await self.app(scope, receive, with_version)
 
 
 def refusal(request: Request) -> str | None:

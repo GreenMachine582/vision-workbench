@@ -305,6 +305,7 @@ def add_update_pages(
         return response
 
     app.state.update_notices = True
+    app.state.updating = lambda: updates.working
 
     @app.get("/update/notice")
     def notice() -> Response:

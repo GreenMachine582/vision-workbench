@@ -68,6 +68,9 @@ build tool it needs, hatchling, comes from PyPI unlocked. Python and the launche
 image, so an update that needs newer ones fails; `docker compose up -d --build` on a newer clone replaces the image,
 and the app then runs the image's version.
 
+Open pages say that an update is under way, rather than that the connection was lost. When the new version answers they
+reload themselves; one with unsaved work says so instead, and waits for you to reload it.
+
 ### What can reach it
 
 **The app has no login**, and here whoever reaches it can add code and run it, and can change the shared folder.
