@@ -17,7 +17,14 @@ from pydantic import BaseModel, ValidationError
 from vision_workbench.contracts import Frame, Pipeline, Result
 from vision_workbench.dataset import DatasetError, Entry, dataset_hash, load_dataset
 from vision_workbench.expected import Expected, Recorded, Tolerances, differences
-from vision_workbench.runtime import PipelineError, discover, load_pipeline, validate_result
+from vision_workbench.runtime import (
+    PipelineError,
+    can_finish,
+    discover,
+    finish_session,
+    load_pipeline,
+    validate_result,
+)
 from vision_workbench.scoring import (
     FrameReport,
     Labels,
@@ -52,7 +59,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "run",
         help="run a pipeline on an image or a folder of images",
         description="Run a pipeline on an image, or on a folder of images and its subfolders, and "
-        "write one JSON result for each image. One session handles them all, in name order.",
+        "write one JSON result for each image. One session handles them all, in name order. A "
+        "pipeline that revises earlier results rewrites their files at the end.",
         epilog="Exit codes: 0, every image was read or refused; 1, an image or the pipeline "
         "failed; 2, nothing was run.",
     )
@@ -204,10 +212,14 @@ def _validate(name: str) -> int:
         frame = Frame("blank", np.zeros((480, 640, 3), np.uint8), datetime.now(UTC))
         with closing(pipeline.open()) as session:
             result = validate_result(pipeline, frame, session.process(frame))
-        if result.refusal is not None:
-            print(f"blank frame: ok, refused ({result.refusal.code}: {result.refusal.detail})")
-        else:
-            print(f"blank frame: ok, {len(result.observations)} observations")
+            if result.refusal is not None:
+                print(f"blank frame: ok, refused ({result.refusal.code}: {result.refusal.detail})")
+            else:
+                print(f"blank frame: ok, {len(result.observations)} observations")
+            if can_finish(session):
+                step = "finish"
+                revised = finish_session(pipeline, session, [frame.frame_id])
+                print(f"finish: ok, {len(revised)} revised")
     except Exception as error:  # the pipeline's own code runs here, and any exception is a failure
         print(f"{step}: FAILED: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
@@ -239,7 +251,8 @@ def _run(name: str, source: Path, output: Path, config_file: Path | None, overla
     # The whole name goes in, extension and subfolder too, so no two images share a result file.
     targets = {image: output / f"{image}.json" for image in images}
     pictures = {image: output / f"{image}.overlay.png" for image in images}
-    read = refused = failed = 0
+    results: dict[str, Result] = {}
+    failed = revised = 0
     stopped = False
     step = "clearing old results"
     try:
@@ -260,11 +273,20 @@ def _run(name: str, source: Path, output: Path, config_file: Path | None, overla
                 _write(targets[image], (result.model_dump_json(indent=2) + "\n").encode())
                 if overlays:
                     _write(pictures[image], overlay_png(frame, result, pipeline.labels))
-                if result.refusal is not None:
-                    refused += 1
-                else:
-                    read += 1
+                results[image] = result
                 print(f"{image}: {_describe(result)}")
+            step = "finishing"
+            for result in finish_session(pipeline, session, results):
+                image = result.frame_id
+                if result == results[image]:
+                    continue
+                _write(targets[image], (result.model_dump_json(indent=2) + "\n").encode())
+                if overlays:
+                    frame = Frame(image, read_image(images[image]))
+                    _write(pictures[image], overlay_png(frame, result, pipeline.labels))
+                results[image] = result
+                revised += 1
+                print(f"{image}: revised: {_describe(result)}")
             step = "closing the session"
     except Exception as error:  # the pipeline's own code runs here, and any exception is a failure
         # The session may be broken, and it carries over from frame to frame, so don't go on.
@@ -272,7 +294,11 @@ def _run(name: str, source: Path, output: Path, config_file: Path | None, overla
         failed += step in images
         _fail(f"{step}: stopped: {type(error).__name__}: {error}")
 
+    refused = sum(result.refusal is not None for result in results.values())
+    read = len(results) - refused
     summary = f"images: {len(images)}, read: {read}, refused: {refused}, failed: {failed}"
+    if revised:
+        summary += f", revised: {revised}"
     not_run = len(images) - read - refused - failed
     print(f"{summary}, not run: {not_run}" if not_run else summary)
     return 1 if failed or stopped else 0
@@ -321,13 +347,12 @@ def _test(
     results: list[Recorded] = []
     changed = 0
     try:
-        for entry, frame, result in _replay(pipeline, config, folder, order, read_image):
+        for entry, size, result in _replay(pipeline, config, folder, order, read_image):
             # Through JSON, so it is compared as it would be stored.
             result = Result.model_validate_json(result.model_dump_json())
             results.append(Recorded(session=entry.session, result=result))
             if not record:
-                height, width = frame.pixels.shape[:2]
-                found = list(differences(recorded[entry.path], result, (width, height), tolerances))
+                found = list(differences(recorded[entry.path], result, size, tolerances))
                 changed += bool(found)
                 for difference in found:
                     print(f"{entry.path}: {difference}")
@@ -462,17 +487,35 @@ def _replay(
     folder: Path,
     entries: Iterable[Entry],
     read: Callable[[Path], NDArray[np.uint8]],
-) -> Iterator[tuple[Entry, Frame, Result]]:
-    """Run the frames in this order, with one pipeline session for each dataset session."""
+) -> Iterator[tuple[Entry, tuple[int, int], Result]]:
+    """Run the frames in this order, with one pipeline session for each dataset session.
+
+    Yields each frame's entry, width and height, and final result. A session that can finish has
+    its frames yielded together, after it has revised them.
+    """
     step = "opening the pipeline"
     try:
         for _, group in groupby(entries, key=lambda entry: entry.session):
             step = "opening the pipeline"
             with closing(pipeline.open(config)) as session:
+                held: list[tuple[Entry, tuple[int, int], Result]] = []
+                revising = can_finish(session)
                 for entry in group:
                     step = entry.path
                     frame = Frame(entry.path, read(folder / entry.path))
-                    yield entry, frame, validate_result(pipeline, frame, session.process(frame))
+                    result = validate_result(pipeline, frame, session.process(frame))
+                    size = (frame.pixels.shape[1], frame.pixels.shape[0])
+                    if revising:
+                        held.append((entry, size, result))
+                    else:
+                        yield entry, size, result
+                if revising:
+                    step = "finishing"
+                    frame_ids = {entry.path for entry, _, _ in held}
+                    revised = finish_session(pipeline, session, frame_ids)
+                    changed = {result.frame_id: result for result in revised}
+                    for entry, size, result in held:
+                        yield entry, size, changed.get(entry.path, result)
                 step = "closing the session"
     except Exception as error:  # the pipeline's own code runs here, and any exception is a failure
         raise _Stopped(f"{step}: stopped: {type(error).__name__}: {error}") from error

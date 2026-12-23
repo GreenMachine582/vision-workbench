@@ -532,6 +532,7 @@ acceptance = [
 [[tasks]]
 id = "decide-session-finish"
 title = "Decide whether a session needs finish()"
+status = "done"
 type = "docs"
 phase = "p6-consumer"
 owner = "lead"

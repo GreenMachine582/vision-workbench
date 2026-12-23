@@ -16,6 +16,9 @@
 
 {% block body %}
 <div id="vw-eval">
+{% if run.unfinished %}
+<div class="alert alert-warning" role="alert"><strong>This scores first results.</strong> The pipeline failed while revising them: {{ run.unfinished }}</div>
+{% endif %}
 {% if not run.info %}
 <div class="alert alert-danger" role="alert"><strong>This pipeline didn't run.</strong>
   <div style="white-space: pre-wrap">{{ run.error }}</div></div>

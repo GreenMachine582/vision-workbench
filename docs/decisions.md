@@ -136,6 +136,25 @@ Rejected:
 - Returning the images in the `Result`. It is the answer to a frame, and is saved and compared as JSON.
 - A second call for the images after `process`. A session keeps state, so the second run could differ.
 
+## A session may revise earlier results at the end
+
+A detector may retry a frame it couldn't read once later frames have told it more. `process` returns each result at
+once, so an early result could never change. A first real detector was compared on 60 saved frames: moved behind the
+contract it matched its old self on all but the frames its retry pass touches. It read 3 frames less, and refused 3
+more in different words. With a `finish()` added to its session, all 60 matched.
+
+So a session may add `finish()`, returning a new result for each frame it now reads differently. It is optional, found
+on the session, and adds to contract 0 without changing it. [Architecture](architecture.md#revising-earlier-results)
+has the rules.
+
+Rejected:
+
+- Holding results back in `process` until the pipeline is sure. A live caller needs an answer for each frame.
+- Returning revisions from `process` as later frames arrive. Every caller would have to handle a changing past on
+  every frame, and the detector only retries at the end.
+- Calling `finish` again and again during a live run. A session would need to stay correct after it, which is more to
+  ask of every pipeline than one call at the end.
+
 ## Notes
 
 - Contract major 0 may change in any release. A pipeline is loaded only when its `contract` equals
