@@ -59,6 +59,28 @@ def test_the_folders_projects_and_files_are_listed(client: TestClient) -> None:
     assert KEY not in page
 
 
+def test_a_pipeline_of_functions_is_told_how_to_fix_its_labels(tmp_path: Path) -> None:
+    code = tmp_path / "demo" / "src" / "demo"
+    code.mkdir(parents=True)
+    entry = '[project.entry-points."vision.pipelines"]\ndemo = "demo.mine:pipeline"\n'
+    (tmp_path / "demo" / "pyproject.toml").write_text('[project]\nname = "demo"\n' + entry)
+    (code / "mine.py").write_text("")
+    (code / "other.py").write_text("")
+    client = TestClient(create_app(tmp_path, KEY), base_url="http://127.0.0.1:8790")
+
+    def check(file: str, source: str) -> str:
+        return client.post("/code/demo/check", data={"file": f"demo/{file}", "source": source}).text
+
+    wrong = 'LABELS = ["cat"]\ndef run(image):\n    return found(label="dog")\n'
+    reply = check("mine.py", wrong)
+    assert "Line 3:" in reply and "Add it to LABELS" in reply
+    assert "data-vw-fix" in reply and 'data-first="1"' in reply
+    assert "data-vw-fix" not in check("mine.py", wrong.replace("dog", "cat"))
+    # Another file is told of what is wrong with the pipeline's, with no button to change it here.
+    beside = check("other.py", "x = 1\n")
+    assert "<code>mine.py</code>" in beside and "data-vw-fix" not in beside
+
+
 def test_a_save_writes_the_file(client: TestClient, folder: Path) -> None:
     status, text = save(client, "x = 2\r\n")  # a browser sends CRLF
     assert status == 200

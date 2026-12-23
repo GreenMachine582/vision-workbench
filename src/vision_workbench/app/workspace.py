@@ -19,7 +19,8 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
-from vision_workbench import allowlist
+from vision_workbench import allowlist, structure
+from vision_workbench.runtime import ENTRY_POINT_GROUP
 
 
 class Refused(Exception):
@@ -258,11 +259,17 @@ class Workspace:
         return path, current, text.encode()
 
     def violations(self, path: Path, data: bytes) -> list[allowlist.Violation]:
-        """What the allowlist says of `path`'s package if that file held `data`."""
+        """What stops `path`'s package from being run if that file held `data`: what the allowlist
+        says, and what a pipeline written as functions still needs.
+        """
         root = path.parents[2]  # the project's folder, above `src/package`
         package = {p.name: p.read_bytes() for p in path.parent.glob("*.py") if _inside(p, root)}
         package[path.name] = data
-        return allowlist.check(package, path.parent.name)
+        found = allowlist.check(package, path.parent.name)
+        for file, name in _entries(root, path.parent.name).items():
+            if file in package:
+                found += structure.check(package[file], file, name)
+        return sorted(found)
 
     def save(self, project: str, file: str, text: str, opened: str) -> str:
         """Write `text` to the file, and return its new digest. `opened` is the digest it had when
@@ -286,7 +293,7 @@ class Workspace:
                 if each.file == path.name or each not in before
             ]
             if found:
-                raise Refused("This uses what pipeline code may not.", found)
+                raise Refused("Put this right first:", found)
             _replace(path.resolve(), data)
             return digest(data)
 
@@ -306,6 +313,22 @@ def _files(project: Path, root: Path) -> dict[str, Path]:
 
 def _inside(path: Path, root: Path) -> bool:
     return path.resolve().is_relative_to(root)
+
+
+def _entries(project: Path, package: str) -> dict[str, str]:
+    """The files of `package` that the project's pipelines are in, and the name each must define."""
+    try:
+        settings = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))
+        listed = settings["project"]["entry-points"][ENTRY_POINT_GROUP].values()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    found = {}
+    for each in listed:
+        module, _, name = str(each).partition(":")
+        top, _, inside = module.strip().partition(".")
+        if top == package and "." not in inside and name:
+            found[f"{inside or '__init__'}.py"] = name.strip()
+    return found
 
 
 def _distribution(project: Path) -> str | None:

@@ -13,7 +13,8 @@ publish its port on the host's 127.0.0.1 only.
 Done when a pipeline can be tuned in the browser: change its config or code, see the frame again, and compare the evaluation, with a crash or hang in the pipeline leaving the app running.
 
 - [ ] **(lead)** Refine the app's UI from Matt's feedback (blocked: waits for Matt's feedback)
-- [ ] **(lead)** Make writing a pipeline simpler (blocked: waits for a brainstorm with Matt)
+- [ ] **(lead)** Guide and method search beside the editor
+- [ ] **(lead)** Help a coding agent write a pipeline
 - [ ] **(lead)** Connect the app to Google Drive
 - [ ] **(lead)** Fetch pipeline code and images from Google Drive
 - [ ] **(lead)** Save pipeline code and images to Google Drive
@@ -56,5 +57,4 @@ Ideas that wait for a real need.
 - **(lead)** Generic labelling tool
 - **(lead)** Learned models
 - **(lead)** Run pipelines in their own environments
-- **(lead)** Build pipelines from a node graph
 <!-- <<< repo-kit: tasks -->

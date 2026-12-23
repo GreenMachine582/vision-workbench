@@ -1,0 +1,15 @@
+{#- What is wrong with a file's code, each with what to write instead. A fix is a button that changes
+    the text in the editor and checks it again. Behaviour is in static/components/editor.js. -#}
+{% macro vw_violations(violations, file) %}
+<ul class="list-unstyled small mb-0">
+  {% for each in violations %}
+  <li class="mb-2">
+    <strong>{% if each.file != file %}<code>{{ each.file }}</code>, {% endif %}Line {{ each.line }}:</strong> {{ each.message }}
+    {% if each.hint %}<div class="text-body-secondary">{{ each.hint }}</div>{% endif %}
+    {% for fix in each.fixes if each.file == file %}
+    <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-vw-fix data-first="{{ fix.first }}" data-last="{{ fix.last }}" data-text="{{ fix.text }}">{{ fix.title }}</button>
+    {% endfor %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}

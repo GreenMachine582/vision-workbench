@@ -277,7 +277,8 @@ Escape clears the selection.
 
 **Make a new one** asks for a name and a code folder, suggested for you and remembered for next time. It makes
 `<folder>/<name>/`: a `pyproject.toml` and, under `src/`, a `pipeline.py` that already works. It puts a box labelled
-`target` round whatever differs from the colour of the top-left pixel, for you to replace. A pipeline looks for one
+`target` round whatever stands out from a plain background, for you to replace. It is a `LABELS` list and a `run`
+function, as [writing a pipeline](architecture.md#writing-a-pipeline) describes. A pipeline looks for one
 thing, and may give it several labels. Add helper files beside `pipeline.py` in your own editor. Keep the folder in git,
 which is where the history of your code lives.
 
@@ -298,7 +299,13 @@ refused, and nothing that exists is overwritten. Of a code folder that doesn't e
 
 ## Editing code
 
-**Check code** parses what is in the editor and compares it with the allowlist, without running it.
+**Check code** reads what is in the editor, without running it. It says whether the app may run the code, and for a
+pipeline written as functions, whether `LABELS` and `run` are there and fit together. Each thing to put right has its
+line, what is wrong and what to write instead. Some have a button that makes the change in the editor and checks again,
+such as **Add "cat" to LABELS**. Nothing is saved until you press **Save**, which makes the same checks.
+
+A label that the code only works out while it runs can't be checked this way. It is checked on each frame. A frame that
+fails says why, and which line of your code it was.
 
 **Code** shows a project's files: the `.py` files of its packages under `src/`. The files are listed only when there is more than one to choose from: an `__init__.py` with
 nothing but a docstring isn't counted. The code is coloured as PyCharm does it, in light and dark. **Save** writes straight to the file, so your own editor and git see it. It keeps the file's
@@ -326,7 +333,7 @@ code.
 Anything not listed in [`allowlist.py`](../src/vision_workbench/allowlist.py) is refused:
 
 - **Imports:** `numpy` and `cv2` (each function by name, none that reads or writes a file), a few names from
-  `pydantic`, `typing`, `numpy.typing`, `collections.abc`, `dataclasses` and `vision_workbench.contracts`, and names
+  `pydantic`, `typing`, `numpy.typing`, `collections.abc`, `dataclasses`, `vision_workbench.authoring` and `vision_workbench.contracts`, and names
   from the pipeline's own files.
 - **Built-ins and attributes:** the listed ones, such as `len` and `.shape`, plus names the pipeline defines. A
   pipeline may not reuse a name that arrays or pydantic models already have, such as `copy` or `data`.

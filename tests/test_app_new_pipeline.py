@@ -8,9 +8,10 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from vision_workbench import allowlist
+from vision_workbench import allowlist, structure
 from vision_workbench.app import new_pipeline, starter_pipeline
 from vision_workbench.app.server import create_app
+from vision_workbench.authoring import wrap
 from vision_workbench.contracts import Frame
 from vision_workbench.runtime import validate_result
 
@@ -87,6 +88,7 @@ def test_a_new_pipeline_is_written_installed_and_opened(
     source = folder / "my-pieces" / "src" / "my_pieces"
     files = {path.name: path.read_bytes() for path in source.glob("*.py")}
     assert allowlist.check(files, "my_pieces") == []
+    assert structure.check(files["pipeline.py"], "pipeline.py") == []
     assert "def find(" in client.get(opened).text
 
 
@@ -95,8 +97,8 @@ def test_the_starting_code_keeps_to_the_contract(colour: int) -> None:
     pixels = np.zeros((20, 30, 3), np.uint8)
     pixels[5:9, 10:16] = colour
     frame = Frame("f", pixels, datetime.now(UTC))
-    session = starter_pipeline.pipeline.open()
-    result = validate_result(starter_pipeline.pipeline, frame, session.process(frame))
+    pipeline = wrap(starter_pipeline)
+    result = validate_result(pipeline, frame, pipeline.open().process(frame))
     boxes = [seen.polygon for seen in result.observations]
     assert boxes == ([((10, 5), (16, 5), (16, 9), (10, 9))] if colour else [])
 

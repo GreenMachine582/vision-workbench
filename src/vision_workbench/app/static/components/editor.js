@@ -91,6 +91,23 @@ for (const form of document.querySelectorAll("[data-vw-editor]")) {
     leaving = event.key === "Escape";
   });
 
+  // A fix replaces whole lines, or goes in above one, then has the code checked again.
+  form.addEventListener("click", (event) => {
+    const fix = event.target.closest("[data-vw-fix]");
+    if (!fix || source.readOnly) return;
+    const lines = source.value.split("\n");
+    const startOf = (line) => lines.slice(0, line - 1).reduce((sum, each) => sum + each.length + 1, 0);
+    const first = Number(fix.dataset.first);
+    let text = fix.dataset.text;
+    const start = Math.min(startOf(first), source.value.length);
+    const end = Math.min(startOf(Number(fix.dataset.last) + 1), source.value.length);
+    if (start && source.value[start - 1] !== "\n") text = `\n${text}`; // the file's last line has no end
+    source.setRangeText(text, start, Math.max(start, end), "end");
+    source.dispatchEvent(new Event("input"));
+    source.focus();
+    form.requestSubmit();
+  });
+
   form.addEventListener("htmx:configRequest", (event) => {
     if (event.detail.elt.matches("[data-vw-save]")) sent = source.value;
   });
