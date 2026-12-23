@@ -332,6 +332,8 @@ def add_evaluation_pages(
         run = pipeline.results(folder)
         if not run.info or folder is None:
             return answer(409, "Not kept. The pipeline has no results.")
+        if run.unfinished:
+            return answer(409, f"Not kept. The pipeline failed while revising: {run.unfinished}")
         matching: Match = "box" if match == "box" else "key"
         try:
             store = store_of(folder)

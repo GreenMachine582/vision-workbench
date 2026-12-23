@@ -49,6 +49,8 @@ A pipeline depends on the package but should import only `contracts`. Importing 
    `labels`, `data_model`, `config_model` and `open` are checked.
 3. **Run.** `pipeline.open(config)` starts a `Session`. `session.process(frame)` returns a `Result`
    for each `Frame`. `session.close()` ends the session. `vision run` does this for image files.
+   A session may also [revise earlier results](#revising-earlier-results) just before it closes.
+   A session may also [revise earlier results](#revising-earlier-results) just before it closes.
 4. **Validated.** `validate_result(pipeline, frame, result)` checks that the result is a `Result`,
    is for that frame, uses only declared labels, and that each observation's `data` fits the
    pipeline's `data_model`. `vision validate <name>` does all of this on a blank frame.
@@ -56,6 +58,35 @@ A pipeline depends on the package but should import only `contracts`. Importing 
 Errors are subclasses of `PipelineError`: unknown, duplicate, unsupported contract, invalid
 pipeline, invalid result. A duplicate name only fails when that name is loaded; other pipelines
 still load.
+
+## Revising earlier results
+
+Some frames can only be read once later ones have been seen, such as one that can't be placed until the camera's
+surroundings are known. A session may add `finish()`, which returns a new `Result` for each earlier frame that it now
+reads differently (`RevisingSession` in `contracts`). A session without it is run as before.
+
+```python
+def finish(self) -> list[Result]:
+    return [
+        self.read(name, pixels) for name, pixels in self.unread.items() if self.can_place(pixels)
+    ]
+```
+
+- **Replacing.** A revised result replaces the whole of the one returned for the same `frame_id`. A frame left out
+  keeps its first result. Any status may change. Revising a frame that has no result, or one frame twice, is an error.
+- **Once, at the end.** `finish` is called at most once, after the last frame, and only `close` follows. It isn't
+  called after `process` has raised.
+- **Live use.** While frames keep coming there is no end, so nothing is revised: each result from `process` must be
+  usable on its own. A caller that wants revisions ends a session where its work has a natural break, such as the end
+  of a recording, calls `finish` and `close`, and opens another session, which starts without what the first learned.
+  Until then, a caller that acts on results should expect that a later revision can't undo what it has done.
+- **Memory.** `frame.pixels` may belong to a buffer the caller reuses, so a session that keeps frames copies them. A
+  session may live for a long time without finishing, so it should keep a bounded number.
+
+The `vision` commands all use the final results. `vision run` writes each result as it goes, then overwrites the
+files (and overlays) of revised frames and prints a `revised:` line for each. If `finish` fails, the first results stay
+and the command exits with 1. `vision test` and `vision evaluate` call `finish` at the end of each dataset session.
+`vision validate` calls it after its blank frame.
 
 ## Running a pipeline in a worker
 
@@ -75,6 +106,11 @@ with Worker("my-pipeline", python=project_python(Path("my-project")), timeout=10
         print(error)  # the next call starts a new process
     worker.reload()  # after editing the code
 ```
+
+After the last frame, `worker.finish()` returns the [revised results](#revising-earlier-results) and closes the
+session, so the next call starts a new one. It returns nothing for a session without `finish`, which stays open, and
+for a worker whose process has gone: what a failed session had seen is lost. It may take as long as `timeout` for every
+frame the session has read.
 
 - **Its own environment.** `python` is the interpreter the pipeline is installed for. `project_python` gives the one
   in a project's `.venv`, so two projects whose dependencies conflict can both be used. That environment needs a

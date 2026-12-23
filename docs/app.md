@@ -141,6 +141,9 @@ A pipeline has one page.
 - **Frames** on the left and **observations** on the right each fold away. **Focus frame** folds both, and **Show panels** brings them back.
 - **Zoom** with the mouse wheel, or −, +, Fit, 200% and Actual pixels, and drag the frame to move around it. The level
   shown is relative to Fit, which is 100%. The zoom and the place you're looking at carry over to the next frame.
+- A pipeline that [revises earlier results](architecture.md#revising-earlier-results) does so once the folder's last
+  frame has run. The pages show and score the revised results, and a revised frame says so beside its position. If
+  revising fails, the pages keep the first results and warn.
 - **Previous**, **Next** and the list change the frame without reloading the page, so unsaved code stays.
 - **Code and settings** below folds away. **Code** edits the pipeline's project, once it has a
   [code folder](#two-folders). It lists the module the pipeline is loaded from and the files that imports. **Code** in the

@@ -61,6 +61,8 @@ class PipelineInfo:
     version: str | None
     stages: tuple[str, ...] = ()
     """The stages it can show, in order. Empty when it has none."""
+    finishes: bool = False
+    """Whether its session may revise earlier results, with `Worker.finish`."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -113,6 +115,7 @@ class Worker:
         self._process: subprocess.Popen[bytes] | None = None
         self._talking: threading.Thread | None = None
         self._info: PipelineInfo | None = None
+        self._frames = 0  # how many the session has read
         self._lock = threading.RLock()
 
     def start(self) -> PipelineInfo:
@@ -155,6 +158,7 @@ class Worker:
                     f"the pipeline's environment speaks worker protocol {reply['protocol']}, and "
                     f"this one speaks {PROTOCOL}; install the same vision-workbench in both"
                 )
+            self._frames = 0
             self._info = PipelineInfo(
                 contract=reply["contract"],
                 labels=tuple(reply["labels"]),
@@ -163,6 +167,7 @@ class Worker:
                 package=reply["package"],
                 version=reply["version"],
                 stages=tuple(reply.get("stages", ())),  # an older worker says nothing of them
+                finishes=reply.get("finishes", False),  # nor of this
             )
             return self._info
 
@@ -190,6 +195,7 @@ class Worker:
                 "stages": stages,
             }
             reply, payload = self._exchange(request, frame.pixels.tobytes(), self.timeout)
+            self._frames += 1
             images, start = [], 0
             for name, shape in reply.get("stages", ()):
                 size = shape[0] * shape[1] * shape[2]
@@ -197,6 +203,23 @@ class Worker:
                 images.append(StageImage(name, pixels))
                 start += size
             return Result.model_validate_json(reply["result"]), tuple(images)
+
+    def finish(self) -> tuple[Result, ...]:
+        """End the session and return the results it revises, each replacing an earlier one.
+
+        The worker is then closed, and the next call starts a new session. When the session can't
+        finish, or no process is running, nothing happens and nothing is returned. It may take as
+        long as `timeout` for every frame the session has read.
+        """
+        with self._lock:
+            if self._process is None or self._info is None or not self._info.finishes:
+                return ()
+            limit = self.timeout * max(1, self._frames)
+            reply, _ = self._exchange({"op": "finish"}, b"", limit)
+            revised = tuple(Result.model_validate_json(each) for each in reply["results"])
+            with suppress(WorkerError):  # the results are here, whatever closing does
+                self.close()
+            return revised
 
     def reload(self) -> PipelineInfo:
         """Replace the process, so that changed code and config are picked up."""

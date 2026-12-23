@@ -107,6 +107,9 @@ Frames are replayed in the order they were recorded in, with one pipeline sessio
 session, so what a pipeline keeps between frames is the same both times. Use the same `--config` for
 both too.
 
+A pipeline that [revises earlier results](architecture.md#revising-earlier-results) is asked to at the end of each
+dataset session, and both `vision test` and `vision evaluate` use the revised results.
+
 | Compared | Allowed to differ by |
 |---|---|
 | Status, refusal code, kind, label, observation keys, space names, text in `data` | Nothing |

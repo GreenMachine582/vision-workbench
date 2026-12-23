@@ -21,8 +21,10 @@ from vision_workbench.checked import guard
 from vision_workbench.contracts import Frame, Pipeline, Result, Session, StagedSession
 from vision_workbench.runtime import (
     InvalidResultError,
+    can_finish,
     declared_stages,
     discover,
+    finish_session,
     load_pipeline,
     validate_result,
 )
@@ -90,6 +92,8 @@ class _Running:
         self.checked = checked
         self.pipeline: Pipeline | None = None
         self.session: Session | None = None
+        self.seen: set[str] = set()
+        """The frames the session has returned a result for."""
 
     def open(self, config: dict[str, Any] | None) -> dict[str, Any]:
         if self.checked:
@@ -111,7 +115,8 @@ class _Running:
             "stages": declared_stages(pipeline),
         }
         self.pipeline, self.session = pipeline, pipeline.open(model)
-        return info
+        # Only the session can say, as `finish` is its method and not the pipeline's.
+        return info | {"finishes": can_finish(self.session)}
 
     def process(self, request: dict[str, Any], pixels: bytes) -> tuple[dict[str, Any], bytes]:
         assert self.pipeline is not None and self.session is not None
@@ -136,12 +141,18 @@ class _Running:
         else:
             made = self.session.process(frame)
         result = validate_result(self.pipeline, frame, made)
+        self.seen.add(frame.frame_id)
         ordered = [(name, images[name]) for name in declared if name in images]
         reply = {
             "result": result.model_dump_json(),
             "stages": [(name, image.shape) for name, image in ordered],
         }
         return reply, b"".join(image.tobytes() for _, image in ordered)
+
+    def finish(self) -> dict[str, Any]:
+        assert self.pipeline is not None and self.session is not None
+        revised = finish_session(self.pipeline, self.session, self.seen)
+        return {"results": [result.model_dump_json() for result in revised]}
 
     def close(self) -> None:
         session, self.session = self.session, None
@@ -176,6 +187,8 @@ def main() -> None:
                 reply = running.open(request["config"])
             elif op == "process":
                 reply, images = running.process(request, payload)
+            elif op == "finish":
+                reply = running.finish()
             else:
                 running.close()
             send(replies, {"ok": True, **reply}, images)

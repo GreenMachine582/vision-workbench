@@ -132,6 +132,26 @@ class Session(Protocol):
     def close(self) -> None: ...
 
 
+class RevisingSession(Session, Protocol):
+    """A session that may read an earlier frame differently once it has seen later ones.
+
+    Optional: a host looks for `finish` on the session, and a session without it is run as usual.
+    """
+
+    def finish(self) -> Sequence[Result]:
+        """Return a new result for each earlier frame that is now read differently.
+
+        A host calls this at most once, after the last frame, and then only `close`. Each result
+        replaces, as a whole, the one returned for the same `frame_id`. A frame left out keeps its
+        first result. A frame that `process` never returned a result for can't be given one.
+
+        A host that has no last frame may never call this, so each result from `process` must be
+        usable on its own. A session that keeps pixels for later must copy them, and should keep a
+        bounded number.
+        """
+        ...
+
+
 class Pipeline(Protocol):
     """What a `vision.pipelines` entry point must name: an object, not a class."""
 
